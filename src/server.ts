@@ -705,6 +705,16 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       if (!rateLimit("invite-event:" + clientIp(req, server), 60, HOUR)) return json({ ok: true });
       const ie = await readJson(req);
       const ieRoom = typeof ie?.room === "string" && /^[a-zA-Z0-9]{1,40}$/.test(ie.room) ? ie.room : "";
+      // "form" (the join form showed) and "join_tap" (tapped Join) go to the
+      // log only, not Slack, so drop-off on the form can be measured.
+      if (ieRoom && (ie?.step === "form" || ie?.step === "join_tap") && (await roomExists(ieRoom))) {
+        const lk = ieRoom + "|" + ie.step;
+        if (Date.now() - (inviteEventSent.get(lk) || 0) > 20 * 60 * 1000) {
+          inviteEventSent.set(lk, Date.now());
+          console.log("[invite-event] room=" + ieRoom + " step=" + ie.step + " " + JSON.stringify(inviteDevice(req.headers.get("user-agent") || "")));
+        }
+        return json({ ok: true });
+      }
       const ieStep = ie?.step === "store" || ie?.step === "accept" || ie?.step === "web" ? ie.step : "";
       if (ieRoom && ieStep && (await roomExists(ieRoom))) {
         const ieState = await loadState(ieRoom);

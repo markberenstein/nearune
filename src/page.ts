@@ -3573,6 +3573,7 @@ const RAW = String.raw`<!doctype html>
           if (d && d.label) {
             draft.location = d.label;
             if (lastLocInputEl && document.body.contains(lastLocInputEl)) lastLocInputEl.value = d.label;
+            setCityChip(d.label);
             setLocNote("");
             suggestLanguageFromLocation(draft, d.label);
           } else { setLocNote(t("Couldn't work out your city. Please type it.")); }
@@ -3622,6 +3623,7 @@ const RAW = String.raw`<!doctype html>
       b.addEventListener("click", function () {
         draft.location = pl.label;
         if (lastLocInputEl && document.body.contains(lastLocInputEl)) lastLocInputEl.value = pl.label;
+        setCityChip(pl.label);
         locChoicesEl.style.display = "none";
         setLocNote("");
         suggestLanguageFromLocation(draft, pl.label);
@@ -3754,50 +3756,79 @@ const RAW = String.raw`<!doctype html>
     return h("div", { class: "mud-room", "aria-hidden": "true" }, kids);
   }
 
+  // Invited friend's form (Nov 28): only a name. The city is filled in
+  // from the phone's connection and the language from the phone, both
+  // shown on one line with a Change button that opens the usual city and
+  // language boxes. The top says who is waiting for them.
+  var inviteFormLogged = false, lastCityChipEl = null;
+  function inviteEventLog(step) {
+    try { fetch("/api/invite-event", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ room: ROOM, step: step }) }).catch(function () {}); } catch (e) {}
+  }
+  function setCityChip(label) {
+    if (lastCityChipEl && document.body.contains(lastCityChipEl)) lastCityChipEl.textContent = label;
+  }
   function acceptInviteForm() {
     nrTrack("invite_opened");
+    if (!inviteFormLogged && ROOM) { inviteFormLogged = true; inviteEventLog("form"); }
     var invOther = inviteParams && (inviteParams.who === "mark" ? "nikita" : "mark");
     var inviter = state && state.people && invOther && state.people[invOther] && state.people[invOther].confirmed ? state.people[invOther] : null;
     var invFirst = inviter ? (String(inviter.name || "").split(" ")[0] || "") : "";
     var card = h("div", { class: "card" + (inviter ? " mud-sheet" : "") }, [
       inviter ? null : h("a", { class: "reg-back", href: "/home", style: "display:inline-block;margin:-6px 0 6px -4px;", text: "\u2039 " + t("Rooms") }),
       h("div", { class: "eyebrow" }, [h("span", { text: t("You're invited") })]),
-      h("p", { class: "question", text: invFirst ? tTemplate("Join {name}'s room", { name: invFirst }) : t("Finish setting up your Nearune.") }),
-      invFirst ? h("p", { class: "reg-sub", style: "margin-top:-4px;", text: tTemplate("Add where you are, so you and {name} see each other's time, weather and answers.", { name: invFirst }) }) : null
+      h("p", { class: "question", text: invFirst ? tTemplate("{name} is waiting for you", { name: invFirst }) : t("Finish setting up your Nearune.") }),
+      invFirst ? h("p", { class: "reg-sub", style: "margin-top:-4px;", text: tTemplate("Add your name to join {name}'s room.", { name: invFirst }) }) : null
     ]);
     var form = h("div", { class: "puzzle-setup" });
     applySavedProfile(acceptDraft);
     applyPhoneLanguage(acceptDraft);
-    // Same as the inviter's form: name first, then city (filled in from their connection), each with a label.
     form.appendChild(h("div", { class: "reg-label", text: t("Your name") }));
     form.appendChild(textField(acceptDraft.name, "Your name", function (v) { acceptDraft.name = v; }));
-    form.appendChild(h("div", { class: "reg-label", text: t("Your city") }));
-    lastLocInputEl = textField(acceptDraft.location, "City (e.g. Los Angeles, CA)", function (v) { acceptDraft.location = v; acceptDraft.locationTouched = true; suggestLanguageFromLocation(acceptDraft, v); });
-    form.appendChild(lastLocInputEl);
-    form.appendChild(makeLocButton(acceptDraft));
-    form.appendChild(makeLocNote());
-    form.appendChild(makeLocChoices());
     if (!acceptDraft.location && !acceptDraft.ipCityTried) {
       acceptDraft.ipCityTried = true;
       var fillJoinCity = function (label) {
-        if (!label || acceptDraft.location || acceptDraft.locationTouched) return;
+        acceptDraft.cityLookupDone = true;
+        if (!label || acceptDraft.location || acceptDraft.locationTouched) { if (!acceptDraft.location) safeRerender(); return; }
         acceptDraft.location = label;
         if (lastLocInputEl && document.body.contains(lastLocInputEl)) lastLocInputEl.value = label;
+        setCityChip(label);
         suggestLanguageFromLocation(acceptDraft, label);
       };
       fetch("/api/ip-city").then(function (r) { return r.json(); }).then(function (d) {
         fillJoinCity((d && d.label) || tzCityGuess());
       }).catch(function () { fillJoinCity(tzCityGuess()); });
     }
-    form.appendChild(h("div", { class: "reg-label", text: t("Language") }));
-    form.appendChild(languageSelectField(acceptDraft.language, function (v) { acceptDraft.language = v; acceptDraft.languageTouched = true; }));
+    var cityPending = !acceptDraft.location && acceptDraft.ipCityTried && !acceptDraft.cityLookupDone && !acceptDraft.cityEditing;
+    if (acceptDraft.cityEditing || (!acceptDraft.location && !cityPending)) {
+      // No city found, or they tapped Change: the usual city box.
+      form.appendChild(h("div", { class: "reg-label", text: t("Your city") }));
+      lastLocInputEl = textField(acceptDraft.location, "City (e.g. Los Angeles, CA)", function (v) { acceptDraft.location = v; acceptDraft.locationTouched = true; suggestLanguageFromLocation(acceptDraft, v); });
+      form.appendChild(lastLocInputEl);
+      form.appendChild(makeLocButton(acceptDraft));
+      form.appendChild(makeLocNote());
+      form.appendChild(makeLocChoices());
+      form.appendChild(h("div", { class: "reg-label", text: t("Language") }));
+      form.appendChild(languageSelectField(acceptDraft.language, function (v) { acceptDraft.language = v; acceptDraft.languageTouched = true; }));
+    } else {
+      // One line: the city we found, and Change.
+      lastLocInputEl = null;
+      lastCityChipEl = h("b", { text: cityPending ? t("Finding your city…") : acceptDraft.location });
+      var change = h("button", { type: "button", text: t("Change"), style: "border:0;background:transparent;font:inherit;font-size:0.9em;color:inherit;text-decoration:underline;cursor:pointer;padding:4px 6px;" });
+      change.addEventListener("click", function () { acceptDraft.cityEditing = true; regError = ""; renderApp(); });
+      form.appendChild(h("div", { class: "reg-label", style: "display:flex;align-items:center;justify-content:space-between;gap:8px;" }, [
+        h("span", {}, [h("span", { text: "\uD83D\uDCCD " }), lastCityChipEl, acceptDraft.language ? h("span", { text: " \u00B7 " + t(acceptDraft.language) }) : null]), change
+      ]));
+      form.appendChild(makeLocNote());
+      form.appendChild(makeLocChoices());
+    }
     if (regError) form.appendChild(h("p", { class: "puzzle-guess-note", text: t(regError) }));
     var btn = h("button", { class: "puzzle-upload-btn", text: regBusy ? t("Joining…") : invFirst ? tTemplate("Join {name}'s room", { name: invFirst }) : t("Join Nearune") });
     btn.disabled = regBusy;
     btn.addEventListener("click", function () {
-      if (!acceptDraft.location.trim()) { regError = t("Enter the city where you're based."); renderApp(); return; }
-      if (locCityBlocks) { regError = locCityError; renderApp(); return; }
+      inviteEventLog("join_tap");
       if (!acceptDraft.name.trim()) { regError = "Enter your name."; renderApp(); return; }
+      if (!acceptDraft.location.trim()) { acceptDraft.cityEditing = true; regError = t("Enter the city where you're based."); renderApp(); return; }
+      if (locCityBlocks) { acceptDraft.cityEditing = true; regError = locCityError; renderApp(); return; }
       regBusy = true; regError = ""; renderApp();
       fetch(RP + "/api/accept-invite", {
         method: "POST", headers: { "content-type": "application/json" },
@@ -3805,6 +3836,7 @@ const RAW = String.raw`<!doctype html>
       }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
         .then(function (res) {
           regBusy = false;
+          if (!res.ok && res.data && (res.data.error === "city_required" || res.data.error === "region_unavailable")) acceptDraft.cityEditing = true;
           if (!res.ok) { regError = res.data && res.data.error === "region_unavailable" ? t("Nearune isn't available in that location.") : res.data && res.data.error === "city_required" ? t("Please enter a city, not just a state or country (for example, Los Angeles, CA).") : res.data && res.data.error === "invite_expired" ? t("This invite link has expired (links last 3 days). Ask them to send you a new one.") : t("That invite link isn't valid."); renderApp(); return; }
           state = res.data;
           viewerKey = res.data.who;

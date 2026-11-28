@@ -1653,7 +1653,9 @@ const RAW = String.raw`<!doctype html>
   // they happen to have the app open.
   function pushPromptDialog(awaitingPartner) {
     nrTrack("notif_asked");
-    var body = awaitingPartner
+    var body = state && state.friendWaiting
+      ? t("Turn these on and we'll tell you the moment you're matched, plus a daily nudge when today's question is ready.")
+      : awaitingPartner
       ? t("Turn these on and we'll let you know the moment they accept your invite — plus a daily nudge whenever today's question is ready.")
       : t("Nearune can let you know when today's question is ready, so neither of you misses a day.");
     var card = h("div", { class: "picker-card" }, [
@@ -4977,9 +4979,10 @@ const RAW = String.raw`<!doctype html>
         mineWrap.appendChild(editBtn);
         card.appendChild(mineWrap);
       }
-      card.appendChild(h("div", { class: "waiting", html: PLANE_SVG + "<span>" + t("Saved. Invite someone to see their answer to this question.") + "</span>" }));
+      var savedMsg = state.origin === "friend" ? t("Saved. Your match will see it as soon as they join, and you'll see theirs once they answer.") : t("Saved. Invite someone to see their answer to this question.");
+      card.appendChild(h("div", { class: "waiting", html: PLANE_SVG + "<span>" + savedMsg + "</span>" }));
     } else {
-      card.appendChild(h("p", { class: "puzzle-guess-note", text: t("Answer now. When the person you invite joins, you'll see each other's answers.") }));
+      card.appendChild(h("p", { class: "puzzle-guess-note", text: state.origin === "friend" ? t("Answer now. When your match joins, you'll see each other's answers.") : t("Answer now. When the person you invite joins, you'll see each other's answers.") }));
       var form = h("div", { class: "answer-form" });
       var textarea = document.createElement("textarea");
       textarea.placeholder = t("Type your answer…");
@@ -5056,7 +5059,7 @@ const RAW = String.raw`<!doctype html>
     } catch (e) {}
   }
   function closedRoomCard() {
-    if (state.closedBy === "no_show") {
+    if (state.closedBy === "no_show" || state.closedBy === "no_match") {
       var again = h("button", { class: "puzzle-upload-btn", type: "button", style: "margin-top: 14px;", text: t("Find me a new friend") });
       again.addEventListener("click", function () {
         try {
@@ -5067,7 +5070,7 @@ const RAW = String.raw`<!doctype html>
         location.href = "/home?friend=1";
       });
       return h("div", { class: "card", style: "margin: 60px 16px; text-align: center;" }, [
-        h("p", { class: "puzzle-guess-note", text: t("Your match didn't join within a day, so this room has closed. Sorry about that!") }),
+        h("p", { class: "puzzle-guess-note", text: state.closedBy === "no_match" ? t("We couldn't find you a match this time, so this room has closed. Sorry about that!") : t("Your match didn't join within a day, so this room has closed. Sorry about that!") }),
         again,
         h("div", { style: "margin-top: 10px;" }, [h("a", { class: "switch-link", href: "/home", text: t("Back to my rooms") })])
       ]);
@@ -5126,7 +5129,8 @@ const RAW = String.raw`<!doctype html>
       : t("Leave this room? This ends it for both of you, and you won't be matched again.");
     // Matched only minutes ago: the other person was just notified and may
     // not have opened Nearune yet, so say that before they give up.
-    try {
+    if (state && state.friendWaiting) q = t("Stop looking for a friend? This room will close.");
+    else try {
       var ageMin = state && state.createdAt ? (Date.now() - new Date(state.createdAt).getTime()) / 60000 : 999;
       if (!report && ageMin < 120) q = t("Your match was notified when you were paired and may not have opened Nearune yet. Most people join within a few hours. Leave anyway? This ends the room for both of you.");
     } catch (e) {}
@@ -5136,10 +5140,23 @@ const RAW = String.raw`<!doctype html>
       .then(function (d) { state = d; renderApp(); })
       .catch(function () { try { window.alert(t("Couldn't do that. Please try again.")); } catch (e) {} });
   }
+  // What a room with someone you already know has that a Make a friend room doesn't.
+  function friendFeaturesNote() {
+    return h("p", { class: "puzzle-guess-note", style: "margin: 0 0 8px;", text: t("Rooms with someone you know also have the photo puzzle, photo and video sharing, and shared links.") });
+  }
   function friendBanner() {
     if (!state || state.origin !== "friend" || !viewerKey) return null;
     var box = h("div", { class: "card" });
+    if (state.friendWaiting) {
+      box.appendChild(h("p", { class: "puzzle-guess-note", style: "margin: 0 0 8px;", text: t("Make a friend matches you with someone new. When you're matched, be kind and keep personal details private.") }));
+      box.appendChild(friendFeaturesNote());
+      var stop = h("button", { class: "switch-link", type: "button", style: "color:#4A3B30; font-size:0.9rem; opacity:1;", text: t("Stop looking") });
+      stop.addEventListener("click", function () { leaveFriend(false); });
+      box.appendChild(h("div", { class: "switch-row" }, [stop]));
+      return box;
+    }
     box.appendChild(h("p", { class: "puzzle-guess-note", style: "margin: 0 0 8px;", text: t("You met this person through Make a friend. Be kind and keep personal details private. Photo sharing is off in this room.") }));
+    box.appendChild(friendFeaturesNote());
     var row = h("div", { class: "switch-row" });
     // Fixed colors: this row sits in a light card, so the night-sky light link
     // color would make these safety links nearly invisible.
@@ -5224,7 +5241,12 @@ const RAW = String.raw`<!doctype html>
     // "check your email" card stands in for the invite card (the server
     // only lets confirmed people send invites).
     if (!confirmed) app.appendChild(registrationFlow());
-    else if (state.origin === "friend") {
+    else if (state.origin === "friend" && state.friendWaiting) {
+      app.appendChild(h("div", { class: "card" }, [
+        h("div", { class: "eyebrow" }, [h("span", { text: t("Finding you a friend") })]),
+        h("p", { class: "puzzle-guess-note", text: t("We're looking for someone to match you with. Answer today's question now, and your match will see your answer as soon as they join.") })
+      ]));
+    } else if (state.origin === "friend") {
       app.appendChild(h("div", { class: "card" }, [
         h("div", { class: "eyebrow" }, [h("span", { text: t("Waiting for your match") })]),
         h("p", { class: "puzzle-guess-note", text: t("Your match hasn't joined yet. They'll show up here as soon as they do. You can answer today's question in the meantime.") })
@@ -5419,6 +5441,7 @@ const RAW = String.raw`<!doctype html>
     if (settingsOpen) { app.appendChild(settingsSheet()); return; }
 
     addPart(app, "header", header);
+    addPart(app, "matchWelcome", matchWelcomeCard);
     addPart(app, "notice", noticeCard);
     // Traveling button sits right under the clock/timezone block at the
     // very top of the page. The "enable notifications" link used to sit
@@ -5552,6 +5575,38 @@ const RAW = String.raw`<!doctype html>
     a.style.cssText = "display:block;text-align:center;margin:14px auto 4px;font-size:0.95rem;font-weight:700;";
     a.addEventListener("click", function () { nrTrack("friend_room_invite"); });
     return a;
+  }
+
+  // Make a friend: until you've answered once in this room, a card right under the clocks says who you're matched
+  // with and takes you straight to today's question (people were landing in a busy room and never finding it).
+  function matchWelcomeCard() {
+    if (!state || state.origin !== "friend" || state.friendWaiting || state.closed || !viewerKey) return null;
+    var otherKey = otherKeyOf(viewerKey);
+    var other = state.people && state.people[otherKey];
+    if (!other || !other.confirmed) return null;
+    var answers = state.answers || {};
+    var answeredOnce = Object.keys(answers).some(function (k) { var a = answers[k]; return !!(a && a[viewerKey] && a[viewerKey].text); });
+    if (answeredOnce) return null;
+    var today = answers[dateKey(new Date())] || {};
+    var theyAnswered = !!(today[otherKey] && today[otherKey].text);
+    var name = personName(otherKey);
+    var title = other.location ? tTemplate("You're matched with {name} from {city}!", { name: name, city: other.location }) : tTemplate("You're matched with {name}!", { name: name });
+    var sub = theyAnswered ? tTemplate("{name} already answered today's question. Answer yours to see theirs.", { name: name }) : t("Answer today's question to get things started.");
+    var go = h("button", { class: "puzzle-upload-btn", type: "button", text: t("Answer now") });
+    go.style.marginTop = "10px";
+    go.addEventListener("click", function () {
+      nrTrack("match_welcome_answer");
+      if (activeTab !== "today") { activeTab = "today"; renderApp(); }
+      setTimeout(function () {
+        var ta = document.querySelector(".answer-form textarea");
+        if (ta) { try { ta.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} ta.focus(); }
+      }, 50);
+    });
+    return h("div", { class: "card", style: "border:2px solid var(--accent);" }, [
+      h("p", { class: "question", style: "margin:0 0 6px;", text: title }),
+      h("p", { class: "reg-sub", style: "margin:0;", text: sub }),
+      go
+    ]);
   }
 
   // A one-time note from Nearune (state.notice), shown at the top until this phone taps OK.
@@ -5950,7 +6005,7 @@ const RAW = String.raw`<!doctype html>
     // a link made but not yet sent (only picking who it's for) isn't an invite yet
     if (at && !inviteWasShared()) at = null;
     var days = at ? Math.floor((Date.now() - Date.parse(at)) / 86400000) : 0;
-    var sub = !at ? t("Not invited yet") : days < 1 ? t("Invited today") : days === 1 ? t("Invited 1 day ago") : tTemplate("Invited {n} days ago", { n: String(days) });
+    var sub = state && state.friendWaiting ? t("Finding your match") : !at ? t("Not invited yet") : days < 1 ? t("Invited today") : days === 1 ? t("Invited 1 day ago") : tTemplate("Invited {n} days ago", { n: String(days) });
     return h("div", { class: "clock-block" }, [
       h("div", { class: "clock-city", text: t("Pending") }),
       h("div", { class: "clock-time", text: "—" }),

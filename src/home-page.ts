@@ -321,6 +321,7 @@ export function buildHomePage(): string {
       if (s.roomName) sub = s.roomName;
       if (s.closed) { dead = true; name = "Ended"; }
       else if (me && s.people && s.people[other]) { name = s.people[other].name; live = true; }
+      else if (s.friendWaiting) { name = "Finding a friend…"; sub = "Answer today's question"; }
       else name = "Waiting";
     } else name = "…";
     var box = el(dead || gone ? "div" : "a", { class: "box" + (isFriend ? " friend" : "") + (dead || gone ? " gone" : ""), href: roomHref(id) });
@@ -498,6 +499,9 @@ export function buildHomePage(): string {
   // out to the rooms page doesn't bounce them in again.
   function openMatch(roomId, token, who, ready) {
     nrTrack("friend_matched");
+    // Their own waiting room was folded into this one: forget the old tile.
+    var prev = jget(LS_FRIEND, null);
+    if (prev && prev.roomId && prev.roomId !== roomId) { rooms = rooms.filter(function (r) { return r.id !== prev.roomId; }); saveRooms(); }
     setFriend({ status: "matched", roomId: roomId, token: token, who: who, ready: ready, opened: true });
     if (ready && (who === "mark" || who === "nikita")) {
       // Already signed up on the server: remember which side is ours and go
@@ -552,7 +556,16 @@ export function buildHomePage(): string {
         var d = x.d;
         metaSignup("make_a_friend");
         if (d.status === "matched") { openMatch(d.roomId, d.token, d.who, d.ready); return; }
-        else { setFriend({ status: "waiting", ticket: d.ticket }); registerFriendPush(d.ticket); }
+        if (d.roomId) {
+          // Their room is open already: go in and answer today's question
+          // while we look. Their match joins this same room.
+          setFriend({ status: "waiting", ticket: d.ticket, roomId: d.roomId });
+          try { localStorage.setItem("sameSkyViewer:" + d.roomId, d.who === "mark" ? "mark" : "nikita"); } catch (e) {}
+          if (!rooms.some(function (r) { return r.id === d.roomId; })) { rooms.push({ id: d.roomId, friend: true }); saveRooms(); }
+          location.href = "/r/" + d.roomId + "/";
+          return;
+        }
+        setFriend({ status: "waiting", ticket: d.ticket }); registerFriendPush(d.ticket);
         render();
       })
       .catch(function () { friendMsg = "Couldn't reach Nearune."; render(); });
@@ -652,6 +665,8 @@ export function buildHomePage(): string {
       m.appendChild(el("div", { class: "big", text: "Meet your match" }));
       return m;
     }
+    // Waiting in their own room: that room's tile says so, nothing extra here.
+    if (f && f.status === "waiting" && f.roomId && rooms.some(function (r) { return r.id === f.roomId; })) return null;
     if (f && f.status === "waiting") {
       var w = el("div", { class: "box friend" });
       w.appendChild(el("div", { class: "glyph pulse", text: "✨" }));
@@ -681,11 +696,14 @@ export function buildHomePage(): string {
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     var f = jget(LS_FRIEND, null);
     if (!f || f.status !== "waiting") return;
-    registerFriendPush(f.ticket);
+    if (!f.roomId) registerFriendPush(f.ticket);
     function check() {
       fetch("/api/friend/status?ticket=" + encodeURIComponent(f.ticket)).then(function (r) { return r.json(); }).then(function (d) {
-        if (d.status === "matched") { clearInterval(pollTimer); pollTimer = null; openMatch(d.roomId, d.token, d.who, d.ready); }
+        // Matched into the room they were already waiting in: its tile now shows their friend, no need to jump in.
+        if (d.status === "matched" && f.roomId && d.roomId === f.roomId) { clearInterval(pollTimer); pollTimer = null; setFriend(null); render(); }
+        else if (d.status === "matched") { clearInterval(pollTimer); pollTimer = null; openMatch(d.roomId, d.token, d.who, d.ready); }
         else if (d.status === "waiting" && d.long && !f.long) { f.long = true; setFriend(f); render(); }
+        else if (d.status === "none" && f.roomId) { clearInterval(pollTimer); pollTimer = null; setFriend(null); render(); }
         else if (d.status === "none") { setFriend(null); friendMsg = "Your wait timed out. Please try again."; render(); }
       }).catch(function () {});
     }
@@ -718,7 +736,7 @@ export function buildHomePage(): string {
       regular.forEach(function (r) { slots.appendChild(roomBox(r, false)); });
       for (var i = regular.length; i < MAX_ROOMS; i++) slots.appendChild(emptyBox(regular.length === 0 && i === 0));
       fr.forEach(function (r) { slots.appendChild(roomBox(r, true)); });
-      if (fr.length < MAX_FRIENDS) slots.appendChild(friendBox());
+      if (fr.length < MAX_FRIENDS) { var fb = friendBox(); if (fb) slots.appendChild(fb); }
     }
     document.getElementById("msg").textContent = friendMsg;
     pollFriend();

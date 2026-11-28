@@ -55,7 +55,7 @@ import { rateLimit, clientIp } from "./rate-limit";
 import { buildGetPage } from "./get-page";
 import { buildInvitePage, INVITE_STRINGS } from "./invite-page";
 import { buildHomePage } from "./home-page";
-import { friendJoin, friendStatus, friendCancel, friendBlock, friendSetPush, friendRequeue, type FriendProfile } from "./friend";
+import { friendJoin, friendStatus, friendCancel, friendBlock, friendSetPush, friendRequeue, friendSeenRoom, friendRoomNotify, friendCancelRoom, type FriendProfile } from "./friend";
 import { recordFunnel, recordLanding, recordTime, recordRoomUse, isValidFunnelDevice, isFunnelStep, bumpSlackCount, slackCounts, slackSummaryDone } from "./funnel";
 import { startQaSchedule, lastQaReport, runQa, roomQaOnce } from "./qa";
 const tzBackfillAt = new Map<string, number>();
@@ -156,6 +156,7 @@ function notifySignupBlocked(room: string, country: string, via: string): void {
 //   joined  = they finished joining the room
 // One note per room and step per 20 minutes (link previews load repeatedly).
 const inviteEventSent = new Map<string, number>();
+const friendSeenAt = new Map<string, number>(); // waiting friend room -> last check-in (ms)
 function waitedSince(iso: any): string {
   const t = Date.parse(String(iso || ""));
   if (!isFinite(t)) return "";
@@ -702,7 +703,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         profile = { name: pName, location: pLoc, language: pLang, ...((resolvedTz || pTz) ? { tz: resolvedTz || pTz } : {}) };
       }
       const fr = await friendJoin(device, profile);
-      console.log("[friend] join status=" + fr.status + (fr.status === "matched" ? " room=" + fr.roomId + " signedUp=" + fr.signedUp : "") + (profile ? " withProfile" : ""));
+      console.log("[friend] join status=" + fr.status + (fr.status === "matched" ? " room=" + fr.roomId + " signedUp=" + fr.signedUp : fr.roomId ? " room=" + fr.roomId : "") + (profile ? " withProfile" : ""));
       if (fr.status === "matched" && fr.roomId) {
         loadState(fr.roomId).then((ms: any) => {
           const ns = (["mark", "nikita"] as const).map((k) => ms && ms.people && ms.people[k]).filter(Boolean).map((p: any) => String(p.name || "?") + (p.location ? " (" + p.location + ")" : ""));
@@ -903,10 +904,11 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
           return json({ error: "invalid" }, { status: 400 });
         }
         const nativeKind = subscription.kind === "fcm" ? "fcm" : "apns";
-        await saveState(roomId, (s) => {
+        const ps = await saveState(roomId, (s) => {
           if (!s.pushSubs) s.pushSubs = {};
           s.pushSubs[who] = { kind: nativeKind, token: subscription.token };
         });
+        if (ps.friendWaiting) await friendRoomNotify(roomId).catch(() => {});
         return json({ ok: true });
       }
       if (
@@ -917,10 +919,11 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       ) {
         return json({ error: "invalid" }, { status: 400 });
       }
-      await saveState(roomId, (s) => {
+      const ws = await saveState(roomId, (s) => {
         if (!s.pushSubs) s.pushSubs = {};
         s.pushSubs[who] = { endpoint: subscription.endpoint, keys: { p256dh: subscription.keys.p256dh, auth: subscription.keys.auth } };
       });
+      if (ws.friendWaiting) await friendRoomNotify(roomId).catch(() => {});
       return json({ ok: true });
     }
 
@@ -1186,6 +1189,14 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
 
     if (req.method === "GET" && restPath === "/api/state") {
       let state = await loadState(roomId);
+      // A Make a friend room still waiting for its match is open on someone's
+      // phone: they're around, so check them in (and pair them if someone
+      // asked meanwhile). At most every 10 minutes per room.
+      if (state.friendWaiting && !state.closed && Date.now() - (friendSeenAt.get(roomId) || 0) > 10 * 60 * 1000) {
+        friendSeenAt.set(roomId, Date.now());
+        await friendSeenRoom(roomId).catch(() => {});
+        state = await loadState(roomId);
+      }
       { const sw = url.searchParams.get("who"); if (isPerson(sw)) checkTraveling(clientIp(req, server), roomId, sw, state.people && state.people[sw as PersonKey]); }
       // Existing users: a room with anyone located in (or traveling to) a blocked country is closed.
       try {
@@ -1389,6 +1400,13 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       if (!isPerson(who)) return json({ error: "invalid" }, { status: 400 });
       const cur = await loadState(roomId);
       if (cur.origin !== "friend") return json({ error: "not_friend_room" }, { status: 400 });
+      // Still waiting for a match: "Stop looking". Out of the line, room closes.
+      if (cur.friendWaiting) {
+        await friendCancelRoom(roomId);
+        const closedSt = await saveState(roomId, (s) => { delete s.friendWaiting; s.closed = true; if (!s.closedBy) s.closedBy = who; });
+        console.log("[friend-leave] room=" + roomId + " stopped looking (no match yet)");
+        return json(forClient(closedSt));
+      }
       const wasClosed = !!cur.closed;
       const report = body.report === true;
       const about: PersonKey = who === "mark" ? "nikita" : "mark";
@@ -3128,7 +3146,7 @@ async function sweepFriendNoShows(): Promise<void> {
       if (!id) continue;
       let st: any;
       try { st = await loadState(id); } catch { continue; }
-      if (st.origin !== "friend" || st.closed) continue;
+      if (st.origin !== "friend" || st.closed || st.friendWaiting) continue;
       const keys: PersonKey[] = ["mark", "nikita"];
       const joined = keys.filter((k) => st.people && st.people[k]);
       if (joined.length === 2) continue;

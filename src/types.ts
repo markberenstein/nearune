@@ -212,7 +212,11 @@ export type State = {
   origin?: "friend";
   friendDevices?: Partial<Record<PersonKey, string>>;
   closed?: boolean;
-  closedBy?: PersonKey | "admin" | "no_show";
+  closedBy?: PersonKey | "admin" | "no_show" | "no_match";
+  // Make a friend: the room opens the moment someone taps it, with only
+  // them in it, so they can answer today's question while we look. True
+  // until their match joins (or the admin picks it up).
+  friendWaiting?: boolean;
   reported?: boolean;
   // Text that tripped the vulgar/NSFW screen (server-only; admin sees the count).
   flags?: { at: string; who: string; kind: string; word: string; excerpt: string }[];

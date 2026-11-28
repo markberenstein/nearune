@@ -706,7 +706,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       if (fr.status === "matched" && fr.roomId) {
         loadState(fr.roomId).then((ms: any) => {
           const ns = (["mark", "nikita"] as const).map((k) => ms && ms.people && ms.people[k]).filter(Boolean).map((p: any) => String(p.name || "?") + (p.location ? " (" + p.location + ")" : ""));
-          slackFunnel("MATCHED", ":handshake: New match: " + (ns.length ? ns.join(" + ") : "two people") + " · room " + fr.roomId + " · " + nowPT());
+          slackFunnel("MATCHED", ":handshake: *Make a friend match:* " + (ns.length ? ns.join(" + ") : "two people") + " · room " + fr.roomId + " · " + nowPT());
         }).catch(() => {});
       }
       return json(fr);
@@ -1273,7 +1273,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
           const bothDays = Object.keys(state.answers || {}).filter((d) => { const a: any = state.answers[d]; return a && a.mark && a.mark.text && a.nikita && a.nikita.text; });
           if (bothDays.length === 1 && bothDays[0] === date) {
             const pp: any = state.people || {};
-            slackFunnel("BOTH", ":sparkles: First answers from both: " + String((pp.mark && pp.mark.name) || "?") + " and " + String((pp.nikita && pp.nikita.name) || "?") + (state.origin === "friend" ? " (matched)" : "") + " · room " + roomId + " · " + nowPT());
+            slackFunnel("BOTH", ":sparkles: First answers from both: " + String((pp.mark && pp.mark.name) || "?") + " and " + String((pp.nikita && pp.nikita.name) || "?") + (state.origin === "friend" ? " (Make a friend match)" : "") + " · room " + roomId + " · " + nowPT());
           }
         } catch {}
       }

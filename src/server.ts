@@ -206,6 +206,7 @@ function slackPost(text: string, tag: string): void {
     .catch((e) => console.error("[slack] " + tag + " post error", e));
 }
 const resendSlackSent = new Set<string>();
+const shoutSlackSent = new Set<string>();
 // Mark's funnel channels (Nov 27): one Slack incoming webhook each, set as
 // Railway variables. A missing variable just skips that channel.
 //   SLACK_LANDING_WEBHOOK_URL  -> #nearune-1-landing-view
@@ -218,7 +219,7 @@ const resendSlackSent = new Set<string>();
 //   SLACK_BOTH_WEBHOOK_URL     -> #nearune-8-both-answered
 //   SLACK_MATCHED_WEBHOOK_URL  -> #nearune-matched
 //   SLACK_SUMMARY_WEBHOOK_URL  -> #nearune-daily-summary (8 AM Pacific)
-type SlackStep = "LANDING" | "STORETAP" | "DOWNLOAD" | "SIGNUP" | "INVITE" | "OPENED" | "JOINED" | "BOTH" | "MATCHED" | "SUMMARY";
+type SlackStep = "LANDING" | "STORETAP" | "DOWNLOAD" | "SIGNUP" | "INVITE" | "OPENED" | "JOINED" | "BOTH" | "MATCHED" | "SUMMARY" | "SHOUT";
 function slackFunnel(which: SlackStep, text: string): void {
   console.log("[slack-" + which.toLowerCase() + "] " + text);
   if (which !== "SUMMARY") bumpSlackCount(pacificDay(new Date()), which).catch(() => {});
@@ -1759,6 +1760,22 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       }
       // Only rooms that were really created (never conjure a room from a made-up id).
       if (roomId && !cur.createdAt) return json({ ok: false }, { status: 404 });
+      // Shout-outs (Mark, Nov 28): every share goes to #nearune-shout-outs so
+      // he can find the post and thank them (Instagram posts carry @getnearune).
+      if (step === "shout_fb" || step === "shout_ig" || step === "shout_more") {
+        const card = typeof body?.card === "string" && /^(first|d3|d7|d30|d100|streak|matched|generic)$/.test(body.card) ? body.card : "";
+        const who = body?.who === "mark" || body?.who === "nikita" ? body.who : "";
+        const sk = roomId + ":" + step + ":" + card;
+        if (!shoutSlackSent.has(sk) && rateLimit("shout-slack:" + roomId, 6, HOUR)) {
+          shoutSlackSent.add(sk);
+          const pp: any = who && cur.people ? (cur.people as any)[who] : null;
+          const nm = pp ? String(pp.name || "Someone") + (pp.location ? " (" + pp.location + ")" : "") : "Someone";
+          const CARD_LABEL: Record<string, string> = { first: "first day", d3: "3 days", d7: "7 days", d30: "30 days", d100: "100 days", streak: "streak", matched: "Make a friend match", generic: "general" };
+          const where = step === "shout_fb" ? "Facebook" : step === "shout_ig" ? "Instagram" : "a text or other app";
+          const tip = step === "shout_ig" ? " Look for a story tagging @getnearune." : step === "shout_fb" ? " Watch the Nearune page for a share." : "";
+          slackFunnel("SHOUT", ":mega: *Shout-out:* " + nm + " tapped Share to " + where + (card ? " (" + CARD_LABEL[card] + " card)" : "") + " · room " + roomId + (cur.origin === "friend" ? " (Make a friend)" : "") + " · " + nowPT() + "." + tip);
+        }
+      }
       if (cur.funnel && cur.funnel[step]) return json({ ok: true });
       if (step === "invite_share_done") {
         const ppl2: any = cur.people || {};

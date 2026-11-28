@@ -325,6 +325,11 @@ const RAW = String.raw`<!doctype html>
   .comment-send { background: var(--accent-ink); color: #fff; border: none; border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; flex: none; }
   .comment-send:disabled, .comment-form input:disabled { opacity: 0.55; }
 
+  .shout-box { flex-basis: 100%; display: flex; align-items: center; gap: 10px; background: rgba(168,82,42,0.08); border: 1px solid rgba(168,82,42,0.25); border-radius: 12px; padding: 10px 12px; font-size: 0.92rem; }
+  .shout-box span { flex: 1; }
+  .shout-go { background: #A8522A; color: #FFF8F1; border: 0; border-radius: 999px; padding: 7px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+  .shout-x { background: none; border: 0; font-size: 1.2rem; line-height: 1; color: inherit; opacity: 0.6; cursor: pointer; }
+  .shout-link { flex-basis: 100%; background: none; border: 0; padding: 2px 0 0; text-align: left; color: inherit; opacity: 0.75; font: inherit; font-size: 0.88rem; text-decoration: underline; cursor: pointer; }
   .streak-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
   .streak-text { font-size: 0.88rem; color: var(--ink-soft); }
   .streak-text strong { color: var(--ink); font-size: 1.05rem; }
@@ -7180,6 +7185,50 @@ const RAW = String.raw`<!doctype html>
     });
     return row.childNodes.length > 1 ? row : null;
   }
+  // "Share Nearune" (Mark, Nov 28): a shout-out with a short message and the
+  // nearune.ai/share link (tagged so the admin and Slack can count it). Never
+  // includes anyone's answers. Image cards for Instagram/Facebook Stories
+  // come with the next app build.
+  function shareNearune(where, n) {
+    funnelPing("shout_tap");
+    var url = "https://nearune.ai/share";
+    var msg = n >= 3
+      ? t("We've answered one question a day together for {n} days in a row on Nearune.").split("{n}").join(String(n))
+      : t("I'm answering one question a day with someone on Nearune. Two people, one question, each in their own language.");
+    var full = msg + "\n" + url;
+    var done = function () { funnelPing("shout_done"); };
+    var iosApp = isNativeApp() && /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+    var NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NearuneShare;
+    if (iosApp && NS && NS.share) { NS.share({ text: full }).then(function (r) { if (r && r.completed) done(); }, function () {}); return; }
+    if (navigator.share) { navigator.share({ text: full }).then(done, function () {}); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(full).then(function () { done(); alertToast(t("Copied! Paste it anywhere to share.")); }, function () {}); return; }
+    window.prompt(t("Copy this to share:"), full);
+  }
+  function alertToast(msg) {
+    try {
+      var el = h("div", { style: "position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2B211B;color:#fff;padding:10px 16px;border-radius:12px;font-size:0.9rem;z-index:99;", text: msg });
+      document.body.appendChild(el); setTimeout(function () { el.remove(); }, 2200);
+    } catch (e) {}
+  }
+  // Milestones worth a shout-out: the first day you both answered, then 3
+  // and 7 days in a row. Each one is offered once per room on this device.
+  function shoutMilestone(info) {
+    var n = info.count;
+    var first = n === 1 && journalEntries().length === 1;
+    var m = first ? 1 : n === 3 || n === 7 ? n : 0;
+    if (!m) return null;
+    var k = "nearuneShout:" + (ROOM || "main") + ":" + m;
+    try { if (localStorage.getItem(k)) return null; } catch (e) {}
+    funnelPing("shout_shown");
+    var box = h("div", { class: "shout-box" });
+    box.appendChild(h("span", { text: m === 1 ? t("Your first day together! Want to tell people about Nearune?") : t("{n} days in a row! Want to give Nearune a shout-out?").split("{n}").join(String(m)) }));
+    var go = h("button", { type: "button", class: "shout-go", text: t("Share") });
+    go.addEventListener("click", function () { try { localStorage.setItem(k, "shared"); } catch (e) {} shareNearune("milestone", m); renderApp(); });
+    var no = h("button", { type: "button", class: "shout-x", "aria-label": t("Close"), text: "\u00D7" });
+    no.addEventListener("click", function () { try { localStorage.setItem(k, "dismissed"); } catch (e) {} renderApp(); });
+    box.appendChild(go); box.appendChild(no);
+    return box;
+  }
   function streakCard() {
     var info = streakInfo();
     var dots = h("div", { class: "streak-dots" });
@@ -7190,7 +7239,12 @@ const RAW = String.raw`<!doctype html>
       info.count > 0 ? h("strong", { text: t(info.count === 1 ? "{n} day" : "{n} days").split("{n}").join(String(info.count)) }) : null,
       info.count > 0 ? document.createTextNode(" " + t("in a row.")) : null
     ]);
-    return h("div", { class: "streak-card" }, [text, dots, voiceBadges()]);
+    var shareLink = null;
+    if (info.count > 0) {
+      shareLink = h("button", { type: "button", class: "shout-link", text: "\uD83D\uDCE3 " + t("Share Nearune") });
+      shareLink.addEventListener("click", function () { shareNearune("streak", info.count); });
+    }
+    return h("div", { class: "streak-card" }, [text, dots, voiceBadges(), shoutMilestone(info), shareLink]);
   }
 
   function journalSection() {
@@ -7765,7 +7819,8 @@ const RAW = String.raw`<!doctype html>
       try { localStorage.removeItem(VIEWER_LS_KEY); } catch (e) {}
       renderApp();
     }) : null;
-    var youG = setGroup(t("You"), [pushRow, sw]);
+    var shareRow = setRow("\uD83D\uDCE3 " + t("Share Nearune"), function () { shareNearune("settings", streakInfo().count); });
+    var youG = setGroup(t("You"), [pushRow, sw, shareRow]);
     if (youG) wrap.appendChild(youG);
     if (pushError) wrap.appendChild(h("p", { class: "offline-note", text: pushError }));
     // Buttons and labels: own language, English, or both (only for people

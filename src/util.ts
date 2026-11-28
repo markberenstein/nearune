@@ -405,7 +405,7 @@ export function forClient(state: State): State {
     const strippedPeople: any = {};
     for (const k of Object.keys(withFlags.people)) {
       const p: any = (withFlags.people as any)[k];
-      const { voiceId, ...rest } = p;
+      const { voiceId, seenFrom, homeSeenAt, ...rest } = p;
       strippedPeople[k] = { ...rest, hasVoice: !!voiceId };
     }
     (withFlags as any).people = strippedPeople;

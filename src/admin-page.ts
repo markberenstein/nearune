@@ -9,7 +9,7 @@ export type AdminRoomSummary = {
   roomName?: string;
   roomNo?: number;
   createdAt: string | null;
-  people: { who?: string; name: string; confirmed: boolean; location?: string; tz?: string }[];
+  people: { who?: string; name: string; confirmed: boolean; location?: string; tz?: string; seenFrom?: { near: string; km: number; at: string } | null; homeSeenAt?: string | null }[];
   // Device, app-or-web and language the room was created from (no IP kept).
   via?: string | null;
   lastActive: string | null;
@@ -136,7 +136,22 @@ export function buildAdminPage(rooms: AdminRoomSummary[], secret: string, notice
           return "<span class=\"muted\" title=\"" + adminEsc(tz) + "\">" + adminEsc(label) + " \u00b7 " + adminEsc(time) + " now</span>";
         } catch { return "<span class=\"muted\">" + adminEsc(tz) + "</span>"; }
       };
-      const locs = r.people.filter((p) => p.location || p.tz).map((p) => adminEsc(p.name) + ": " + (p.location ? adminEsc(p.location) : "<span class=\"muted\">no location</span>") + "<br>" + zone(p.tz));
+      // Where their connection last looked to be (Nov 28): at home, traveling
+      // (far now, seen at home before) or never seen near the city they typed.
+      const ago = (iso: string) => {
+        const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+        return m < 60 ? m + "m ago" : m < 48 * 60 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + "d ago";
+      };
+      const seen = (p: AdminRoomSummary["people"][number]) => {
+        const sf = p.seenFrom;
+        if (!sf || !sf.at) return "";
+        const km = sf.km >= 1000 ? Math.round(sf.km / 100) * 100 : Math.round(sf.km / 10) * 10;
+        const where = "near " + adminEsc(sf.near) + " (" + km.toLocaleString("en-US") + " km) \u00b7 " + ago(sf.at);
+        if (sf.km < 300) return "<br><span class=\"muted\">\ud83c\udfe0 at home: " + where + "</span>";
+        if (p.homeSeenAt) return "<br><span style=\"color:#b45309\">\u2708\ufe0f traveling: " + where + "</span>";
+        return "<br><span style=\"color:#b91c1c\">\u26a0\ufe0f never seen near " + adminEsc(p.location || "their city") + ": " + where + "</span>";
+      };
+      const locs = r.people.filter((p) => p.location || p.tz).map((p) => adminEsc(p.name) + ": " + (p.location ? adminEsc(p.location) : "<span class=\"muted\">no location</span>") + "<br>" + zone(p.tz) + seen(p));
       const where =
         (locs.length ? locs.join("<br>") : "<span class=\"muted\">no location yet</span>") +
         (r.via ? "<br><span class=\"muted\">via " + adminEsc(r.via) + "</span>" : "");

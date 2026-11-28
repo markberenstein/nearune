@@ -3525,16 +3525,20 @@ function kmBetween(a: { lat: number; lon: number }, b: { lat: number; lon: numbe
   const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
   return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(x)));
 }
-// Traveling (Mark, Nov 27): when someone already signed up opens their room
-// from a connection far from their own city, post once per trip. Checked at
-// most every 6 hours per person, and only in memory: nothing is saved, so a
-// restart may repeat one note.
-const travelSeen = new Map<string, { at: number; near: string }>();
+// Where each person's connection looks to be (Mark, Nov 27-28). When someone
+// already signed up opens their room, look up their connection's approximate
+// city at most every 6 hours and keep the latest on their profile (seenFrom,
+// plus homeSeenAt when it was near their own city) for the admin page. Never
+// sent to either phone. Slack gets a traveling note only when they are far
+// from home now AND have been seen near home before; someone who has never
+// been seen near their city isn't "traveling" (the sign-up note covers them).
+const travelSeen = new Map<string, number>();
 function checkTraveling(ip: string, room: string, who: string, person: any): void {
   if (!person || !person.confirmed || !person.location) return;
   const key = room + ":" + who;
-  const prev = travelSeen.get(key);
-  if (prev && Date.now() - prev.at < 6 * 60 * 60 * 1000) return;
+  const last = travelSeen.get(key) || (person.seenFrom && Date.parse(person.seenFrom.at)) || 0;
+  if (Date.now() - last < 6 * 60 * 60 * 1000) return;
+  travelSeen.set(key, Date.now());
   (async () => {
     const label = await approxCity(ip);
     const hit = ipCityCache.get(ip);
@@ -3542,12 +3546,21 @@ function checkTraveling(ip: string, room: string, who: string, person: any): voi
     const c = await resolveCoords(person.location);
     if (!c) return;
     const km = kmBetween({ lat: hit.lat, lon: hit.lon! }, c);
-    const near = km >= FAR_KM ? (label || "far away") : "";
-    const was = prev ? prev.near : "";
-    travelSeen.set(key, { at: Date.now(), near });
-    if (!near || near === was) return;
     const rounded = km >= 1000 ? Math.round(km / 100) * 100 : Math.round(km / 10) * 10;
-    slackPost(":airplane: " + String(person.name || "Someone") + " looks to be traveling: opened Nearune from " + (label ? "near " + label : "far away") + ", about " + rounded.toLocaleString("en-US") + " km from " + person.location + ". Room " + room + ". (Could also be a VPN.)", "traveling");
+    const near = label || "unknown";
+    const now = new Date().toISOString();
+    const prevNear = person.seenFrom ? person.seenFrom.near : "";
+    const prevFar = !!(person.seenFrom && person.seenFrom.km >= FAR_KM);
+    const homeBefore = !!person.homeSeenAt;
+    await saveState(room, (s) => {
+      const p: any = s.people && (s.people as any)[who];
+      if (!p) return;
+      p.seenFrom = { near, km: Math.round(km), at: now };
+      if (km < FAR_KM) p.homeSeenAt = now;
+    });
+    if (km < FAR_KM || !homeBefore) return;
+    if (prevFar && prevNear === near) return; // same trip, already noted
+    slackPost(":airplane: " + String(person.name || "Someone") + " looks to be traveling: opened Nearune from near " + near + ", about " + rounded.toLocaleString("en-US") + " km from " + person.location + " (seen near home before). Room " + room + ". (Could also be a VPN.)", "traveling");
   })().catch(() => {});
 }
 function flagIfFar(ip: string, typed: string, name: string, room: string, how: string): void {

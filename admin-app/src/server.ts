@@ -120,7 +120,7 @@ Bun.serve({
           const state = await loadState(id);
           const people = await Promise.all((["mark", "nikita"] as PersonKey[])
             .filter((k) => !!state.people?.[k])
-            .map(async (k) => ({ who: k as string, name: state.people![k]!.name, confirmed: state.people![k]!.confirmed, location: await adminPlaceLabel(state.people![k]!.location || ""), tz: state.people![k]!.tz || "" })));
+            .map(async (k) => ({ who: k as string, name: state.people![k]!.name, confirmed: state.people![k]!.confirmed, location: await adminPlaceLabel(state.people![k]!.location || ""), tz: state.people![k]!.tz || "", seenFrom: (state.people![k] as any).seenFrom || null, homeSeenAt: (state.people![k] as any).homeSeenAt || null })));
           const answerKeys = Object.keys(state.answers).sort();
           const lastActive = answerKeys.length > 0 ? answerKeys[answerKeys.length - 1] : null;
           const pushCount = (["mark", "nikita"] as PersonKey[]).filter((k) => !!state.pushSubs?.[k]).length;

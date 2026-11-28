@@ -47,6 +47,12 @@ export type PersonProfile = {
   // Buttons and labels: "own" (their language only, the default), "en"
   // (English only) or "both" (their language with English after it).
   uiLang?: "own" | "en" | "both";
+  // Where their connection last looked to be (Mark, Nov 28), for the admin
+  // page only, never sent to either phone: the approximate city, how far
+  // that is from their own city, and when. homeSeenAt is the last time it
+  // was near their own city; "traveling" means far now but seen home before.
+  seenFrom?: { near: string; km: number; at: string };
+  homeSeenAt?: string;
   tz?: string;
   confirmed: boolean;
   emailHash?: string;

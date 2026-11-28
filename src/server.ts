@@ -301,7 +301,7 @@ const FUNNEL_STEPS = new Set([
   "headsup_shown",
   // Tapped "While you wait, get matched with someone now" after sending.
   "invite_wait_friend",
-  "shout_shown", "shout_tap", "shout_done",
+  "shout_shown", "shout_tap", "shout_done", "shout_fb", "shout_ig", "shout_more",
   "start_choice_shown", "start_choice_invite",
   // Question first: picked who it's for, saw today's question, typed, tapped Send.
   "fq_who", "fq_question", "fq_typed", "fq_sent",
@@ -852,10 +852,42 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const SOCIAL: Record<string, string> = { "/ig": "instagram", "/fb": "facebook", "/tt": "tiktok", "/yt": "youtube" };
       const sp = url.pathname.replace(/\/+$/, "").toLowerCase();
       const cm = /^\/c\/([a-z0-9-]{1,30})$/.exec(sp);
-      if (req.method === "GET" && (SOCIAL[sp] || cm || sp === "/share")) {
-        const q2 = sp === "/share"
-          ? "utm_source=share&utm_medium=user&utm_campaign=shoutout"
-          : cm
+      // Shout-out cards (Mark, Nov 28): /share-cards/<kind>.png (square, for
+      // Instagram) and <kind>-og.png (Facebook link preview).
+      const card = /^\/share-cards\/(first|d3|d7|d30|d100|streak|matched|generic)(-og)?\.png$/.exec(sp);
+      if (req.method === "GET" && card) {
+        const f = Bun.file(import.meta.dir + "/share-cards/" + card[1] + (card[2] || "") + ".png");
+        if (!(await f.exists())) return new Response("Not found", { status: 404 });
+        return new Response(f, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
+      }
+      // nearune.ai/share?k=<kind>: Facebook reads the preview (title + card
+      // image) from here; people are sent on to the download page, tagged.
+      if (req.method === "GET" && sp === "/share") {
+        const SHARE_TITLES: Record<string, string> = {
+          first: "🎉 First question answered, together, on Nearune",
+          d3: "🔥 3 days in a row on Nearune", d7: "🔥 7 days in a row on Nearune",
+          d30: "🔥 30 days in a row on Nearune. Small habit, big difference.", d100: "🏆 100 days in a row on Nearune",
+          streak: "🔥 Answering one question a day together on Nearune", matched: "🤝 Matched with someone new on Nearune",
+          generic: "Nearune: one question a day for two people",
+        };
+        const k0 = url.searchParams.get("k") || "generic";
+        const k = SHARE_TITLES[k0] ? k0 : "generic";
+        const dest = "/get?utm_source=share&utm_medium=user&utm_campaign=shoutout";
+        const img = "https://nearune.ai/share-cards/" + k + "-og.png";
+        const ttl = SHARE_TITLES[k]!;
+        const desc = "One question a day for two people. Answer in your own words, and hear theirs in your language. Closer only by invite.";
+        const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+          '<title>' + ttl + '</title><meta property="og:type" content="website"><meta property="og:site_name" content="Nearune">' +
+          '<meta property="og:title" content="' + ttl.replace(/"/g, "&quot;") + '"><meta property="og:description" content="' + desc + '">' +
+          '<meta property="og:image" content="' + img + '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' +
+          '<meta property="og:url" content="https://nearune.ai/share?k=' + k + '"><meta name="twitter:card" content="summary_large_image">' +
+          '<meta http-equiv="refresh" content="0;url=' + dest + '"><script>location.replace(' + JSON.stringify(dest) + ')</script></head>' +
+          '<body style="font-family:sans-serif;background:#FFF7EC"><p><a href="' + dest + '">Continue to Nearune</a></p></body></html>';
+        console.log("[social-link] /share k=" + k);
+        return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+      }
+      if (req.method === "GET" && (SOCIAL[sp] || cm)) {
+        const q2 = cm
           ? "utm_source=creator-" + cm[1] + "&utm_medium=creator&utm_campaign=social-links"
           : "utm_source=" + SOCIAL[sp] + "&utm_medium=bio&utm_campaign=social-links";
         console.log("[social-link] " + sp);

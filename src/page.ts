@@ -325,6 +325,13 @@ const RAW = String.raw`<!doctype html>
   .comment-send { background: var(--accent-ink); color: #fff; border: none; border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; flex: none; }
   .comment-send:disabled, .comment-form input:disabled { opacity: 0.55; }
 
+  .share-card { text-align: center; }
+  .share-prev { width: 100%; max-width: 260px; border-radius: 16px; margin: 6px auto 10px; display: block; box-shadow: 0 6px 18px rgba(120,60,30,0.15); }
+  .share-msg { font-size: 0.92rem; opacity: 0.8; margin: 0 0 12px; }
+  .share-row { display: flex; justify-content: center; gap: 12px; margin: 4px 0 8px; }
+  .share-opt { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 1px solid rgba(127,127,127,0.25); border-radius: 14px; padding: 12px 10px; min-width: 84px; font: inherit; font-size: 0.85rem; color: inherit; cursor: pointer; }
+  .share-ic { display: block; line-height: 0; }
+  .share-note { font-size: 0.78rem; opacity: 0.65; margin: 4px 0 10px; }
   .celebrate-banner { margin: 0 0 12px; font-size: 1rem; box-shadow: 0 6px 18px rgba(120,60,30,0.10); background: #FFF1E4; }
   .streak-card { padding: 12px 18px !important; }
   .shout-box { flex-basis: 100%; display: flex; align-items: center; gap: 10px; background: rgba(168,82,42,0.08); border: 1px solid rgba(168,82,42,0.25); border-radius: 12px; padding: 10px 12px; font-size: 0.92rem; }
@@ -5574,6 +5581,7 @@ const RAW = String.raw`<!doctype html>
     // question (Mark, Nov 26).
     addPart(app, "friendBanner", friendBanner);
     addPart(app, "switchRow", switchRow);
+    addPart(app, "sharePanel", sharePanel);
     if (!online) app.appendChild(h("p", { class: "offline-note", text: t("Having trouble syncing — check your connection.") }));
     var appOffer = appOfferCard();
     if (appOffer) app.appendChild(appOffer);
@@ -7196,18 +7204,88 @@ const RAW = String.raw`<!doctype html>
   // nearune.ai/share link (tagged so the admin and Slack can count it). Never
   // includes anyone's answers. Image cards for Instagram/Facebook Stories
   // come with the next app build.
+  // Which card goes with this moment: a milestone, a match, any streak.
+  function shareKind(n) {
+    if (state && state.origin === "friend" && n >= 2 && [3, 7, 30, 100].indexOf(n) < 0) return "matched";
+    if (n === 100) return "d100";
+    if (n === 30) return "d30";
+    if (n === 7) return "d7";
+    if (n === 3) return "d3";
+    if (n === 1 && journalEntries().length === 1) return "first";
+    if (n >= 1) return "streak";
+    return "generic";
+  }
+  function copyQuiet(text) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text); } catch (e) {}
+    return Promise.resolve();
+  }
+  // Share panel (Mark, Nov 28): Facebook, Instagram, or anywhere else.
+  // Meta doesn't let apps pre-type a post, so the message rides in the card
+  // image / link preview, and is copied so it can be pasted as the caption.
+  var sharePanelOpen = null;
   function shareNearune(where, n) {
     funnelPing("shout_tap");
-    var url = "https://nearune.ai/share";
-    var msg = shareMessage(n);
-    var full = msg + "\n" + url;
-    var done = function () { funnelPing("shout_done"); };
+    sharePanelOpen = { where: where, n: n };
+    renderApp();
+  }
+  function sharePanel() {
+    if (!sharePanelOpen) return null;
+    var n = sharePanelOpen.n, kind = shareKind(n);
+    var msg = shareMessage(n), link = "https://nearune.ai/share?k=" + kind;
+    var close = function () { sharePanelOpen = null; renderApp(); };
+    var done = function (how) { funnelPing("shout_done"); funnelPing("shout_" + how); };
     var iosApp = isNativeApp() && /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-    var NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NearuneShare;
-    if (iosApp && NS && NS.share) { NS.share({ text: full }).then(function (r) { if (r && r.completed) done(); }, function () {}); return; }
-    if (navigator.share) { navigator.share({ text: full }).then(done, function () {}); return; }
-    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(full).then(function () { done(); alertToast(t("Copied! Paste it anywhere to share.")); }, function () {}); return; }
-    window.prompt(t("Copy this to share:"), full);
+    var openOut = function (u) {
+      try { var B = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser; if (isNativeApp() && B && B.open) { B.open({ url: u }); return; } } catch (e) {}
+      window.open(u, "_blank");
+    };
+    function btn(icon, label, onClick) {
+      var b = h("button", { type: "button", class: "share-opt" }, [h("span", { class: "share-ic", html: icon }), h("span", { text: label })]);
+      b.addEventListener("click", onClick);
+      return b;
+    }
+    var FB = '<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path fill="#fff" d="M13.4 19v-6h2l.3-2.4h-2.3V9.1c0-.7.2-1.1 1.2-1.1h1.2V5.9c-.2 0-1-.1-1.8-.1-1.8 0-3 1.1-3 3.1v1.7H9v2.4h2v6z"/></svg>';
+    var IG = '<svg viewBox="0 0 24 24" width="26" height="26"><defs><linearGradient id="nrig" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FEDA75"/><stop offset=".35" stop-color="#FA7E1E"/><stop offset=".6" stop-color="#D62976"/><stop offset=".85" stop-color="#962FBF"/><stop offset="1" stop-color="#4F5BD5"/></linearGradient></defs><rect width="24" height="24" rx="6" fill="url(#nrig)"/><rect x="5.5" y="5.5" width="13" height="13" rx="4" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.3" cy="7.7" r="1" fill="#fff"/></svg>';
+    var MORE = '<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="12" fill="#8A7A6D"/><circle cx="7" cy="12" r="1.6" fill="#fff"/><circle cx="12" cy="12" r="1.6" fill="#fff"/><circle cx="17" cy="12" r="1.6" fill="#fff"/></svg>';
+    var fb = btn(FB, "Facebook", function () {
+      copyQuiet(msg);
+      openOut("https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(link));
+      done("fb"); close();
+    });
+    var ig = btn(IG, "Instagram", function () {
+      copyQuiet(msg + "\n" + "nearune.ai/share");
+      var imgUrl = "/share-cards/" + kind + ".png";
+      fetch(imgUrl).then(function (r) { return r.blob(); }).then(function (blob) {
+        var file = new File([blob], "nearune.png", { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          return navigator.share({ files: [file] }).then(function () { done("ig"); }, function () {});
+        }
+        openOut(location.origin + imgUrl);
+        alertToast(t("Save the picture and post it on Instagram. Your message is copied, so paste it as the caption."));
+        done("ig");
+      }).catch(function () {}).then(close);
+    });
+    var more = btn(MORE, t("More"), function () {
+      var full = msg + "\n" + link;
+      var NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NearuneShare;
+      if (iosApp && NS && NS.share) NS.share({ text: full }).then(function (r) { if (r && r.completed) done("more"); }, function () {});
+      else if (navigator.share) navigator.share({ text: full }).then(function () { done("more"); }, function () {});
+      else copyQuiet(full).then(function () { done("more"); alertToast(t("Copied! Paste it anywhere to share.")); });
+      close();
+    });
+    var card = h("div", { class: "picker-card share-card" }, [
+      h("h2", { text: t("Share Nearune") }),
+      h("img", { src: "/share-cards/" + kind + ".png", alt: "", class: "share-prev" }),
+      h("p", { class: "share-msg", text: msg }),
+      h("div", { class: "share-row" }, [fb, ig, more]),
+      h("p", { class: "share-note", text: t("Your message is copied too, so you can paste it into your post.") }),
+    ]);
+    var x = h("button", { type: "button", class: "picker-btn", text: t("Not now") });
+    x.addEventListener("click", close);
+    card.appendChild(x);
+    var ov = h("div", { class: "picker-overlay", style: "z-index:60;" }, [card]);
+    ov.addEventListener("click", function (e) { if (e.target === ov) close(); });
+    return ov;
   }
   // The shout-out text follows the room (Mark, Nov 28): first day, streak
   // size, a Make a friend match, different languages or time zones. Never
@@ -7900,7 +7978,7 @@ const RAW = String.raw`<!doctype html>
       try { localStorage.removeItem(VIEWER_LS_KEY); } catch (e) {}
       renderApp();
     }) : null;
-    var shareRow = setRow("\uD83D\uDCE3 " + t("Share Nearune"), function () { shareNearune("settings", streakInfo().count); });
+    var shareRow = setRow("\uD83D\uDCE3 " + t("Share Nearune"), function () { settingsOpen = false; shareNearune("settings", streakInfo().count); });
     var youG = setGroup(t("You"), [pushRow, sw, shareRow]);
     if (youG) wrap.appendChild(youG);
     if (pushError) wrap.appendChild(h("p", { class: "offline-note", text: pushError }));

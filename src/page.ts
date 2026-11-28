@@ -7199,9 +7199,7 @@ const RAW = String.raw`<!doctype html>
   function shareNearune(where, n) {
     funnelPing("shout_tap");
     var url = "https://nearune.ai/share";
-    var msg = n >= 3
-      ? t("We've answered one question a day together for {n} days in a row on Nearune.").split("{n}").join(String(n))
-      : t("I'm answering one question a day with someone on Nearune. Two people, one question, each in their own language.");
+    var msg = shareMessage(n);
     var full = msg + "\n" + url;
     var done = function () { funnelPing("shout_done"); };
     var iosApp = isNativeApp() && /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
@@ -7210,6 +7208,30 @@ const RAW = String.raw`<!doctype html>
     if (navigator.share) { navigator.share({ text: full }).then(done, function () {}); return; }
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(full).then(function () { done(); alertToast(t("Copied! Paste it anywhere to share.")); }, function () {}); return; }
     window.prompt(t("Copy this to share:"), full);
+  }
+  // The shout-out text follows the room (Mark, Nov 28): first day, streak
+  // size, a Make a friend match, different languages or time zones. Never
+  // answers, names or cities.
+  function shareMessage(n) {
+    var nn = function (str) { return t(str).split("{n}").join(String(n)); };
+    var main;
+    if (state && state.origin === "friend" && n >= 2) main = nn("Got matched with someone new on Nearune, and we've answered together for {n} days.");
+    else if (n >= 7) main = nn("{n} days in a row of one question a day on Nearune. Small habit, big difference.");
+    else if (n >= 3) main = nn("We've answered one question a day together for {n} days in a row on Nearune.");
+    else if (n >= 1) main = t("Just answered our first question together on Nearune.");
+    else return t("I'm answering one question a day with someone on Nearune. Two people, one question, each in their own language.");
+    var extra = "";
+    try {
+      var pm = state.people && state.people.mark, pn = state.people && state.people.nikita;
+      var la = pm && (pm.language || "English"), lb = pn && (pn.language || "English");
+      if (la && lb && String(la).toLowerCase() !== String(lb).toLowerCase()) extra = t("We answer in different languages, and Nearune lets us hear each other in our own.");
+      else if (pm && pn && pm.tz && pn.tz) {
+        var oa = tzOffsetMin(pm.tz, new Date()), ob = tzOffsetMin(pn.tz, new Date());
+        var hrs = oa == null || ob == null ? 0 : Math.round(Math.abs(oa - ob) / 60);
+        if (hrs >= 3) extra = t("Our days start {h} hours apart, and we still answer the same question.").split("{h}").join(String(hrs));
+      }
+    } catch (e) {}
+    return extra ? main + " " + extra : main;
   }
   function alertToast(msg) {
     try {
@@ -7222,7 +7244,7 @@ const RAW = String.raw`<!doctype html>
   function shoutMilestone(info) {
     var n = info.count;
     var first = n === 1 && journalEntries().length === 1;
-    var m = first ? 1 : n === 3 || n === 7 ? n : 0;
+    var m = first ? 1 : n === 3 || n === 7 || n === 30 || n === 100 ? n : 0;
     if (!m) return null;
     var k = "nearuneShout:" + (ROOM || "main") + ":" + m;
     try { if (localStorage.getItem(k)) return null; } catch (e) {}

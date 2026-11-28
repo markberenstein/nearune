@@ -301,6 +301,7 @@ const FUNNEL_STEPS = new Set([
   "headsup_shown",
   // Tapped "While you wait, get matched with someone now" after sending.
   "invite_wait_friend",
+  "shout_shown", "shout_tap", "shout_done",
   "start_choice_shown", "start_choice_invite",
   // Question first: picked who it's for, saw today's question, typed, tapped Send.
   "fq_who", "fq_question", "fq_typed", "fq_sent",
@@ -851,8 +852,10 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const SOCIAL: Record<string, string> = { "/ig": "instagram", "/fb": "facebook", "/tt": "tiktok", "/yt": "youtube" };
       const sp = url.pathname.replace(/\/+$/, "").toLowerCase();
       const cm = /^\/c\/([a-z0-9-]{1,30})$/.exec(sp);
-      if (req.method === "GET" && (SOCIAL[sp] || cm)) {
-        const q2 = cm
+      if (req.method === "GET" && (SOCIAL[sp] || cm || sp === "/share")) {
+        const q2 = sp === "/share"
+          ? "utm_source=share&utm_medium=user&utm_campaign=shoutout"
+          : cm
           ? "utm_source=creator-" + cm[1] + "&utm_medium=creator&utm_campaign=social-links"
           : "utm_source=" + SOCIAL[sp] + "&utm_medium=bio&utm_campaign=social-links";
         console.log("[social-link] " + sp);

@@ -841,6 +841,21 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       return json(generic);
     }
 
+    // Short social links for bios and posts: each sends people to /get with
+    // tags saying where they came from (see /get's landing stats).
+    {
+      const SOCIAL: Record<string, string> = { "/ig": "instagram", "/fb": "facebook", "/tt": "tiktok", "/yt": "youtube" };
+      const sp = url.pathname.replace(/\/+$/, "").toLowerCase();
+      const cm = /^\/c\/([a-z0-9-]{1,30})$/.exec(sp);
+      if (req.method === "GET" && (SOCIAL[sp] || cm)) {
+        const q2 = cm
+          ? "utm_source=creator-" + cm[1] + "&utm_medium=creator&utm_campaign=social-links"
+          : "utm_source=" + SOCIAL[sp] + "&utm_medium=bio&utm_campaign=social-links";
+        console.log("[social-link] " + sp);
+        return new Response(null, { status: 302, headers: { location: "/get?" + q2, "cache-control": "no-store" } });
+      }
+    }
+
     if (req.method === "GET" && (url.pathname === "/military" || url.pathname === "/military/")) {
       return new Response(buildGetPage("military"), {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" },

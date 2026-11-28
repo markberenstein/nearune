@@ -53,7 +53,18 @@ function landingStatsScript(page: string): string {
   try {
     var page = ${JSON.stringify(page)};
     var q = new URLSearchParams(location.search);
-    var src = q.get("utm_campaign") || q.get("utm_source") || "";
+    // Social links (nearune.ai/ig, /fb, /tt, /yt, /c/name) carry utm_medium:
+    // record "source (medium)". Older ad tags keep their campaign name.
+    var uS = q.get("utm_source") || "", uM = q.get("utm_medium") || "";
+    var src = uM && uS ? uS + (uM !== "creator" ? " (" + uM + ")" : "") : (q.get("utm_campaign") || uS || "");
+    // Pass the tags on to Google Play, so its install reports show the source too.
+    if (uS) {
+      try {
+        var ref = "utm_source=" + encodeURIComponent(uS) + (uM ? "&utm_medium=" + encodeURIComponent(uM) : "") + (q.get("utm_campaign") ? "&utm_campaign=" + encodeURIComponent(q.get("utm_campaign")) : "");
+        var pl = document.querySelectorAll("a.badge2");
+        for (var pi = 0; pi < pl.length; pi++) pl[pi].href = pl[pi].href.split("&referrer=")[0] + "&referrer=" + encodeURIComponent(ref);
+      } catch (e) {}
+    }
     if (!src) {
       var r = ""; try { r = document.referrer ? new URL(document.referrer).hostname : ""; } catch (e) {}
       if (r && r.indexOf("nearune.ai") === -1) {
@@ -370,7 +381,18 @@ footer{margin:40px 0 0;font-size:13px;color:var(--muted);text-align:center}
   try {
     var page = "${variant === "military" ? "military" : "get"}";
     var q = new URLSearchParams(location.search);
-    var src = q.get("utm_campaign") || q.get("utm_source") || "";
+    // Social links (nearune.ai/ig, /fb, /tt, /yt, /c/name) carry utm_medium:
+    // record "source (medium)". Older ad tags keep their campaign name.
+    var uS = q.get("utm_source") || "", uM = q.get("utm_medium") || "";
+    var src = uM && uS ? uS + (uM !== "creator" ? " (" + uM + ")" : "") : (q.get("utm_campaign") || uS || "");
+    // Pass the tags on to Google Play, so its install reports show the source too.
+    if (uS) {
+      try {
+        var ref = "utm_source=" + encodeURIComponent(uS) + (uM ? "&utm_medium=" + encodeURIComponent(uM) : "") + (q.get("utm_campaign") ? "&utm_campaign=" + encodeURIComponent(q.get("utm_campaign")) : "");
+        var pl = document.querySelectorAll("a.badge2");
+        for (var pi = 0; pi < pl.length; pi++) pl[pi].href = pl[pi].href.split("&referrer=")[0] + "&referrer=" + encodeURIComponent(ref);
+      } catch (e) {}
+    }
     if (!src) {
       var r = ""; try { r = document.referrer ? new URL(document.referrer).hostname : ""; } catch (e) {}
       if (r && r.indexOf("nearune.ai") === -1) {

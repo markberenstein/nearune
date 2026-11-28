@@ -130,8 +130,6 @@ const RAW = String.raw`<!doctype html>
   .trend-bar-hum { font-size: 0.8rem; color: var(--ink-soft); margin-top: 1px; white-space: nowrap; }
   /* Sits beside the weather tile, so left-aligned rather than the old
      full-width centered line under the clocks. */
-  .weather-attribution { display: block; text-align: right; margin: 4px 6px 0 0; font-size: 0.72rem; color: inherit; opacity: 0.7; text-decoration: none; }
-  .weather-attribution:hover { text-decoration: underline; }
   .sky-line {
     text-align: left; font-style: italic; color: var(--ink-soft);
     font-size: 0.8rem; line-height: 1.4; margin: 0; flex: 1 1 auto; min-width: 0; text-wrap: balance;
@@ -261,8 +259,6 @@ const RAW = String.raw`<!doctype html>
   .answer-text { font-size: 0.98rem; line-height: 1.5; white-space: pre-wrap; margin: 0; }
   .translate-inline { display: block; margin-top: 6px; font-size: 0.88rem; font-style: italic; color: var(--ink-soft); border-left: 2px solid var(--line); padding-left: 8px; }
   .translate-inline-row { display: flex; align-items: baseline; gap: 6px; }
-  .listen-inline { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.85rem; color: var(--ink-soft); }
-  body.weather-active .listen-inline { color: inherit; opacity: 0.85; }
   .speak-btn { background: none; border: none; color: inherit; opacity: 0.6; cursor: pointer; padding: 0; line-height: 1; font-size: 0.92rem; flex: none; }
   .speak-btn:hover { opacity: 1; }
   .speak-btn:disabled { opacity: 0.3; cursor: default; }
@@ -367,18 +363,6 @@ const RAW = String.raw`<!doctype html>
   }
   .puzzle-setup input[type="date"] { background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; color: var(--ink); font: inherit; font-size: 0.85rem; outline: none; box-sizing: border-box; }
   .puzzle-setup input[type="date"]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .mud-wrap { position: relative; }
-  .mud-room { background: linear-gradient(180deg, #DCE6F2 0%, #EEE7DE 100%); border-radius: 22px; padding: 20px 18px 54px; filter: grayscale(0.85) blur(1.2px); opacity: 0.62; pointer-events: none; user-select: none; }
-  .mud-title { font-family: 'Manrope', sans-serif; font-weight: 800; font-size: 1.25rem; text-align: center; margin-bottom: 14px; }
-  .mud-clocks { display: flex; align-items: center; justify-content: center; gap: 16px; }
-  .mud-clock { display: flex; flex-direction: column; align-items: center; min-width: 90px; }
-  .mud-clock b { font-family: 'Manrope', sans-serif; font-size: 1.5rem; font-weight: 800; }
-  .mud-lbl { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.75; }
-  .mud-plane { font-size: 1.1rem; opacity: 0.7; }
-  .mud-q { margin-top: 16px; background: rgba(255,255,255,0.7); border-radius: 16px; padding: 12px 14px; }
-  .mud-q p { margin: 4px 0 8px; font-weight: 700; font-size: 1.02rem; }
-  .mud-lock { font-size: 0.85rem; opacity: 0.8; }
-  .card.mud-sheet { position: relative; margin-top: -38px; border-radius: 24px 24px 18px 18px; box-shadow: 0 -10px 30px rgba(60,40,20,0.16); }
   .reg-top { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 4px 0 18px; }
   .reg-top img { width: 52px; height: 52px; border-radius: 13px; display: block; box-shadow: 0 6px 18px rgba(80,50,30,0.12); }
   .reg-top .reg-name { font-family: 'Manrope', sans-serif; font-weight: 800; font-size: 1.7rem; letter-spacing: -0.01em; }
@@ -387,30 +371,6 @@ const RAW = String.raw`<!doctype html>
   .reg-sub { color: var(--ink-soft); font-size: 0.92rem; margin: 0 0 6px; text-align: left; }
   .reg-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); margin: 10px 0 -2px 8px; text-align: left; }
   .reg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .priv-note { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); color: var(--ink-soft, var(--ink)); font-size: 0.85rem; line-height: 1.4; text-align: left; }
-  .priv-lock { flex: none; }
-  .qvote-opt { display: block; width: 100%; box-sizing: border-box; text-align: left; margin: 8px 0 0; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 0.95rem; line-height: 1.35; cursor: pointer; }
-  .qvote-opt.mine { border-color: var(--accent, #A8522A); box-shadow: 0 0 0 2px rgba(168, 82, 42, 0.25); }
-  .qvote-q { display: block; }
-  .holiday-wrap { margin: 0 0 12px; }
-  .holiday-card { padding: 12px 16px 6px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); margin-bottom: 8px; }
-  .holiday-title { font-weight: 700; font-size: 1.02rem; color: var(--ink); line-height: 1.35; }
-  .holiday-card .journal-toggle { margin-top: 2px; padding-left: 0; }
-  .holiday-about { margin: 0 0 8px; font-size: 0.95rem; line-height: 1.45; color: var(--ink); }
-  .qvote-mypick { margin: 8px 0 0; font-weight: 700; font-size: 1rem; line-height: 1.35; color: var(--ink); }
-  .qvote-row { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; }
-  .qvote-row .qvote-opt { margin: 0; flex: 1; min-width: 0; }
-  .qvote-speak { font-size: 1.25rem; padding: 8px 4px; opacity: 0.85; }
-  .qvote-count { margin: 0 0 4px; font-size: 0.85rem; font-weight: 700; color: var(--ink); }
-  .qvote-tag { display: block; margin-top: 6px; font-size: 0.78rem; font-weight: 700; opacity: 0.8; }
-  .inv-steps { list-style: none; margin: 14px 0 4px; padding: 0; text-align: left; }
-  .inv-steps li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 0.92rem; line-height: 1.35; color: var(--ink-soft, var(--ink)); }
-  .inv-steps .n { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; border: 1.5px solid var(--line); color: var(--ink-soft, var(--ink)); }
-  .inv-steps li.now { color: var(--ink); font-weight: 700; }
-  .inv-steps li.now .n { background: var(--ink); color: var(--bg, #1b2140); border-color: var(--ink); }
-  .inv-steps li.done { opacity: 0.6; }
-  .inv-steps li.done .n { background: rgba(127, 200, 140, 0.25); border-color: rgba(127, 200, 140, 0.8); }
-  .inv-steps .alt { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
   .reg-chip { background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 10px 16px; font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
   .reg-chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .reg-more { background: none; border: none; color: var(--ink-soft); font: inherit; font-size: 0.82rem; text-decoration: underline; cursor: pointer; padding: 6px 4px; align-self: center; }
@@ -421,8 +381,6 @@ const RAW = String.raw`<!doctype html>
   .inv-actions { display: flex; flex-direction: column; gap: 8px; }
   .reg-cta { padding: 14px 22px !important; font-size: 1rem !important; margin-top: 8px; }
   .travel-until-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .travel-lang-hint { margin: 4px 0; }
-  .travel-lang-hint:empty { display: none; }
   .travel-until-label { font-size: 0.8rem; color: var(--ink-soft); white-space: nowrap; }
   .puzzle-setup-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
   .puzzle-choose-btn { background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 0.83rem; cursor: pointer; }
@@ -484,12 +442,6 @@ const RAW = String.raw`<!doctype html>
   .journal-empty { color: var(--ink-soft); font-size: 0.88rem; }
 
   .picker-overlay { position: fixed; inset: 0; background: rgba(20,16,28,0.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
-  .start-opt { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; margin-top: 14px; padding: 16px; border-radius: 16px; border: 1.5px solid rgba(168,82,42,0.35); background: rgba(168,82,42,0.07); color: inherit; font: inherit; cursor: pointer; }
-  .start-opt:active { transform: scale(0.99); }
-  .start-emoji { font-size: 1.9rem; line-height: 1; }
-  .start-text { display: flex; flex-direction: column; gap: 4px; }
-  .start-text strong { font-size: 1.05rem; }
-  .start-text span { font-size: 0.88rem; opacity: 0.75; line-height: 1.35; }
   .picker-card { background: var(--surface); border-radius: var(--radius); padding: 30px 26px; max-width: 360px; width: 100%; text-align: center; box-shadow: 0 8px 30px var(--shadow); }
   .picker-card h2 { font-family: 'Manrope', sans-serif; font-weight: 700; font-size: 1.3rem; margin: 0 0 6px; }
   .picker-card p { color: var(--ink-soft); font-size: 0.88rem; margin: 0 0 20px; }
@@ -498,32 +450,6 @@ const RAW = String.raw`<!doctype html>
   .picker-btn:hover { border-color: var(--accent); }
 
   .switch-row { text-align: center; }
-  @keyframes voicePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.35); } }
-  .speak-btn.voice-new { opacity: 1; animation: voicePulse 1.4s ease-in-out infinite; }
-  .voice-new-banner { display: flex; gap: 10px; align-items: center; margin: 0 0 12px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 214, 102, 0.18); border: 1px solid rgba(255, 214, 102, 0.55); color: var(--ink); font-size: 0.95rem; line-height: 1.35; font-weight: 600; }
-  .vnb-ico { font-size: 1.3rem; flex: none; }
-  .voice-card.voice-spotlight { border: 1.5px solid rgba(255, 214, 102, 0.7); box-shadow: 0 0 0 4px rgba(255, 214, 102, 0.12); }
-  .voice-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .voice-badge { font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); opacity: 0.75; }
-  .voice-badge.on { opacity: 1; border-color: rgba(127, 200, 140, 0.8); background: rgba(127, 200, 140, 0.15); }
-  .voice-fold { margin-top: 10px; }
-  .voice-collapsed { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; width: 100%; box-sizing: border-box; margin: 6px 0 0; padding: 13px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 0.95rem; cursor: pointer; text-align: left; }
-  .voice-collapsed .vc-left { font-weight: 700; }
-  .voice-collapsed .vc-edit { opacity: 0.8; text-decoration: underline; }
-  .settings-open-row { text-align: center; margin: 22px 0 8px; }
-  .settings-open { background: var(--surface); border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 1rem; font-weight: 700; padding: 12px 26px; border-radius: 999px; cursor: pointer; }
-  .settings-sheet { padding: 6px 2px 30px; }
-  .settings-top { display: flex; align-items: center; justify-content: space-between; margin: 6px 4px 14px; }
-  .settings-top h2 { margin: 0; font-size: 1.5rem; color: var(--ink); }
-  .settings-done { background: none; border: 0; color: var(--ink); font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; padding: 8px 4px; }
-  .set-group { margin: 0 0 18px; }
-  .set-group-title { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft, var(--ink)); opacity: 0.8; margin: 0 6px 8px; }
-  .set-box { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
-  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; box-sizing: border-box; padding: 15px 16px; background: none; border: 0; border-top: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 1rem; text-align: left; text-decoration: none; cursor: pointer; }
-  .set-box > .set-row:first-child { border-top: 0; }
-  .set-row-end { opacity: 0.6; font-size: 0.95rem; flex: none; }
-  .set-row.danger { color: #D2453B; justify-content: center; font-weight: 700; }
-  .set-group .voice-card { margin: 0; }
   .foot-links { margin-top: 8px; }
   .foot-group { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 6px; margin: 2px 0; }
   .foot-group .switch-link { font-size: 0.85rem; padding: 6px 4px; }
@@ -578,117 +504,7 @@ const RAW = String.raw`<!doctype html>
   .photo-zoom-overlay .photo-zoom-wrap .shared-photo { width: 100%; height: 100%; max-height: none; border-radius: 0; object-fit: contain; background: transparent; }
   .photo-zoom-close { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 14px; width: 40px; height: 40px; border-radius: 20px; border: 0; background: rgba(0,0,0,0.55); color: #fff; font-size: 20px; z-index: 2; cursor: pointer; }
   .shared-photo { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: 10px; margin-top: 8px; background: var(--surface-2); }
-  .video-thumb-wrap { position: relative; display: inline-block; flex: none; line-height: 0; cursor: pointer; }
-  .video-thumb-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 32px; height: 32px; border-radius: 16px; background: rgba(0,0,0,0.55); color: #fff; font-size: 14px; line-height: 32px; text-align: center; pointer-events: none; }
-  .video-wrap { background: #000; }
-  .link-row { margin: 8px 0 12px; }
-  .link-open { display: inline-block; margin-top: 4px; font-weight: 600; word-break: break-all; color: inherit; text-decoration: underline; }
-  .video-wrap .shared-video { background: #000; }
-  .video-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 64px; height: 64px; border-radius: 32px; border: none; background: rgba(0,0,0,0.55); color: #fff; font-size: 26px; cursor: pointer; }
-  .video-mute { position: absolute; right: 10px; bottom: 18px; width: 40px; height: 40px; border-radius: 20px; border: none; background: rgba(0,0,0,0.55); color: #fff; font-size: 18px; cursor: pointer; }
-  .video-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: rgba(255,255,255,0.25); cursor: pointer; }
-  .video-bar-fill { height: 100%; width: 0; background: #fff; }
   [hidden] { display: none !important; }
-
-  /* ===== Live-sky look (Nov 2026 redesign) =====
-     When the partner's weather is known (body.weather-active), the whole
-     room sits on their real sky (see applyWeatherSky) and everything else
-     becomes frosted glass with white text, like Raise Your Right Hand.
-     Done mostly through the color tokens, so every card follows. */
-  body.weather-active {
-    --bg: rgba(10,16,42,0.34);
-    --surface: rgba(10,16,42,0.40);
-    --surface-2: rgba(255,255,255,0.12);
-    --ink: #FFFFFF;
-    --ink-soft: rgba(255,255,255,0.84);
-    --line: rgba(255,255,255,0.22);
-    --accent: #FFFFFF;
-    --accent-ink: #AEB9FF;
-    --accent-2: #8E9BFF;
-    --on-accent: #151A33;
-    --good: #9BE7B4;
-    --shadow: rgba(0,0,0,0.22);
-    --weather-ink: #FFFFFF;
-    color-scheme: dark;
-    background: #0B1230;
-    color: #FFFFFF;
-    padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px));
-  }
-  body.weather-active #app { text-shadow: 0 1px 6px rgba(0,0,0,0.22); }
-  body.weather-active input, body.weather-active textarea, body.weather-active select, body.weather-active button { text-shadow: none; }
-  body.weather-active input::placeholder, body.weather-active textarea::placeholder { color: rgba(255,255,255,0.72); }
-  body.weather-active .card,
-  body.weather-active .clocks,
-  body.weather-active .status-chip,
-  body.weather-active .streak-card,
-  body.weather-active .top-action-row,
-  body.weather-active .voice-card,
-  body.weather-active .puzzle-card,
-  body.weather-active .edit-form,
-  body.weather-active .weather-widget-detail {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    -webkit-backdrop-filter: blur(16px) saturate(140%);
-    backdrop-filter: blur(16px) saturate(140%);
-    box-shadow: none;
-  }
-  body.weather-active .card { border-radius: 26px; }
-  body.weather-active .puzzle-card .translate-inline { color: var(--ink-soft); }
-  body.weather-active .comment-send, body.weather-active .puzzle-guess-btn { background: #FFFFFF; color: #151A33; }
-  body.weather-active .weather-widget-detail { max-width: none; border-radius: 20px; }
-  body.weather-active .trend-bar-fill { background: #FFFFFF; }
-
-  /* Hero: the partner's local time, big, over their sky. */
-  .sky-top { display: flex; align-items: center; gap: 8px; }
-  .sky-pill { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 19px; background: rgba(10,16,42,0.34); border: 1px solid rgba(255,255,255,0.24); color: #FFFFFF; font: inherit; font-size: 0.86rem; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-  .sky-pill svg { width: 16px; height: 16px; flex: none; }
-  .sky-pill.round { width: 38px; padding: 0; justify-content: center; }
-  .sky-pill.code { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-  .sky-spacer { flex: 1 1 auto; }
-  .sky-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 16px 0 4px; }
-  .sky-hero-label { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; }
-  .sky-hero-time { white-space: nowrap; font-size: clamp(3rem, 16.5vw, 5rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1; margin-top: 6px; font-variant-numeric: tabular-nums; text-shadow: 0 4px 24px rgba(0,0,0,0.28); }
-  .sky-hero-weather { margin-top: 8px; background: none; border: none; color: #FFFFFF; font: inherit; font-size: 1.05rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; text-shadow: 0 1px 8px rgba(0,0,0,0.30); }
-  .sky-hero-weather svg { width: 20px; height: 20px; }
-  .sky-hero-weather { flex-wrap: wrap; justify-content: center; }
-  .sky-hero-you { font-size: 0.9rem; font-weight: 600; opacity: 0.95; }
-  .sky-hero-you .clock-time { font-size: inherit; font-weight: inherit; }
-  .sky-credit { font-size: 0.7rem; font-weight: 600; color: rgba(255,255,255,0.86); text-decoration: none; margin-top: 2px; }
-  .sky-room-name { text-align: center; font-size: 1rem; font-weight: 800; margin-top: 6px; }
-
-  /* Floating glass tab bar at the bottom of the screen. */
-  .tab-bar.floating {
-    position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
-    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-    width: min(532px, calc(100% - 24px)); box-sizing: border-box;
-    height: 70px; padding: 6px; gap: 2px; border-radius: 35px; align-items: stretch;
-    background: rgba(10,16,42,0.58); border: 1px solid rgba(255,255,255,0.20);
-    -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
-    box-shadow: 0 12px 34px rgba(0,0,0,0.30);
-  }
-  .tab-bar.floating .tab-btn { color: rgba(255,255,255,0.82); border-radius: 29px; justify-content: center; font-size: 0.66rem; padding: 4px 2px; }
-  .tab-bar.floating .tab-btn.active { background: rgba(255,255,255,0.20); color: #FFFFFF; }
-  .tab-bar.floating .tab-ico svg { width: 22px; height: 22px; display: block; }
-  .tab-bar.floating .tab-badge { top: 2px; right: calc(50% - 22px); background: rgba(255,255,255,0.22); color: #FFFFFF; }
-  .tab-bar.floating .tab-badge.alert { background: #E5372B; }
-
-  /* Stars on a dusk or night sky. */
-  body.sky-night #weather-sky::after, body.sky-dusk #weather-sky::after {
-    content: ""; position: absolute; inset: 0 0 45% 0; pointer-events: none; opacity: 0.8;
-    background-image:
-      radial-gradient(1.2px 1.2px at 8% 12%, #fff 99%, transparent),
-      radial-gradient(1px 1px at 22% 30%, #fff 99%, transparent),
-      radial-gradient(1.4px 1.4px at 38% 8%, #fff 99%, transparent),
-      radial-gradient(1px 1px at 54% 22%, #fff 99%, transparent),
-      radial-gradient(1.2px 1.2px at 70% 10%, #fff 99%, transparent),
-      radial-gradient(1px 1px at 86% 26%, #fff 99%, transparent),
-      radial-gradient(1.3px 1.3px at 94% 6%, #fff 99%, transparent),
-      radial-gradient(1px 1px at 14% 52%, #fff 99%, transparent),
-      radial-gradient(1px 1px at 62% 46%, #fff 99%, transparent),
-      radial-gradient(1.2px 1.2px at 80% 58%, #fff 99%, transparent),
-      radial-gradient(1px 1px at 32% 64%, #fff 99%, transparent);
-  }
-  body.sky-dusk #weather-sky::after { opacity: 0.55; }
 </style>
 <link rel="manifest" id="manifestLink" href="/manifest.json">
 <meta name="theme-color" content="#FAF6EE" media="(prefers-color-scheme: light)">
@@ -789,18 +605,9 @@ const RAW = String.raw`<!doctype html>
     // Safer to say "unknown" than to guess wrong.
     return null;
   }
-  // While a trip is on (its real start date to its return date), the
-  // language picked for the trip wins over the home language.
-  function travelLanguageNow(p) {
-    if (!p || !p.travelLocation || !p.travelLanguage) return "";
-    var today = dateKey(new Date());
-    if (p.travelUntil && p.travelUntil < today) return "";
-    if (p.travelFrom && p.travelFrom > today) return "";
-    return p.travelLanguage;
-  }
   function langCodeFor(key) {
     var p = state.people && state.people[key];
-    var code = p && normalizeLangCode(travelLanguageNow(p) || p.language);
+    var code = p && normalizeLangCode(p.language);
     if (code) return code;
     // The legacy room defaults its unregistered Nikita slot to Hindi (always
     // has). Any other room has no idea what language its people speak until
@@ -1154,64 +961,6 @@ const RAW = String.raw`<!doctype html>
     "What's something you're grateful we became friends over?"
   ];
 
-  // Make-a-friend matches: two people who just met. Starts light and gets
-  // a little deeper day by day, counted from the room's first day (see
-  // questionForKey()), so every new match begins with question one.
-  var QUESTIONS_NEW_FRIEND = [
-    "What's something about your day today that you'd tell a new friend?",
-    "What do people usually get wrong about where you're from?",
-    "What's your go-to comfort food?",
-    "What does a perfect weekend look like for you?",
-    "What's a song you've had on repeat lately?",
-    "What's one thing you're really good at that most people don't know?",
-    "Morning person or night owl, and why?",
-    "What's the best trip you've ever taken?",
-    "What's a food from your country everyone should try at least once?",
-    "What do you do for work or study, and what's the best part of it?",
-    "What's a hobby you'd pick up if you had more time?",
-    "What's the last thing that made you laugh out loud?",
-    "What's a movie or show you could watch again and again?",
-    "What's a small thing that instantly makes your day better?",
-    "What's the most interesting place you've ever lived or stayed?",
-    "Coffee, tea, or neither? How do you take it?",
-    "What's something you're looking forward to this month?",
-    "What's a skill you've taught yourself?",
-    "What's a holiday or tradition you love where you live?",
-    "What's your favorite way to spend a rainy day?",
-    "What were you like as a kid?",
-    "What's a book, podcast or video that changed how you think about something?",
-    "If you could live anywhere in the world for a year, where would it be?",
-    "What's a word or phrase from your language you wish existed in every language?",
-    "What's the best advice anyone ever gave you?",
-    "What's something you've changed your mind about in the last few years?",
-    "What's a goal you're working toward right now?",
-    "Who's someone you look up to, and why?",
-    "What's a place in your city you'd show a visitor first?",
-    "What's the best meal you've ever had?",
-    "What's something that always makes you feel at home?",
-    "What's a fear you've gotten over, or are still working on?",
-    "What's your favorite season where you live, and what's it like?",
-    "What's a talent you wish you had?",
-    "What's something you're proud of from this past year?",
-    "What do you usually do to relax after a long day?",
-    "What's a habit you're trying to build or break?",
-    "What's the most spontaneous thing you've ever done?",
-    "What's a question you wish people asked you more often?",
-    "What's one thing on your bucket list?",
-    "What's a childhood game or snack you still miss?",
-    "What's something you're curious about in my part of the world?",
-    "What's the kindest thing a stranger has ever done for you?",
-    "What did you want to be when you grew up?",
-    "What's a small luxury you'd never give up?",
-    "What's a mistake that taught you something important?",
-    "What kind of friend are you: planner, listener, or the one who makes everyone laugh?",
-    "What's a moment from this week you'd want to remember?",
-    "What's something about you that surprises people when they get to know you?",
-    "What's your idea of a perfect day from start to finish?",
-    "What's a dream you've had for a long time but haven't told many people?",
-    "What's something you've learned from talking with me so far?"
-  ];
-
   // Picks the right pool for this room's relationship (see RelationshipType
   // in types.ts). Unset — every room created before this existed, plus the
   // legacy main room — defaults to significant_other so nothing already
@@ -1222,10 +971,8 @@ const RAW = String.raw`<!doctype html>
   // FRIEND_MATCH_POOL_START on, so their earlier days keep the question
   // that was actually asked.
   var FRIEND_MATCH_POOL_START = "2026-11-13";
-  var NEW_FRIEND_POOL_START = "2026-11-14";
   function questionPoolFor(key) {
-    var rel = (state && state.relationship) || (fq && fq.rel) || "";
-    if (state && state.origin === "friend" && (!key || key >= NEW_FRIEND_POOL_START)) return QUESTIONS_NEW_FRIEND;
+    var rel = state && state.relationship;
     if (rel === "family") return QUESTIONS_FAMILY;
     if (rel === "friend") return QUESTIONS_FRIEND;
     if (!rel && state && state.origin === "friend" && (!key || key >= FRIEND_MATCH_POOL_START)) return QUESTIONS_FRIEND;
@@ -1282,96 +1029,7 @@ const RAW = String.raw`<!doctype html>
     var d = new Date(keyToUtcMs(key) + delta * DAY_MS);
     return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
   }
-  // Question votes: each day the room can vote on TOMORROW's question from
-  // the next 4 the algorithm would ask. The winner is swapped forward into
-  // tomorrow and the question it replaced takes the winner's old day, so
-  // nothing repeats and nothing is skipped.
-  // Who wins (Mark's rules, Nov 25): these are minimums, and it should feel
-  // random. A person's vote can't choose the question before their 4th vote,
-  // nor sooner than 5 days after their last win. On a day when someone's
-  // vote is allowed, a dice roll (the same on both phones: it's seeded by the
-  // room and the day) decides whether a vote chooses at all; the chance grows
-  // the longer they've been waiting (40%, then +15% a day, up to 100%). Two
-  // allowed votes for different questions: the roll picks between them.
-  // Otherwise tomorrow gets the algorithm's next question.
-  // Votes close when tomorrow's question arrives (server only takes tomorrow).
-  var QVOTE_FIRST = 4, QVOTE_GAP_DAYS = 5;
-  function qRoll(day, salt) {
-    var str = (ROOM || "main") + ":" + day + ":" + salt, hsh = 2166136261;
-    for (var i = 0; i < str.length; i++) { hsh ^= str.charCodeAt(i); hsh = Math.imul(hsh, 16777619) >>> 0; }
-    return (hsh % 100000) / 100000;
-  }
-  function qDaysBetween(a, b) { return Math.round((keyToUtcMs(b) - keyToUtcMs(a)) / DAY_MS); }
-  // Days since this person first became allowed (0 on the first allowed day).
-  function qAllowedSince(p, day) {
-    if (p.count < QVOTE_FIRST) return -1;
-    if (p.lastWin && qDaysBetween(p.lastWin, day) < QVOTE_GAP_DAYS) return -1;
-    var from = p.lastWin ? keyOffsetDays(p.lastWin, QVOTE_GAP_DAYS) : p.fourth;
-    return Math.max(0, qDaysBetween(from, day));
-  }
-  function qVoteResolve(day) {
-    var qv = (state && state.qvotes) || {};
-    var ppl = { mark: { count: 0, lastWin: "", fourth: "" }, nikita: { count: 0, lastWin: "", fourth: "" } };
-    var result = -1, snap = null;
-    function snapshot(d) {
-      var o = {};
-      ["mark", "nikita"].forEach(function (k) { var p = ppl[k]; o[k] = { count: p.count, lastWin: p.lastWin, nextAllowed: p.lastWin ? keyOffsetDays(p.lastWin, QVOTE_GAP_DAYS) : "" }; });
-      return o;
-    }
-    Object.keys(qv).sort().forEach(function (d) {
-      if (d > day) return;
-      if (d === day) snap = snapshot(d);
-      var v = qv[d] || {};
-      var ok = function (x) { return x && typeof x.pick === "number" && x.pick >= 0 && x.pick <= 3; };
-      var allowed = [];
-      ["mark", "nikita"].forEach(function (k) {
-        if (!ok(v[k])) return;
-        var p = ppl[k];
-        p.count++;
-        if (p.count === QVOTE_FIRST && !p.fourth) p.fourth = d;
-        var waited = qAllowedSince(p, d);
-        if (waited >= 0) allowed.push({ k: k, pick: v[k].pick, waited: waited });
-      });
-      var pick = -1;
-      if (allowed.length) {
-        var maxWait = Math.max.apply(null, allowed.map(function (a) { return a.waited; }));
-        var chance = Math.min(1, 0.4 + 0.15 * maxWait);
-        if (qRoll(d, "go") < chance) {
-          var w = allowed.length === 1 || allowed[0].pick === allowed[1].pick ? allowed : [allowed[qRoll(d, "who") < 0.5 ? 0 : 1]];
-          pick = w[0].pick;
-          w.forEach(function (a) { ppl[a.k].lastWin = d; });
-        }
-      }
-      if (d === day) result = pick;
-    });
-    if (!snap) snap = snapshot(day);
-    return { pick: result, people: snap };
-  }
-  function qVoteWinner(day) { return qVoteResolve(day).pick; }
-  function voteSwaps(upTo) {
-    var swaps = {};
-    function cur(k) { return Object.prototype.hasOwnProperty.call(swaps, k) ? swaps[k] : rawQuestionForKey(k); }
-    var days = Object.keys((state && state.qvotes) || {}).sort();
-    days.forEach(function (d) {
-      if (d >= upTo) return;
-      var w = qVoteWinner(d);
-      if (w <= 0) return;
-      var other = keyOffsetDays(d, w);
-      var a = cur(d), b = cur(other);
-      swaps[d] = b; swaps[other] = a;
-    });
-    return cur;
-  }
   function questionForKey(key) {
-    return voteSwaps(keyOffsetDays(key, 1))(key);
-  }
-  // The 4 choices for a day: what's scheduled for it and the 3 after,
-  // counting earlier days' votes but not this day's own vote.
-  function voteChoices(day) {
-    var cur = voteSwaps(day);
-    return [0, 1, 2, 3].map(function (i) { return cur(keyOffsetDays(day, i)); });
-  }
-  function rawQuestionForKey(key) {
     var pool = questionPoolFor(key);
     var days = Math.floor((keyToUtcMs(key) - EPOCH_MS) / DAY_MS);
     if (pool === QUESTIONS_SIGNIFICANT_OTHER_V1 && key >= QUESTIONS_V3_START) {
@@ -1380,12 +1038,6 @@ const RAW = String.raw`<!doctype html>
     } else if (pool === QUESTIONS_SIGNIFICANT_OTHER_V1 && key >= QUESTIONS_V2_START) {
       pool = QUESTIONS_SIGNIFICANT_OTHER_V2;
       days = Math.floor((keyToUtcMs(key) - keyToUtcMs(QUESTIONS_V2_START)) / DAY_MS);
-    }
-    if (pool === QUESTIONS_NEW_FRIEND) {
-      // Day 1 is the room's first day (or the day this set started, for
-      // matches made before it), so each new match opens with question one.
-      var firstMs = Math.max(state && state.createdAt ? Date.parse(state.createdAt) || 0 : 0, keyToUtcMs(NEW_FRIEND_POOL_START));
-      days = Math.floor((keyToUtcMs(key) - EPOCH_MS) / DAY_MS) - Math.floor((firstMs - EPOCH_MS) / DAY_MS);
     }
     var idx = ((days % pool.length) + pool.length) % pool.length;
     return pool[idx];
@@ -1525,7 +1177,7 @@ const RAW = String.raw`<!doctype html>
   var photoCaptionDraft = null;
   var pendingPhotoFile = null;
   var pendingPhotoUrl = "";
-  var photoUploadState = { uploading: false, error: "", progress: -1, video: false };
+  var photoUploadState = { uploading: false, error: "" };
   var viewerKey = null;
   var soloRegistration = false;
   try {
@@ -1548,7 +1200,7 @@ const RAW = String.raw`<!doctype html>
       viewerKey = viewerParam;
       localStorage.setItem(VIEWER_LS_KEY, viewerParam);
       if (ROOM) localStorage.setItem(MY_ROOM_LS_KEY, ROOM);
-      var cleanUrl = location.pathname + (/[?&]resend=1/.test(location.search) ? "?resend=1" + ((location.search.match(/[?&](n=[0-3])\b/) || [])[1] ? "&" + location.search.match(/[?&](n=[0-3])\b/)[1] : "") : "");
+      var cleanUrl = location.pathname;
       history.replaceState(null, "", cleanUrl);
     }
   } catch (e) {}
@@ -1653,10 +1305,8 @@ const RAW = String.raw`<!doctype html>
   // they happen to have the app open.
   function pushPromptDialog(awaitingPartner) {
     nrTrack("notif_asked");
-    var body = state && state.friendWaiting
-      ? t("Turn these on and we'll tell you the moment you're matched, plus a daily nudge when today's question is ready.")
-      : awaitingPartner
-      ? t("Turn these on and we'll let you know the moment they accept your invite — plus a daily nudge whenever today's question is ready.")
+    var body = awaitingPartner
+      ? t("Turn these on and we'll let you know the moment your partner accepts your invite — plus a daily nudge whenever today's question is ready.")
       : t("Nearune can let you know when today's question is ready, so neither of you misses a day.");
     var card = h("div", { class: "picker-card" }, [
       h("h2", { text: t("Want a daily reminder?") }),
@@ -1791,7 +1441,7 @@ const RAW = String.raw`<!doctype html>
     var next = await res.json();
     state = next;
     online = true;
-    if (path === "/api/answer") { nrTrack("answered"); maybeOfferApp(); }
+    if (path === "/api/answer") nrTrack("answered");
     if (path === "/api/nhie-vote") nrTrack("nhie_played");
     return next;
   }
@@ -1908,7 +1558,7 @@ const RAW = String.raw`<!doctype html>
   // a 60-75s version fixed that but read as a chore, so this lands in
   // between: ~30-35s read naturally, still mixing a statement, a question,
   // and a warmer aside for intonation range without feeling like an essay.
-  var VOICE_SAMPLE_SCRIPT = "Hi, it's me. I'm recording this so that when you tap the speaker in our room, you hear my real voice instead of a computer's. Here's a little about my day: what the weather's like, what I had for lunch, and one thing that made me smile. I always like hearing how things are where you are, too. Whatever time it is there right now, I hope your day is going well. Talk soon, and don't forget to answer today's question!";
+  var VOICE_SAMPLE_SCRIPT = "Hi, it's me. I hope this message finds you smiling today. I've been thinking about you all day — what are you up to right now? No matter how far apart we are, you're always on my mind, from the moment I wake up to the moment I fall asleep. I can't wait to see you again soon, sharing a meal instead of a screen. Until then, take care of yourself — my heart's right there with you.";
   var VOICE_MEMOS_ICON_DATA_URL ="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAASjElEQVR42tVaW49kV3X+1tr71Omq6p7uuXR7rp4LgwkawGPHhJCQmHCJlEgmUQjYRIYHvyJA+QVRkodciJQnXhEyD9ysCEshdpQgQMJRFMYXEmwHwoxxe2Z6ZnrGM119qcvZa3152OdUV8/NPTYvHLWme6pOndpr7bW+9a1vL/niF/8av8pXvKO7RWSbd/KOHps/wjv93PYMEAEgIJ3uRjbf90u/RERUah9xux6Jt7uJgIglM3oIoSzbU+WUqjg54bjmXlJESE7aTd5sa+TGHRAIqtFoOBiMqgoiQVW2rue6vZfrDGD9ZZL/dlAoTpqlsj21sGvP7OxsWZaqofaQaP3FzfOcoOrE02X8t0PrD235NeEygm4pjYbD4fra+utXr/Z6K0LEoI19EI5tYH5AAABG5qdsrp4kBJLMNIYD+w/Nz8+HGEGoKKB0t5TMUzKzlCwld3fCCZLunv91d3fLf5v7+CV3z/8DqSEURVGWZVm2ujMznZnp2dnZmR07du3etbq6ev78ufXVtSJGkBAQAq/3qnEZFYjNput49YCklMpu+9jRY53OtCcLDKPh8PzFi+fOnV9evrTaW+33+6OqspSSJXcnmw+TBJxGUjwkGcICaSQb83I2bUaaioQQptrtuV07jxw79s4TJ/YfPLBzbld3eubcubOXL1wMMYAUIUUIKoTwHN4OyN/9/V8hbxHpgEBSStMz08eOHw8hCoXmL7348qlTpxYXFzfW1819HIjaxMwNSa9UKiJg4oDUoZK3XgTkZhwRBJH3hcD0zOzJ++//3d/70MzcDvPq4vkLr507W4QgE5mgAKQOpDj2fb16S2Wnfez421VVJaxcW3n66ad//MIL1aiKMYYixm2AkAC0alT1Cp1ia0qQFDrO9fE6NgFHEGLMzx32N374ve+fOX3645/4+MG7D9+1d19yW1paKkLMEJHtBwVCUQkf/eiHmgyGkaJ6/PjxolUGCcvLl7/+ta+/+D8vxljEGFX1OpzaAjsTkOKepHPXnpOfriDVtV+oxjsBUxRFXLl29Wf/+9ODdx+e27W72+lubGxs9PsaNOdzNr3ejRyT2SZLae/efZ3OtBArV1e+9Y1vvnLmTLvdzp6rnQcSmv02sIqEuhAK+NiCymzvB/5834c/f/QP/1I6ey2l7RtAwOhFLHorK9/6+teWly/GIh44cDDGwunZgyRYVycoWbvV3drt9p4982ZG86ef+tczp8+UZWmWsol1ItJztsL8wW6nFK9gRJKJe8Sdo7WUMBpVnirH5lvbvIweQ1i+dOFf//k7Varanc7uXbtTMkrtR9a4J5pDgEBy27VrdwghhvjST15+4YXni6LIsDh5OUTcja6Wfn9HewYckoTTY2MhQwyL3//H1Vf+c/Hf/yGtLKrEOzXAwUQrYuunP3nxZy++VBRxbtdODdEmKiUm0dNB0TCzYxbAaDj60X/9aDQa3TTE1cWEwkD60AYwEXdNhYvXdcldNKThNb9yxtcXJbQ9x90dXXVcMFXp+VM/SlU11em0O11LToHXtEkA1br0OspyqixLFbm4dGFxcTGEcKP7SYJu4nA1CCQYksHF3WGkkO4Cd6iqhmixo2LKXOnv4BKvN1ODLr766vKlS62i6Ha7TpLCBs0cVAcJcfeyLEMICjl39tza+pqq3jw6wWBwMSVBFXowTZqQktEcUEdwOuFwpTnqonWnIQQn3UWx1lu9uHQhhDA1NZVrMilsqFKGZyFZli0A5lxeXk4pbe9r3FFsSDL3T+3cMy+eDE6p1BrY4lu/UkqXLl0E0Gq1VDWXfbKuBgpqfiHGQhBSspWVle0EKQmBiaUjIUwlP9T1NiR5Al28xjY2GEfyTdNsd19dXXX3EIKKNiAoGUmVyLYgxoKAmW1sbNxmx51g/eNkpFefXpjdpeiPDMmd7iAz2tU3cxKF38QFoL+xkVIKIWhoimkOJNZslICIBILJbDQaTX64rq7ZkQIlKE4qQReCEE+kCUNOEJIKA0XoaIx5E63WRHHmoL+RDNBQk4+GRhEyZqM1Z09VVaVqsvQCENbFL7cKIAgLTqfkQKTDJDkDSdMRvTAQ1Giomjr/Vpq10XDk5gKIKElCJP8jiJsBmg1IqarSTVBZAELIgERvm3Kkg4Z+ZxZBE4KMVSsgVWZJaISJ61vrQkm4e+5jpMmrcXuz2UNJkzG5EdkCnUIHHVTDny0szOpgSKoHOBqscbiqiyvdqof3zu5TSVbVANfkwE0LyxvnACnS9LGyBQ9IauNeFVFS8ndMhlDNbeowsENFCGBhQ3jdihqohIMuPqpSRd9XhJJmdMDhCta8NfcP4xVMRul1WTf57QRFtP4cwyQMAjWZY91HIreFWx4EQKjqIg6DD5lCNXj0roWZkEZMm7dRaH5Pp9WhjZIYfQxAAPr9/tra2uc+97nDhw/3+/1JkWYLWtxgVX5BpPaCQJoF1+7T67DdJ01vrgqpEjohdHF1yELL2yYVJLPTnAMjDD61sLAgNqKhoQ8iqKrqvvvum56enp+fb7fb7g5gY2OjqqptVOhNgJmQkMZImnOAuUcQiLjZZKRmwO86gyfL4QaHhSGTmzSdcN0Oi0uywQjMINs0XzIcDR977LEDBw70ej13H41Gg8Hg5MmTc3NzGbInt+ImhYcU1Qkca5YvE0mcVwqARroTBA108RjdHj64MEvZqIYkHBSYupoYHLkVdRghoJAC0/EuCj0vcWNjw8xExMwOHDhA8tFHHz18+PBwOFTVfr9fVdWNHfaYjajqmMCBNeJwggtN2NVQKfFA6jUZgNgno+DpT3ftmqENAZIGoA43J8VBz9IdnMjMlCDNbNfu3SGEDEEisr6+/tnPfvbYsWPXrl0zs36/3+v1HnnkkaNHj165ciWllNcwHA7z33mZOiFrcQzeYDZg3JOBgGXdBrm02vunypZ73+GOk9OxbW6OhkwgbwjHadVU9fy2iAwGgy984fMHDx4cDAbXdRckR6PR+973vpmZmXvvvXdmZubkyZPz8/N5Nw4ePNjtdlNKORQ16I1a4BhGN90vIu5uZkImWKD9yV0LHYFRQF91jkD1mg75mBE2taX+2UpCi6IFyKTgVTN+kX6//+ijjx47duzq1aurq6uf+cxn9u/f/8gjjxw6dOixxx67995719fXJUuAotgq/Y5dETN+Si5uoLs5GRz0MEL679V+n5ZTonRQ3LG5QgfFadjkt74JnQRp7q1WK/tlXMjMLLsphPDcc89dvny5KIoY46lTp3q93g9+8IOrV68+88wzi4uLRVHkqiqaEb7u7IS1uCAyFncJIYRibu5WCRQMjm8uLbXJSHHwdXGkAEpevgPOptK45zrHRqnKhTe2iieeeOLixQsxxjE6dzqdEEJKqSzLr3zlK5nxxxgff/zx2dnZ0WhUFMVTTz0VYyzL0r3Jga2itdxKXnc3dweh9ErEYmRi1FBJ66uvLBtdJNHhE1WmroLNJtSWkO5exPjd736XWqhIjp+iKJ5++umlpaWZmRlVVdVut/ulL31pMBjs2LEDQFmWADqdzmQxVlHZlLU5qXHH2mW1LA23LFxmMJUIVMA3Lry+5lUfKLUQ5NUDEDoc0qy4CSGvVZscS91udzDycmpKVVNKrVbrySefnJqaeumll15//fUQgoj0ej1VHVcDAGY2maqqNU2QzK4AkFmnjJOIKwIzN3eQrjXKJPGX1/qFqAbND1bCKc0+NJouQXopEUJjneHqcDNRffbUqWvXrmWhoNPpdLvdxx9/vAkSDyHcVqAQkfFxAa/TMGOjuOeoprsxy7dNWyiQVpCcyOok1ZEQKDCKZWmAdAeo/vzaxqozetYKLEtUrbL9+Fe/OhgM2u32OIlbrRau42W3amcIUZBKeK1LZ5AmBIgyTj4AAjMzs0b8ql92CABxCEnxSoonzl++liRSjU7CATFXhG9fuDTtgpCBM1VSf1/Goi9/+ctLS0tlWY5ZxjYMyOiTO4Gb9EVRIY0XKahT7brDofwWhSm3kZCfr6WukupsnpuE8BgVpiNCR6qlQWsFEARjjC+//HKMMca4nXVPMATWWi7zSmomkYEpTtKOzFXqA4vrjCVcWCn+6bUrl6ndogrJ3QWsex1CKEMQCMWTS8sXE49orI9iGtdNTU1dR5632ZKJigJed6cQUpujmphpHUHCRLhJ7HhDU+kA9P9GwwgNCE2UKVzEhZluk0o5PRg4BWLYVNH4VsSVEFsQ59iAmjdQhHF8Vud0EcnEq0H2G84SwVJqQTsLvQ5LMIM5tfEtWxoGWzXtt9LUC1AURdMPu9QqykQhEyDUkikzONRB3zD1Sb01n5Jg3OSimpJSaveMG6pMJbwRnXhLbewWh+fXvVWWpUhubOvQl+aoY3zMSksGYqosJ2njjZvOnD0CgA4xFP9xtbdu0MYq4Hop1Em5vcR3a4mazlYspqam8qrMTLYeOEfJeQimlIQsy1bQ8Aa4NkYmUkX+7fLlbnBKTALxABqhIKTeAQGvVxO2HTyS+Wyn0wVoluhUFdG8D5TcE2eMStXI3Hfs2NFud3LzcdM2b7KryP4to3oovnF28WIyRBgoLlu60tt0u7cQrsevm1m7094xuwNAGlXwGmk2zyuajJbhcJCq0ezc7J49u8zsVng3mZcJblBxa7meNYWHFs2a07JGi2ko6+0edcu36L5nz/zs7CzI0WBAuohoLgyNsFXz1cFgMBgMOu32O95xTxYO3kBbZ2Z8SgaDTeWzW0I9EAk32as3o2mJ6rHjx7rT01l1Vqk3IMfoZk+sqqmq1tfXzP3+X79/ZnbG7FY2iMMBB6oWg8ITAKohGZia8yobjSqmUTVwT7k+3OklIqmyPXvmf+3Eu0MIaTRcX1+tG39xChQikg+9m2Pnq1evDof9w0eOvP/9v3ljFztxsO7iMJHTlZkRkggYVLxO8dFosOedH1048QdHT37MteVmd5TB9fGRuwgeeOC9h+6+m/DVXm80GqoK4DLRGqg2WlEIYXV1dbXXo9vHHnro6NG7h8Nsw1ZBEy40Ei7xO4uvrSQPCnGLJmMtyMgD9z00d/A39t//cDFzl6Uh7mQT8tqqqnrniRO/8+CDRQxWpeXl5aY/lmZkgSIMH/7wB7N+LgKSg8Fgbm52Zmb6yJEjzz///MZGP8bWpP8EInBXFYrnESXCwkTVEUGqUlW1d8y99uN/ufzT7xUhbBFGtjEUVlXV2++55xMPf/Ku/ftV9eLFi1euXIkxAAxSm5BrWfjIRz6YSYNkIWQ4dPfp6emFhT3H33b85ZdfunqtV8Qodd5LzTAab7hCIVsFdEooestnLjz37SunnwmBolHeaFxt7Nesf73rXe/+5CcfPnzkCER7vZVXX301BFWBiqhI5qdjAx4c0yECqrq6uqqq7XZn4a6F97zn3tevXDl//nxWzlQVKipajzuJaP3V112IqhDGGFWDClRUJkT8GxHT3VNKIjI/P//ggx986I/+eN++/VDdWF8/c+bnpEdVqe3MHVhuMyl/+zd/MaagWQJwMCXbu3ff/v37ilhUlT377LM//OEzp0+fXl1dTck2fTYRNzcbDJPJEQ4RmThIaUaFREIIRVF0u935hfm3HX/biRPvOnT33aEoBNLr9V75xS/cqqBB6oeMt6uOh6gQr9sEqCjpAokxLC2d7/f7Bw7s73Tav/2B33rgvQ8sLS2dPXv2/Pml3kpvfWNjY319VFXuLqKqGoKq5F8aQlANIQRVCRpU864Fza27iKrGIrZaZTlVtqfanW5nbufOubm5TrcbQiA9WVq+tHxhaUmAGEKTsg2NE45jMk7Qa8ndlpCAFEWxsnJtfX119+49czt3ttvtQ4cOHT5yJANcsmTJzNybE2dumfuTcUzK1iG6iVQXaTYhs8N8ODQYDHq93uXlSxvr6zFGFQXZEIZ6dEomBvJi/azcswtdIJnZu7diSO4XLlxYXl7udDqdTqecardarRBCjEU9syOS+QhBqHIznbipIcsWeJ+o0HU1N7OUqsGgv7HR31hfHw6HQbUoCgCUMepnO7k5OZiVuXoASupTAgXqw1NVkkFVVUmsra31er1cs1VVJKjoOBLHCI2mD/ItStoErWhqBevxuUYudYdTVFS1VRRZKJkEKJmIono7xy1lrgA5yQT1hODmaBgJIIQwbtbcs5YuY+2FW1Y5OVUqm8rxRGZvHrjUYS2qKmGMSy5Sn0NKnrjEeOlSE2mOZ+Y0NLHV3LLZEcttRoInYmPryc/NB4snmqGJk9ubz8NuepmyZXz4hjFYQRwvewvk3XCz3HbC7zYD0bcyZntnxxNH8rf4mm2M4/H2w9z8ZYx/v/lpcsWv+PX/mxPc1hheMdUAAAAASUVORK5CYII=";
   var PLANE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l17-7-6 17-3-7-8-3z"/></svg>';
 
@@ -1919,27 +1569,10 @@ const RAW = String.raw`<!doctype html>
   var translationAttempts = {};
   var TRANSLATE_MAX_ATTEMPTS = 5;
 
-  // Translations arrive one string at a time (dozens on a non-English
-  // phone), and each used to redraw the whole page right away. A tap that
-  // landed mid-redraw was lost (the button it started on was replaced), so
-  // buttons like "Who is it for?" seemed to do nothing. Now redraws from
-  // translations are batched, and never happen while a finger is down.
-  var trRedrawTimer = null, tapDown = false, redrawAfterTap = false;
-  try {
-    document.addEventListener("pointerdown", function () { tapDown = true; }, true);
-    var tapEnd = function () { setTimeout(function () { tapDown = false; if (redrawAfterTap) { redrawAfterTap = false; safeRerender(); } }, 200); };
-    document.addEventListener("pointerup", tapEnd, true);
-    document.addEventListener("pointercancel", tapEnd, true);
-  } catch (e) {}
   function safeRerender() {
-    if (trRedrawTimer) clearTimeout(trRedrawTimer);
-    trRedrawTimer = setTimeout(function () {
-      trRedrawTimer = null;
-      if (tapDown) { redrawAfterTap = true; return; }
-      var active = document.activeElement;
-      var busy = active && (active.tagName === "TEXTAREA" || active.tagName === "INPUT");
-      if (!busy) renderApp(); else renderWaiting = true;
-    }, 300);
+    var active = document.activeElement;
+    var busy = active && (active.tagName === "TEXTAREA" || active.tagName === "INPUT");
+    if (!busy) renderApp();
   }
 
   function scheduleTranslate(text, target, alt) {
@@ -1947,49 +1580,22 @@ const RAW = String.raw`<!doctype html>
     var key = target + "|" + (alt || "") + "::" + text;
     if (translationCache.hasOwnProperty(key) || translationPending[key]) return;
     translationPending[key] = true;
-    // Batched: every string a screen needs goes in one request (per language)
-    // instead of dozens. Dozens of slow separate calls used up the phone's
-    // few connections and held up taps like "Save my answer".
-    trQueue.push({ key: key, text: text, target: target, alt: alt || "" });
-    if (!trFlushTimer) trFlushTimer = setTimeout(flushTranslateQueue, 60);
-  }
-  var trQueue = [], trFlushTimer = null;
-  function flushTranslateQueue() {
-    trFlushTimer = null;
-    var items = trQueue; trQueue = [];
-    var groups = {};
-    items.forEach(function (it) { var g = it.target + "|" + it.alt; (groups[g] = groups[g] || []).push(it); });
-    Object.keys(groups).forEach(function (g) {
-      var list = groups[g];
-      for (var i = 0; i < list.length; i += 40) sendTranslateBatch(list.slice(i, i + 40));
-    });
-  }
-  function sendTranslateBatch(list) {
-    fetch(RP + "/api/translate-batch", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ target: list[0].target, alt: list[0].alt, texts: list.map(function (it) { return it.text; }) })
-    })
-      .then(function (res) { if (!res.ok) throw new Error("bad status"); return res.json(); })
-      .then(function (data) {
-        var out = (data && data.translated) || [];
-        var any = false;
-        list.forEach(function (it, i) {
-          // An empty translation means the server's translator was refused
-          // for a moment — retry that one shortly rather than caching
-          // "no translation" for the whole session.
-          if (out[i]) {
-            translationCache[it.key] = out[i];
-            delete translationPending[it.key];
-            delete translationAttempts[it.key];
-            any = true;
-          } else translateFailed(it.key, it.text, it.target, it.alt);
-        });
-        if (any) safeRerender();
+    fetch(RP + "/api/translate?target=" + encodeURIComponent(target) + (alt ? "&alt=" + encodeURIComponent(alt) : "") + "&text=" + encodeURIComponent(text))
+      .then(function (res) {
+        if (!res.ok) throw new Error("bad status");
+        return res.json();
       })
-      .catch(function () { list.forEach(function (it) { translateFailed(it.key, it.text, it.target, it.alt); }); });
-  }
-  function translateFailed(key, text, target, alt) {
-    (function () {
+      .then(function (data) {
+        // An empty translation means the server's translator was refused
+        // for a moment — treat it like a failure and try again shortly,
+        // rather than caching "no translation" for the whole session.
+        if (!data || !data.translated) throw new Error("empty");
+        translationCache[key] = data.translated;
+        delete translationPending[key];
+        delete translationAttempts[key];
+        safeRerender();
+      })
+      .catch(function () {
         delete translationPending[key];
         var attempts = (translationAttempts[key] || 0) + 1;
         translationAttempts[key] = attempts;
@@ -2002,7 +1608,7 @@ const RAW = String.raw`<!doctype html>
           // Give up for now, but try again in a minute instead of never.
           setTimeout(function () { delete translationCache[key]; safeRerender(); }, 60000);
         }
-    })();
+      });
   }
 
   // Vocalizer — speaks text aloud via the browser's built-in text-to-speech
@@ -2148,63 +1754,18 @@ const RAW = String.raw`<!doctype html>
     personVoiceCache[authorKey] = result;
     return result;
   }
-  // iPhones mute the built-in speech voice when the ring/silent switch is
-  // on, while a playing <audio> element is not muted. Playing a short,
-  // looping silent clip (started inside the tap) moves the phone into
-  // "media playback", so the speech voice is heard even on silent. It
-  // stops as soon as the speech ends.
-  var silentKeepAlive = null;
-  function silentWavUrl() {
-    var n = 4000, buf = new ArrayBuffer(44 + n), v = new DataView(buf), i;
-    function str(o, t) { for (var k = 0; k < t.length; k++) v.setUint8(o + k, t.charCodeAt(k)); }
-    str(0, "RIFF"); v.setUint32(4, 36 + n, true); str(8, "WAVE"); str(12, "fmt ");
-    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
-    str(36, "data"); v.setUint32(40, n, true);
-    for (i = 0; i < n; i++) v.setUint8(44 + i, 128);
-    return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
-  }
-  function startSilentKeepAlive() {
-    try {
-      if (!silentKeepAlive) { silentKeepAlive = new Audio(silentWavUrl()); silentKeepAlive.loop = true; }
-      var p = silentKeepAlive.play();
-      if (p && p.catch) p.catch(function () {});
-    } catch (e) {}
-  }
-  function stopSilentKeepAlive() {
-    try { if (silentKeepAlive) silentKeepAlive.pause(); } catch (e) {}
-  }
   function speak(text, lang, authorKey) {
-    if (!canSpeak(lang) || !text) { stopSilentKeepAlive(); return; }
+    if (!canSpeak(lang) || !text) return;
     try {
-      var ss = window.speechSynthesis;
-      // Only cancel when something is actually playing: on iOS, speak()
-      // right after a needless cancel() is sometimes silently dropped.
-      if (ss.speaking || ss.pending) ss.cancel();
+      window.speechSynthesis.cancel(); // stop anything already playing first
       var u = new SpeechSynthesisUtterance(text);
-      var diag = { started: false, ended: false, err: "" };
-      u.onstart = function () { diag.started = true; };
-      u.onend = function () { diag.ended = true; stopSilentKeepAlive(); };
-      u.onerror = function (ev) { diag.err = (ev && ev.error) || "error"; stopSilentKeepAlive(); };
-      // Tell the server log whether the phone voice actually spoke, so a
-      // silent speaker shows up in Railway instead of going unnoticed.
-      setTimeout(function () {
-        try {
-          var vs = [];
-          try { vs = ss.getVoices() || []; } catch (e2) {}
-          fetch(RP + "/api/client-error", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ part: "speech", who: viewerKey || "", msg: "phone voice: started=" + diag.started + " err=" + diag.err + " voices=" + vs.length + " lang=" + u.lang + " speaking=" + ss.speaking + " pending=" + ss.pending }) }).catch(function () {});
-        } catch (e3) {}
-      }, 3000);
       // Until someone records a voice sample, always use the device's own
       // default voice for the language. A hand-picked "gendered" voice from the
       // name heuristic above could land on iOS novelty voices (Fred, Albert)
       // that sound harsh, so personVoice() is intentionally not used here.
       u.lang = lang === "en" ? enLocaleFor(authorKey) : SPEECH_LANG_MAP[lang];
-      if (ss.paused) ss.resume();
-      ss.speak(u);
-      // Safety net in case onend never fires.
-      setTimeout(stopSilentKeepAlive, Math.min(120000, 4000 + text.length * 120));
-    } catch (e) { stopSilentKeepAlive(); }
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
   }
   function personHasVoice(key) {
     var p = state.people && state.people[key];
@@ -2304,17 +1865,14 @@ const RAW = String.raw`<!doctype html>
   // delayed playback still succeeds.
   function speakAs(text, lang, authorKey, unlockedAudio) {
     if (!text) return;
-    // Always the server voice: the writer's recorded voice, or a stock voice
-    // until they record one. The phone's own speech voice is only a last
-    // resort (it makes no sound inside the iPhone app).
-    if (true) {
+    if (authorKey && personHasVoice(authorKey)) {
       try { if (activeCloneAudio && activeCloneAudio !== unlockedAudio) activeCloneAudio.pause(); } catch (e) {}
       var audio = unlockedAudio || new Audio();
       activeCloneAudio = audio;
       fetch(RP + "/api/speak", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ who: authorKey || "", text: text }),
+        body: JSON.stringify({ who: authorKey, text: text }),
       })
         .then(function (res) { if (!res.ok) throw new Error("tts_failed"); return res.blob(); })
         .then(function (blob) {
@@ -2337,25 +1895,11 @@ const RAW = String.raw`<!doctype html>
     }
     speak(text, lang, authorKey);
   }
-  // A partner's newly recorded voice: their 🔊 buttons gently pulse until
-  // this phone has played one of them once.
-  function voiceHeardKey(k) { return "nearuneVoiceHeard:" + (ROOM || "main") + ":" + k; }
-  function voiceIsNew(k) {
-    if (!k || k === viewerKey) return false;
-    var p = state && state.people && state.people[k];
-    if (!(p && p.hasVoice && p.voiceAt)) return false;
-    try { return localStorage.getItem(voiceHeardKey(k)) !== p.voiceAt; } catch (e) { return false; }
-  }
-  function markVoiceHeard(k) {
-    var p = state && state.people && state.people[k];
-    if (!(p && p.voiceAt)) return;
-    try { localStorage.setItem(voiceHeardKey(k), p.voiceAt); } catch (e) {}
-  }
   function speakButton(text, lang, label, authorKey) {
-    if (!text) return null;
-    var isNewVoice = voiceIsNew(authorKey);
+    var hasClone = !!authorKey && personHasVoice(authorKey);
+    if (!text || (!canSpeak(lang) && !hasClone)) return null;
     return h("button", {
-      class: "speak-btn" + (isNewVoice ? " voice-new" : ""),
+      class: "speak-btn",
       type: "button",
       "aria-label": label,
       title: label,
@@ -2363,7 +1907,7 @@ const RAW = String.raw`<!doctype html>
         e.preventDefault();
         e.stopPropagation();
         var unlockedAudio = null;
-        {
+        if (hasClone) {
           // Fire a play() attempt synchronously, right in the tap handler,
           // on an element with no audio loaded yet — this is purely to
           // register the gesture with iOS; there's nothing to actually
@@ -2374,35 +1918,13 @@ const RAW = String.raw`<!doctype html>
             if (p && p.catch) p.catch(function () {});
           } catch (err) {}
         }
-        if (isNewVoice) { markVoiceHeard(authorKey); try { e.currentTarget.classList.remove("voice-new"); } catch (x) {} setTimeout(safeRerender, 1500); }
         speakAs(text, lang, authorKey, unlockedAudio);
       },
     }, [document.createTextNode("🔊")]);
   }
 
-  // Answers and replies in a room where both people share a language get no
-  // translation line, so no 🔊 either. listenBlock gives them one: it plays
-  // the writer's own recorded voice, or the phone's built-in voice until
-  // they record one.
-  function listenBlock(text, lang, authorKey) {
-    if (!text) return null;
-    var hasClone = !!authorKey && personHasVoice(authorKey);
-    var label = hasClone
-      ? (authorKey === viewerKey ? t("Listen in your voice") : tTemplate("Listen in {name}'s voice", { name: personName(authorKey) }))
-      : t("Listen");
-    // Just the speaker icon; the words stay as its accessible label.
-    var btn = speakButton(text, lang || "en", label, authorKey);
-    if (!btn) return null;
-    return h("div", { class: "listen-inline" }, [btn]);
-  }
-  function translateBlock(text, target, alt, authorKey, listenSameLang) {
-    // Every spot that gets a 🔊 on its translation line in a two-language
-    // room gets the same 🔊 in a one-language room (pass false to opt out).
-    if (listenSameLang === undefined) listenSameLang = true;
-    if (!text || !target || target === alt) {
-      var lb = listenSameLang ? listenBlock(text, alt || target || "en", authorKey) : null;
-      return lb || h("div", { class: "translate-inline", hidden: "true" });
-    }
+  function translateBlock(text, target, alt, authorKey) {
+    if (!text || !target || target === alt) return h("div", { class: "translate-inline", hidden: "true" });
     var key = target + "|" + (alt || "") + "::" + text;
     scheduleTranslate(text, target, alt);
     var val = translationCache[key];
@@ -2410,8 +1932,6 @@ const RAW = String.raw`<!doctype html>
     if (val === undefined) {
       wrap.appendChild(document.createTextNode("Translating…"));
     } else if (!val) {
-      var lb2 = listenSameLang ? listenBlock(text, alt || target || "en", authorKey) : null;
-      if (lb2) return lb2;
       wrap.setAttribute("hidden", "true");
     } else {
       var row = h("div", { class: "translate-inline-row" });
@@ -2442,13 +1962,6 @@ const RAW = String.raw`<!doctype html>
   // longer notes): returns a separate translated line, styled exactly like
   // the rest of the app's dual-language display.
   function otherUiLang() {
-    // Before this viewer has signed up (setup / join screens), show the
-    // phone's language alongside English so they can read the setup.
-    var meP = viewerKey && state && state.people && state.people[viewerKey];
-    if (!(meP && meP.language) && (ROOM || !viewerKey)) {
-      var pc = phoneLanguageCode();
-      if (pc && pc !== "en") return pc;
-    }
     // Only one extra language can show alongside English on a given device,
     // so when the two people picked two different non-English languages,
     // this device shows whichever one the CURRENT viewer actually reads —
@@ -2464,38 +1977,7 @@ const RAW = String.raw`<!doctype html>
     if (nLang !== "en") return nLang;
     return null;
   }
-  // Nov 26 (Mark): buttons, labels and notes show in the viewer's OWN
-  // language only. Both languages stay on what carries meaning: the daily
-  // question and vote choices, answers and comments, Never Have I Ever, and
-  // Local feel content (those use translateBlock/uiTranslateBlock or tBi).
-  function myUiLang() {
-    var meP = viewerKey && state && state.people && state.people[viewerKey];
-    if (!(meP && meP.language)) {
-      var pc = phoneLanguageCode();
-      return pc && pc !== "en" ? pc : null;
-    }
-    var mine = langCodeFor(viewerKey);
-    return mine !== "en" ? mine : null;
-  }
-  // Settings > Buttons and labels: "own" (default), "en" or "both".
-  function myUiMode() {
-    var meP = viewerKey && state && state.people && state.people[viewerKey];
-    return meP && meP.uiLang ? meP.uiLang : "own";
-  }
   function t(text) {
-    if (!text) return text;
-    var lang = myUiLang();
-    if (!lang) return text;
-    var mode = myUiMode();
-    if (mode === "en") return text;
-    var key = lang + "|en::" + text;
-    scheduleTranslate(text, lang, "en");
-    var val = translationCache[key];
-    if (mode === "both") return val && val !== text ? val + " (" + text + ")" : text;
-    return val || text;
-  }
-  // Two-language version (English plus the other language), for content.
-  function tBi(text) {
     if (!text) return text;
     var lang = otherUiLang();
     if (!lang) return text;
@@ -2505,10 +1987,7 @@ const RAW = String.raw`<!doctype html>
     return val ? text + " (" + val + ")" : text;
   }
   function uiTranslateBlock(text, authorKey) {
-    // The daily question and Never Have I Ever line read in the partner's
-    // voice: a 🔊 shows even when both people share a language (the phone's
-    // voice until the partner records one).
-    return translateBlock(text, otherUiLang(), "en", authorKey, !!authorKey);
+    return translateBlock(text, otherUiLang(), "en", authorKey);
   }
   function tTemplate(template, vars) {
     // Translation services translate the WORDS inside {name}-style tokens
@@ -2925,13 +2404,13 @@ const RAW = String.raw`<!doctype html>
         : tTemplate("Today's guess: “{guess}” — not quite. Try again tomorrow.", { guess: state.puzzleLastGuessText });
       wrap.appendChild(h("p", { class: "puzzle-guess-note", text: msg }));
       if (!state.puzzleLastGuessCorrect && state.puzzleLastGuessText && state.puzzleLastGuessBy) {
-        wrap.appendChild(translateBlock(state.puzzleLastGuessText, langCodeFor(otherKeyOf(state.puzzleLastGuessBy)), langCodeFor(state.puzzleLastGuessBy), state.puzzleLastGuessBy, true));
+        wrap.appendChild(translateBlock(state.puzzleLastGuessText, langCodeFor(otherKeyOf(state.puzzleLastGuessBy)), langCodeFor(state.puzzleLastGuessBy), state.puzzleLastGuessBy));
       }
       return wrap;
     }
     if (state.puzzleQuestion && state.puzzleSetBy) {
       wrap.appendChild(h("p", { class: "puzzle-question", text: state.puzzleQuestion }));
-      wrap.appendChild(translateBlock(state.puzzleQuestion, langCodeFor(viewerKey), langCodeFor(state.puzzleSetBy), state.puzzleSetBy, true));
+      wrap.appendChild(translateBlock(state.puzzleQuestion, langCodeFor(viewerKey), langCodeFor(state.puzzleSetBy), state.puzzleSetBy));
     }
     var input = document.createElement("input");
     input.type = "text"; input.maxLength = 120;
@@ -3054,7 +2533,7 @@ const RAW = String.raw`<!doctype html>
         h("span", { class: "comment-name", style: "color:" + person.color, text: person.name + ":" }),
         h("span", { text: c.text })
       ]);
-      cDiv.appendChild(translateBlock(c.text, langCodeFor(otherKeyOf(c.who)), langCodeFor(c.who), c.who, true));
+      cDiv.appendChild(translateBlock(c.text, langCodeFor(otherKeyOf(c.who)), langCodeFor(c.who), c.who));
       if (c.who !== viewerKey) cDiv.appendChild(reportLink("comment"));
       wrap.appendChild(cDiv);
     });
@@ -3202,7 +2681,7 @@ const RAW = String.raw`<!doctype html>
     var pastEl = nhiePastRounds();
     if (pastEl) card.appendChild(pastEl);
     card.appendChild(nhieVideo());
-    card.appendChild(h("a", { href: "https://www.youtube.com/watch?v=jqci-XEAbE0", target: "_blank", rel: "noopener noreferrer", style: "display: block; text-align: center; font-weight: 700; color: var(--ink); text-decoration: underline;", text: t("Watch the funny version") }));
+    card.appendChild(h("a", { href: "https://www.youtube.com/watch?v=jqci-XEAbE0", target: "_blank", rel: "noopener noreferrer", style: "display: block; text-align: center; font-weight: 700; color: #2B211B; text-decoration: underline;", text: t("Watch the funny version") }));
     card.appendChild(h("p", { class: "nhie-note", text: t("Play responsibly - water or a sip of anything counts too. \uD83D\uDCA7") }));
     return card;
   }
@@ -3229,7 +2708,7 @@ const RAW = String.raw`<!doctype html>
       if (fullyRevealed) {
         card.appendChild(h("p", { class: "puzzle-done-note", text: tTemplate(state.puzzleSolved ? "Solved — it was “{answer}.” ✧" : "Fully revealed — it was “{answer}.” ✧", { answer: state.puzzleAnswer }) }));
         if (state.puzzleAnswer && state.puzzleSetBy) {
-          card.appendChild(translateBlock(state.puzzleAnswer, langCodeFor(otherKeyOf(state.puzzleSetBy)), langCodeFor(state.puzzleSetBy), state.puzzleSetBy, true));
+          card.appendChild(translateBlock(state.puzzleAnswer, langCodeFor(otherKeyOf(state.puzzleSetBy)), langCodeFor(state.puzzleSetBy), state.puzzleSetBy));
         }
         if (puzzleQueueRemaining() > 0) {
           var nextBtn = h("button", { class: "puzzle-upload-btn", text: t("Next picture →") });
@@ -3333,7 +2812,7 @@ const RAW = String.raw`<!doctype html>
         h("span", { class: "comment-name", style: "color:" + person.color, text: person.name + ":" }),
         h("span", { text: c.text })
       ]);
-      cDiv.appendChild(translateBlock(c.text, langCodeFor(otherKeyOf(c.who)), langCodeFor(c.who), c.who, true));
+      cDiv.appendChild(translateBlock(c.text, langCodeFor(otherKeyOf(c.who)), langCodeFor(c.who), c.who));
       if (c.who !== viewerKey) cDiv.appendChild(reportLink("comment"));
       wrap.appendChild(cDiv);
     });
@@ -3359,11 +2838,8 @@ const RAW = String.raw`<!doctype html>
 
   function tabBar() {
     var unlocked = puzzleUnlockedCount();
-    var skyOn = skyMode();
-    var SHORT = { "Local Feel": "Local", "Never Have I Ever": "Never" };
     function mk(id, icon, label, badge) {
-      var ico = skyOn && SKY_ICONS[id] ? h("span", { class: "tab-ico", html: SKY_ICONS[id] }) : h("span", { class: "tab-ico", text: icon });
-      var kids = [ico, h("span", { text: t(skyOn && SHORT[label] ? SHORT[label] : label) })];
+      var kids = [h("span", { class: "tab-ico", text: icon }), h("span", { text: t(label) })];
       if (badge) kids.push(h("span", { class: "tab-badge" + (id === "never" || (id === "puzzle" && badge === "1") ? " alert" : ""), text: badge }));
       var btn = h("button", { class: "tab-btn" + (activeTab === id ? " active" : ""), type: "button", "aria-label": label }, kids);
       btn.addEventListener("click", function () { setActiveTab(id); });
@@ -3381,7 +2857,7 @@ const RAW = String.raw`<!doctype html>
     var nhOther = viewerKey ? otherKeyOf(viewerKey) : null;
     var nhYourTurn = !!(nh && viewerKey && nhOther && nh.voted && nh.voted[nhOther] && !nh.voted[viewerKey] && !nhieMyChoice[nh.round]);
     tabs.push(mk("never", "🥃", "Never Have I Ever", nhYourTurn ? "1" : ""));
-    return h("div", { class: "tab-bar" + (skyOn ? " floating" : ""), role: "tablist" }, tabs);
+    return h("div", { class: "tab-bar" }, tabs);
   }
 
   function puzzleFlashBanner() {
@@ -3435,23 +2911,7 @@ const RAW = String.raw`<!doctype html>
       if (CapApp.getLaunchUrl) CapApp.getLaunchUrl().then(function (r) { if (r && r.url) handleAppUrl(r.url, true); }, function () {});
     } catch (e) {}
   })();
-
-  // Tapping a notification that carries a page (e.g. an invite reminder)
-  // opens that page in the app.
-  (function () {
-    try {
-      var PNt = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications;
-      if (!PNt || !PNt.addListener) return;
-      PNt.addListener("pushNotificationActionPerformed", function (a) {
-        try {
-          var d = (a && a.notification && a.notification.data) || {};
-          var u = typeof d.url === "string" ? d.url : "";
-          if (u.charAt(0) === "/" && u.charAt(1) !== "/" && (location.pathname + location.search) !== u) location.href = u;
-        } catch (e) {}
-      });
-    } catch (e) {}
-  })();
-  var registerDraft = { name: "", email: "", location: "", language: "", languageTouched: false, relationship: "", military: false, roomName: "" };
+  var registerDraft = { name: "", email: "", location: "", language: "", languageTouched: false, relationship: "", military: false };
   var acceptDraft = { name: "", location: "", language: "", languageTouched: false };
   // Name, city and language from an earlier sign-up on this device (kept only
   // on the device) so starting another room doesn't mean typing them again.
@@ -3463,34 +2923,6 @@ const RAW = String.raw`<!doctype html>
     if (!d.name && savedProfile.name) d.name = savedProfile.name;
     if (!d.location && savedProfile.location) d.location = savedProfile.location;
     if (!d.language && savedProfile.language) { d.language = savedProfile.language; d.languageTouched = true; }
-  }
-  // The phone's own language, as a name from LANGUAGES ("Spanish"), or "" if
-  // Nearune doesn't list it. Pre-selects the language on the sign-up forms
-  // and shows the setup screen in that language before anyone has picked.
-  function phoneLanguageCode() {
-    try {
-      var list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || ""];
-      for (var i = 0; i < list.length; i++) {
-        var c = String(list[i] || "").toLowerCase().split("-")[0];
-        if (c === "nb" || c === "nn") c = "no";
-        if (c === "iw") c = "he";
-        if (c === "fil") c = "tl";
-        for (var j = 0; j < LANGUAGES.length; j++) if (LANGUAGES[j][1] === c) return c;
-      }
-    } catch (e) {}
-    return "";
-  }
-  function phoneLanguageName() {
-    var c = phoneLanguageCode();
-    for (var j = 0; j < LANGUAGES.length; j++) if (LANGUAGES[j][1] === c) return LANGUAGES[j][0];
-    return "";
-  }
-  // Fills the language from the phone when nothing (saved profile, earlier
-  // pick) has set it yet. Counts as chosen, so the city lookup won't swap it.
-  function applyPhoneLanguage(d) {
-    if (d.language || d.languageTouched) return;
-    var nm = phoneLanguageName();
-    if (nm) { d.language = nm; d.languageTouched = true; }
   }
   function rememberProfile() {
     var me = state && state.people && viewerKey && state.people[viewerKey];
@@ -3541,16 +2973,9 @@ const RAW = String.raw`<!doctype html>
   // mobile until they tap away), which left the dropdown looking stuck.
   var lastLangSelectEl = null;
   var lastLocInputEl = null;
-  // locCityError is the note under the city field. Only a note that means
-  // "this isn't a city" (just a state or country) stops Continue; the others
-  // ("Several places have that name", a spelling suggestion, "Finding your
-  // location…", "Couldn't get your location") are help only, so a person who
-  // typed a real city is never stuck. The server works out the exact place
-  // from what they typed when they sign up.
-  var locCityError = "", locCityBlocks = false, locNoteEl = null;
-  function setLocNote(msg, blocks) {
+  var locCityError = "", locNoteEl = null;
+  function setLocNote(msg) {
     locCityError = msg || "";
-    locCityBlocks = !!(msg && blocks);
     if (locNoteEl && document.body.contains(locNoteEl)) locNoteEl.textContent = locCityError;
   }
   function makeLocNote() {
@@ -3575,7 +3000,6 @@ const RAW = String.raw`<!doctype html>
           if (d && d.label) {
             draft.location = d.label;
             if (lastLocInputEl && document.body.contains(lastLocInputEl)) lastLocInputEl.value = d.label;
-            setCityChip(d.label);
             setLocNote("");
             suggestLanguageFromLocation(draft, d.label);
           } else { setLocNote(t("Couldn't work out your city. Please type it.")); }
@@ -3625,7 +3049,6 @@ const RAW = String.raw`<!doctype html>
       b.addEventListener("click", function () {
         draft.location = pl.label;
         if (lastLocInputEl && document.body.contains(lastLocInputEl)) lastLocInputEl.value = pl.label;
-        setCityChip(pl.label);
         locChoicesEl.style.display = "none";
         setLocNote("");
         suggestLanguageFromLocation(draft, pl.label);
@@ -3646,14 +3069,8 @@ const RAW = String.raw`<!doctype html>
             var exact = pls.some(function (pl) { return pl.label.toLowerCase() === locationText.trim().toLowerCase(); });
             var suggestedList = !!(info && info.suggested) && pls.length > 0 && !exact;
             var ambiguous = (pls.length >= 2 && !exact) || suggestedList;
-            var notCity = !!(info && info.city === false && !pls.length);
-            setLocNote(suggestedList ? t("We couldn't find that spelling. Did you mean one of these? Pick yours from the list.") : notCity ? t("Please enter a city, not just a state or country (for example, Los Angeles, CA).") : ambiguous ? t("Several places have that name. Pick yours from the list.") : "", notCity);
+            setLocNote(suggestedList ? t("We couldn't find that spelling. Did you mean one of these? Pick yours from the list.") : info && info.city === false && !pls.length ? t("Please enter a city, not just a state or country (for example, Los Angeles, CA).") : ambiguous ? t("Several places have that name. Pick yours from the list.") : "");
             showLocChoices(draft, ambiguous ? pls : []);
-          }
-          if (draft.isTravel) {
-            draft.cityLanguage = (info && info.language && draft.location.trim() === locationText.trim()) ? info.language : "";
-            updateTravelLangHint();
-            return; // a trip never changes the language on its own; it only offers it
           }
           if (draft.languageTouched) return; // they picked one while we were waiting
           if (info && info.language && draft.location.trim() === locationText.trim()) {
@@ -3669,9 +3086,8 @@ const RAW = String.raw`<!doctype html>
     }, 600);
   }
   var inviteEmailDraft = "";
-  var regBusy = false, regError = "", regErrField = "", showRegisterForm = false, showInviteForm = false;
+  var regBusy = false, regError = "", showRegisterForm = false, showInviteForm = false;
   var showDeleteConfirm = false, deleteConfirmText = "", deleteBusy = false, deleteError = "";
-  var settingsOpen = false;
 
   function textField(value, placeholder, onInput) {
     var i = document.createElement("input");
@@ -3721,116 +3137,39 @@ const RAW = String.raw`<!doctype html>
     return sel;
   }
 
-  // "Mud room": the invited person sees the room they're joining, greyed
-  // out behind the join card (whose room it is, both clocks, today's
-  // question). Purely visual; joining still happens on the Join tap, so a
-  // half-finished join never leaves a half-joined room behind.
-  var mudClockTimer = null;
-  function mudClockText(tz) {
-    try { return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: tz || undefined }).format(new Date()); } catch (e) { return ""; }
-  }
-  function inviteMudRoom(inviter) {
-    var first = String(inviter.name || "").split(" ")[0] || t("Someone");
-    var city = String(inviter.location || "").split(",")[0].trim();
-    var q = "", answered = false;
-    try {
-      var k = state && state.todayKey;
-      if (k) { q = questionForKey(k) || ""; var a = state.answers && state.answers[k]; answered = !!(a && a[inviteParams.who === "mark" ? "nikita" : "mark"]); }
-    } catch (e) {}
-    var clock = function (label, tz) {
-      return h("div", { class: "mud-clock" }, [h("span", { class: "mud-lbl", text: label }), h("b", { class: "mud-time", "data-tz": tz || "", text: mudClockText(tz) })]);
-    };
-    var kids = [
-      h("div", { class: "mud-title", text: tTemplate("{name}'s room", { name: first }) }),
-      h("div", { class: "mud-clocks" }, [clock(city || first, inviter.tz), h("span", { class: "mud-plane", text: "\u2708\uFE0E" }), clock(t("You"), "")])
-    ];
-    if (q) kids.push(h("div", { class: "mud-q" }, [
-      h("span", { class: "mud-lbl", text: t("Today's question") }),
-      h("p", { text: q }),
-      h("div", { class: "mud-lock", text: "\uD83D\uDD12 " + (answered ? tTemplate("{name} already answered. Join to see it.", { name: first }) : tTemplate("Answer it, then see {name}'s answer.", { name: first })) })
-    ]));
-    if (mudClockTimer) clearInterval(mudClockTimer);
-    mudClockTimer = setInterval(function () {
-      if (!inviteParams) { clearInterval(mudClockTimer); mudClockTimer = null; return; }
-      var els = document.querySelectorAll(".mud-time");
-      for (var i = 0; i < els.length; i++) els[i].textContent = mudClockText(els[i].getAttribute("data-tz"));
-    }, 20000);
-    return h("div", { class: "mud-room", "aria-hidden": "true" }, kids);
-  }
-
-  // Invited friend's form (Nov 28): only a name. The city is filled in
-  // from the phone's connection and the language from the phone, both
-  // shown on one line with a Change button that opens the usual city and
-  // language boxes. The top says who is waiting for them.
-  var inviteFormLogged = false, lastCityChipEl = null;
-  function inviteEventLog(step) {
-    try { fetch("/api/invite-event", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ room: ROOM, step: step }) }).catch(function () {}); } catch (e) {}
-  }
-  function setCityChip(label) {
-    if (lastCityChipEl && document.body.contains(lastCityChipEl)) lastCityChipEl.textContent = label;
-  }
   function acceptInviteForm() {
     nrTrack("invite_opened");
-    if (!inviteFormLogged && ROOM) { inviteFormLogged = true; inviteEventLog("form"); }
-    var invOther = inviteParams && (inviteParams.who === "mark" ? "nikita" : "mark");
-    var inviter = state && state.people && invOther && state.people[invOther] && state.people[invOther].confirmed ? state.people[invOther] : null;
-    var invFirst = inviter ? (String(inviter.name || "").split(" ")[0] || "") : "";
-    var card = h("div", { class: "card" + (inviter ? " mud-sheet" : "") }, [
-      inviter ? null : h("a", { class: "reg-back", href: "/home", style: "display:inline-block;margin:-6px 0 6px -4px;", text: "\u2039 " + t("Rooms") }),
+    var card = h("div", { class: "card" }, [
+      h("a", { class: "reg-back", href: "/home", style: "display:inline-block;margin:-6px 0 6px -4px;", text: "\u2039 " + t("Rooms") }),
       h("div", { class: "eyebrow" }, [h("span", { text: t("You're invited") })]),
-      h("p", { class: "question", text: invFirst ? tTemplate("{name} is waiting for you", { name: invFirst }) : t("Finish setting up your Nearune.") }),
-      invFirst ? h("p", { class: "reg-sub", style: "margin-top:-4px;", text: tTemplate("Add your name to join {name}'s room.", { name: invFirst }) }) : null
+      h("p", { class: "question", text: t("Finish setting up your Nearune.") })
     ]);
+    // In a browser (not the app): lead with the app. Tapping the button also
+    // copies this invite link, so it can be pasted on the app's first screen.
+    if (!IN_NATIVE_APP && APP_STORE_URL && !/^__APP/.test(APP_STORE_URL)) {
+      var getApp = h("a", { class: "puzzle-upload-btn", href: APP_STORE_URL, style: "display:block;text-align:center;text-decoration:none;margin:4px 0 8px;", text: t("Get the Nearune app") });
+      getApp.addEventListener("click", function () {
+        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href); } catch (e) {}
+      });
+      card.appendChild(getApp);
+      card.appendChild(h("p", { class: "puzzle-guess-note", text: t("Your invite link is copied when you tap this. After installing, open Nearune and paste it into the box on the first screen. Or just continue below in your browser.") }));
+    }
     var form = h("div", { class: "puzzle-setup" });
     applySavedProfile(acceptDraft);
-    applyPhoneLanguage(acceptDraft);
-    form.appendChild(h("div", { class: "reg-label", text: t("Your name") }));
-    form.appendChild(textField(acceptDraft.name, "Your name", function (v) { acceptDraft.name = v; }));
-    if (!acceptDraft.location && !acceptDraft.ipCityTried) {
-      acceptDraft.ipCityTried = true;
-      var fillJoinCity = function (label) {
-        acceptDraft.cityLookupDone = true;
-        if (!label || acceptDraft.location || acceptDraft.locationTouched) { if (!acceptDraft.location) safeRerender(); return; }
-        acceptDraft.location = label;
-        if (lastLocInputEl && document.body.contains(lastLocInputEl)) lastLocInputEl.value = label;
-        setCityChip(label);
-        suggestLanguageFromLocation(acceptDraft, label);
-      };
-      fetch("/api/ip-city").then(function (r) { return r.json(); }).then(function (d) {
-        fillJoinCity((d && d.label) || tzCityGuess());
-      }).catch(function () { fillJoinCity(tzCityGuess()); });
-    }
-    var cityPending = !acceptDraft.location && acceptDraft.ipCityTried && !acceptDraft.cityLookupDone && !acceptDraft.cityEditing;
-    if (acceptDraft.cityEditing || (!acceptDraft.location && !cityPending)) {
-      // No city found, or they tapped Change: the usual city box.
-      form.appendChild(h("div", { class: "reg-label", text: t("Your city") }));
-      lastLocInputEl = textField(acceptDraft.location, "City (e.g. Los Angeles, CA)", function (v) { acceptDraft.location = v; acceptDraft.locationTouched = true; suggestLanguageFromLocation(acceptDraft, v); });
-      form.appendChild(lastLocInputEl);
-      form.appendChild(makeLocButton(acceptDraft));
-      form.appendChild(makeLocNote());
-      form.appendChild(makeLocChoices());
-      form.appendChild(h("div", { class: "reg-label", text: t("Language") }));
-      form.appendChild(languageSelectField(acceptDraft.language, function (v) { acceptDraft.language = v; acceptDraft.languageTouched = true; }));
-    } else {
-      // One line: the city we found, and Change.
-      lastLocInputEl = null;
-      lastCityChipEl = h("b", { text: cityPending ? t("Finding your city…") : acceptDraft.location });
-      var change = h("button", { type: "button", text: t("Change"), style: "border:0;background:transparent;font:inherit;font-size:0.9em;color:inherit;text-decoration:underline;cursor:pointer;padding:4px 6px;" });
-      change.addEventListener("click", function () { acceptDraft.cityEditing = true; regError = ""; renderApp(); });
-      form.appendChild(h("div", { class: "reg-label", style: "display:flex;align-items:center;justify-content:space-between;gap:8px;" }, [
-        h("span", {}, [h("span", { text: "\uD83D\uDCCD " }), lastCityChipEl, acceptDraft.language ? h("span", { text: " \u00B7 " + t(acceptDraft.language) }) : null]), change
-      ]));
-      form.appendChild(makeLocNote());
-      form.appendChild(makeLocChoices());
-    }
+    lastLocInputEl = textField(acceptDraft.location, "City where you're based (e.g. Los Angeles, CA)", function (v) { acceptDraft.location = v; suggestLanguageFromLocation(acceptDraft, v); });
+    form.appendChild(lastLocInputEl);
+    form.appendChild(makeLocButton(acceptDraft));
+    form.appendChild(makeLocNote());
+    form.appendChild(makeLocChoices());
+    form.appendChild(textField(acceptDraft.name, "Preferred name", function (v) { acceptDraft.name = v; }));
+    form.appendChild(languageSelectField(acceptDraft.language, function (v) { acceptDraft.language = v; acceptDraft.languageTouched = true; }));
     if (regError) form.appendChild(h("p", { class: "puzzle-guess-note", text: t(regError) }));
-    var btn = h("button", { class: "puzzle-upload-btn", text: regBusy ? t("Joining…") : invFirst ? tTemplate("Join {name}'s room", { name: invFirst }) : t("Join Nearune") });
+    var btn = h("button", { class: "puzzle-upload-btn", text: regBusy ? t("Joining…") : t("Join Nearune") });
     btn.disabled = regBusy;
     btn.addEventListener("click", function () {
-      inviteEventLog("join_tap");
+      if (!acceptDraft.location.trim()) { regError = t("Enter the city where you're based."); renderApp(); return; }
+      if (locCityError) { regError = locCityError; renderApp(); return; }
       if (!acceptDraft.name.trim()) { regError = "Enter your name."; renderApp(); return; }
-      if (!acceptDraft.location.trim()) { acceptDraft.cityEditing = true; regError = t("Enter the city where you're based."); renderApp(); return; }
-      if (locCityBlocks) { acceptDraft.cityEditing = true; regError = locCityError; renderApp(); return; }
       regBusy = true; regError = ""; renderApp();
       fetch(RP + "/api/accept-invite", {
         method: "POST", headers: { "content-type": "application/json" },
@@ -3838,15 +3177,12 @@ const RAW = String.raw`<!doctype html>
       }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
         .then(function (res) {
           regBusy = false;
-          if (!res.ok && res.data && (res.data.error === "city_required" || res.data.error === "region_unavailable")) acceptDraft.cityEditing = true;
-          if (!res.ok) { regError = res.data && res.data.error === "region_unavailable" ? t("Nearune isn't available in that location.") : res.data && res.data.error === "city_required" ? t("Please enter a city, not just a state or country (for example, Los Angeles, CA).") : res.data && res.data.error === "invite_expired" ? t("This invite link has expired (links last 3 days). Ask them to send you a new one.") : t("That invite link isn't valid."); renderApp(); return; }
+          if (!res.ok) { regError = res.data && res.data.error === "region_unavailable" ? t("Nearune isn't available in that location.") : res.data && res.data.error === "city_required" ? t("Please enter a city, not just a state or country (for example, Los Angeles, CA).") : t("That invite link isn't valid."); renderApp(); return; }
           state = res.data;
           viewerKey = res.data.who;
           nrTrack("signed_up");
           nrTrack("invite_joined");
           try { localStorage.setItem(VIEWER_LS_KEY, viewerKey); } catch (e) {}
-          // joined in the browser: after their first answer they're asked to get the app (see appOfferCard)
-          if (!IN_NATIVE_APP && ROOM) { try { localStorage.setItem("nearuneJoinedWeb:" + ROOM, "1"); } catch (e) {} }
           if (ROOM) { try { localStorage.setItem(MY_ROOM_LS_KEY, ROOM); } catch (e) {} }
           try {
             var u = new URL(location.href);
@@ -3859,36 +3195,12 @@ const RAW = String.raw`<!doctype html>
           // Their weather / Local Feel were never fetched while the invite
           // screen was showing — load them now instead of waiting for the
           // next scheduled refresh.
-          loadWeather(); loadNews(); loadHolidays(); loadMusic(); loadMovies();
+          loadWeather(); loadNews(); loadMusic(); loadMovies();
         })
         .catch(function () { regBusy = false; regError = t("Something went wrong — try again."); renderApp(); });
     });
     form.appendChild(btn);
     card.appendChild(form);
-    // In a browser: the form comes first ("no download needed" on the invite
-    // page), the app is a quiet option underneath. Tapping a badge also copies
-    // this invite link, so it can be pasted on the app's first screen.
-    if (!IN_NATIVE_APP && APP_STORE_URL && !/^__APP/.test(APP_STORE_URL)) {
-      var copyInvite = function () {
-        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href); } catch (e) {}
-      };
-      var getApp = h("a", { href: APP_STORE_URL, "aria-label": "Download Nearune on the App Store", style: "display:inline-block;line-height:0;" }, [
-        h("img", { src: "/app-store-badge.png", alt: "Download on the App Store", style: "height:40px;width:auto;" })
-      ]);
-      getApp.addEventListener("click", copyInvite);
-      var getPlay = h("a", { href: "https://play.google.com/store/apps/details?id=com.nearune.app", "aria-label": "Get Nearune on Google Play", style: "display:inline-block;line-height:0;" }, [
-        h("img", { src: "/google-play-badge.svg", alt: "Get it on Google Play", style: "height:40px;width:auto;" })
-      ]);
-      getPlay.addEventListener("click", copyInvite);
-      card.appendChild(h("p", { class: "reg-label", style: "text-align:center;margin-top:22px;", text: t("Prefer the app?") }));
-      card.appendChild(h("div", { style: "display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin:4px 0 8px;" }, [getApp, getPlay]));
-      card.appendChild(h("p", { class: "puzzle-guess-note", text: t("After installing, paste your invite link on the first screen. It's copied when you tap a button above.") }));
-    }
-    if (inviter) {
-      var mud = null;
-      try { mud = inviteMudRoom(inviter); } catch (e) { mud = null; }
-      if (mud) return regShell(h("div", { class: "mud-wrap" }, [mud, card]));
-    }
     return regShell(card);
   }
 
@@ -3914,102 +3226,34 @@ const RAW = String.raw`<!doctype html>
   function inviteEmailKey() { return "nearuneInviteEmail:" + ROOM + ":" + viewerKey; }
   function sentInviteEmail() {
     if (lastInviteEmail) return lastInviteEmail;
-    // Not kept on the phone either any more (the app promises the invite
-    // address is never saved); clear what older versions left behind.
-    try { localStorage.removeItem(inviteEmailKey()); } catch (e) {}
-    return "";
+    try { return localStorage.getItem(inviteEmailKey()) || ""; } catch (e) { return ""; }
   }
   function confirmEmailKey() { return "nearuneConfirmEmail:" + ROOM + ":" + viewerKey; }
   function sentToEmail() {
     if (lastConfirmEmail) return lastConfirmEmail;
     try { return localStorage.getItem(confirmEmailKey()) || ""; } catch (e) { return ""; }
   }
-  // US phone: English (US) language and a US time zone. Gets the playful
-  // name hint; everyone else gets a plain one that translates cleanly.
-  function usPhone() {
-    try {
-      var lang = (navigator.language || "").toLowerCase();
-      var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-      return lang === "en-us" && /^(America\/(New_York|Chicago|Denver|Phoenix|Los_Angeles|Anchorage|Boise|Detroit|Indiana|Kentucky|North_Dakota|Menominee|Juneau|Sitka|Nome|Adak|Metlakatla|Yakutat)|Pacific\/Honolulu)/.test(tz);
-    } catch (e) { return false; }
-  }
-  // City from the phone's time zone, e.g. "Asia/Kolkata" -> "Kolkata".
-  // Only a fallback for when the connection lookup finds nothing.
-  function tzCityGuess() {
-    try {
-      var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-      if (!tz || tz.indexOf("/") < 0 || /^(Etc|UTC|GMT)/.test(tz)) return "";
-      var city = tz.split("/").pop().replace(/_/g, " ");
-      if (city === "Calcutta") city = "Kolkata";
-      if (city === "Saigon") city = "Ho Chi Minh City";
-      if (city === "Kiev") city = "Kyiv";
-      return city;
-    } catch (e) { return ""; }
-  }
-  // Tells Meta (through the app's Meta SDK) that someone really signed up,
-  // so ad campaigns can aim for sign-ups instead of bare installs. Only works
-  // inside the iPhone/Android app (version 1.0.4 and later); a no-op on the
-  // web and in older app versions. Sends no name, email or city.
-  function metaSignup(method) {
-    try {
-      var P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MetaEvents;
-      if (P && P.logRegistration) P.logRegistration({ method: method }).catch(function () {});
-    } catch (e) {}
-  }
-  // Any Meta app event, through the app's general connection (app 1.0.5+).
-  // A no-op on the web and in older app versions.
-  function metaEvent(name, params) {
-    try {
-      var P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MetaEvents;
-      if (P && P.logEvent) P.logEvent({ name: name, params: params || {} }).catch(function () {});
-    } catch (e) {}
-  }
-  // "Invite sent" goes to Meta as the standard Unlock achievement event
-  // (Meta's app campaigns can only optimize for standard events), once per
-  // room, so a campaign can aim for people who actually send invites.
-  function metaInviteSent() {
-    try {
-      var k = "nearuneMetaInvite:" + ROOM;
-      if (localStorage.getItem(k)) return;
-      localStorage.setItem(k, "1");
-    } catch (e) {}
-    metaEvent("fb_mobile_achievement_unlocked", { fb_description: "invite_sent" });
-  }
-  var clearRegErrorShown = function () {};
-  function fillerName(n) {
-    var x = String(n || "").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[.!?,]+$/, "").trim();
-    return /^(i|i'm|im|i am|i don't|i dont|the|a|an|hi|hello|hey|yes|no|ok|okay|me|you|name|my name|test|it|is|and|so|we|what|who)$/.test(x);
-  }
   function submitRegister() {
     var name = registerDraft.name.trim(), email = registerDraft.email.trim();
     funnelPing("reg_clicked");
-    // Blank fields: name first (it's the top box), then city. The empty box
-    // gets a red outline and focus, and the button says what's missing, so a
-    // tap on Continue never looks like nothing happened.
-    regErrField = "";
-    if (!name) { funnelPing("reg_err_name"); regErrField = "name"; regError = t("Enter your name."); renderApp(); return; }
-    // Filler words the phone keyboard suggests in an empty box ("I", "I'm",
-    // "The"...). Several people tapped one to get past the name box, and their
-    // invite then read "I'm invited you to Nearune". Ask for a real name.
-    if (fillerName(name)) { funnelPing("reg_err_filler"); regErrField = "name"; regError = t("Please enter your first name. It's what your invite will show."); renderApp(); return; }
-    if (!registerDraft.location.trim()) { funnelPing("reg_err_city"); regErrField = "city"; regError = t("Enter the city where you're based."); renderApp(); return; }
-    if (locCityBlocks) { funnelPing("reg_err_city"); regErrField = "city"; regError = locCityError; renderApp(); return; }
+    if (!registerDraft.location.trim()) { funnelPing("reg_err_city"); regError = t("Enter the city where you're based."); renderApp(); return; }
+    if (locCityError) { funnelPing("reg_err_city"); regError = locCityError; renderApp(); return; }
+    if (!name) { funnelPing("reg_err_name"); regError = t("Enter your name."); renderApp(); return; }
     // Only the first registrant's choice is asked for (see
     // registrationFlow()) and only their choice is ever saved (the server
     // ignores a relationship on a room that already has one) — so this is
     // only required when it's actually shown.
+    if (soloRegistration && !registerDraft.relationship) { funnelPing("reg_err_relationship"); regError = t("Pick how you two know each other."); renderApp(); return; }
     regBusy = true; regError = ""; renderApp();
     fetch(RP + "/api/register", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ who: viewerKey, name: name, contact: email, location: registerDraft.location.trim(), language: registerDraft.language.trim(), tz: browserTz(), relationship: registerDraft.relationship || undefined, military: !!registerDraft.military, roomName: soloRegistration ? (registerDraft.roomName || "").trim() || undefined : undefined })
+      body: JSON.stringify({ who: viewerKey, name: name, contact: email, location: registerDraft.location.trim(), language: registerDraft.language.trim(), tz: browserTz(), relationship: registerDraft.relationship || undefined, military: !!registerDraft.military })
     }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
       .then(function (res) {
         regBusy = false;
         if (!res.ok) {
           funnelPing("reg_err_server");
-          regError = res.data && res.data.error === "inappropriate_name"
-            ? t("Please choose a different room name.")
-            : res.data && res.data.error === "region_unavailable"
+          regError = res.data && res.data.error === "region_unavailable"
             ? t("Nearune isn't available in that location.")
             : res.data && res.data.error === "city_required"
             ? t("Please enter a city, not just a state or country (for example, Los Angeles, CA).")
@@ -4019,7 +3263,6 @@ const RAW = String.raw`<!doctype html>
           renderApp(); return;
         }
         nrTrack("signed_up");
-        metaSignup(soloRegistration ? "room" : "invite");
         lastConfirmUrl = res.data._confirmUrl || "";
         if (email) {
           lastConfirmEmail = email;
@@ -4030,7 +3273,6 @@ const RAW = String.raw`<!doctype html>
         if (ROOM) { try { localStorage.setItem(MY_ROOM_LS_KEY, ROOM); } catch (e) {} }
         regError = res.data._emailSent === false ? t("Registered, but the email failed to send — try again.") : "";
         renderApp();
-        saveFirstAnswer();
       })
       .catch(function () { regBusy = false; regError = t("Something went wrong — try again."); renderApp(); });
   }
@@ -4045,99 +3287,6 @@ const RAW = String.raw`<!doctype html>
     ]);
     var lv = leaveRoomButton();
     return h("div", {}, [top, card, lv ? h("div", { class: "switch-row", style: "justify-content:center;margin-top:10px;" }, [lv]) : null]);
-  }
-
-  // Question first (new room creators): who it's for (picks the question
-  // set) -> today's question and an answer box -> name, city, language.
-  // The answer is saved right after sign-up.
-  var QUESTION_FIRST = false;
-  var fq = { step: "who", rel: "", text: "", q: "" };
-  // Kept on this phone too, so leaving the app, going back or a reload
-  // doesn't lose the choice or the answer they already typed.
-  var FQ_LS_KEY = "nearuneFirstAnswer:" + ROOM;
-  function saveFq() { try { localStorage.setItem(FQ_LS_KEY, JSON.stringify({ step: fq.step, rel: fq.rel, text: fq.text, q: fq.q, at: Date.now() })); } catch (e) {} }
-  try {
-    var fqSaved = JSON.parse(localStorage.getItem(FQ_LS_KEY) || "null");
-    if (fqSaved && Date.now() - (fqSaved.at || 0) < 14 * 86400000 && fqSaved.step !== "done") {
-      fq.rel = fqSaved.rel || ""; fq.text = fqSaved.text || ""; fq.q = fqSaved.q || "";
-      fq.step = fqSaved.step === "details" && fq.text ? "details" : fq.rel ? "answer" : "who";
-      if (fq.rel) registerDraft.relationship = fq.rel;
-      if (fq.step === "details") registerDraft.showLanguage = true;
-    }
-  } catch (e) {}
-  // Calm reassurance under the first screens: what Nearune does NOT ask for.
-  function privacyNote(text) {
-    return h("div", { class: "priv-note" }, [h("span", { class: "priv-lock", text: "\uD83D\uDD12" }), h("span", { text: text })]);
-  }
-  function firstQuestionFlow() {
-    var card;
-    if (!fq.rel) {
-      funnelPing("fq_who");
-      card = h("div", { class: "card" }, [
-        h("p", { class: "reg-title", text: t("Who would you love to hear from every day?") }),
-        h("p", { class: "reg-sub", text: t("Nearune gives you both one question a day. Pick one to see today's question.") })
-      ]);
-      var whoPriv = privacyNote(t("Nearune never saves the phone number or email you send your invite to."));
-      var chips = h("div", { class: "reg-chips", style: "margin-top:14px;" });
-      RELATIONSHIPS.forEach(function (pair) {
-        var chip = h("button", { type: "button", class: "reg-chip", text: t(pair[1]) });
-        chip.addEventListener("click", function () { fq.rel = pair[0]; registerDraft.relationship = pair[0]; fq.step = "answer"; saveFq(); renderApp(); });
-        chips.appendChild(chip);
-      });
-      card.appendChild(chips);
-      // Many people arrive from an ad with no one in mind yet: Make a friend
-      // matches them with another person instead of leaving them stuck here.
-      var notSure = h("button", { type: "button", class: "switch-link", text: "\uD83E\uDD1D " + t("Not sure yet? Match me with someone") });
-      notSure.style.cssText = "display:block;margin:16px auto 0;font-size:0.95rem;";
-      notSure.addEventListener("click", function () { funnelPing("fq_friend"); location.href = "/home?friend=1"; });
-      card.appendChild(notSure);
-      card.appendChild(whoPriv);
-      return regShell(card);
-    }
-    funnelPing("fq_question");
-    var key = dateKey(new Date());
-    var q = questionForKey(key);
-    card = h("div", { class: "card" }, [
-      h("div", { class: "eyebrow" }, [h("span", { text: t("Today's question") })]),
-      h("p", { class: "question", text: q }),
-      uiTranslateBlock(q, null)
-    ]);
-    var form = h("div", { class: "answer-form" });
-    var ta = document.createElement("textarea");
-    ta.placeholder = t("Type your answer…");
-    ta.value = fq.text;
-    ta.addEventListener("input", function () { fq.text = ta.value; saveFq(); if (ta.value.trim()) funnelPing("fq_typed"); });
-    var send = h("button", { class: "send-btn", text: t("Send") });
-    send.addEventListener("click", function () {
-      if (!fq.text.trim()) { ta.focus(); return; }
-      funnelPing("fq_sent");
-      fq.q = q; fq.step = "details"; saveFq();
-      registerDraft.showLanguage = true;
-      renderApp();
-      try { window.scrollTo(0, 0); } catch (e) {}
-    });
-    form.appendChild(ta); form.appendChild(send);
-    card.appendChild(form);
-    card.appendChild(h("p", { class: "puzzle-guess-note", style: "margin-top:10px;", text: t("They'll answer the same question, and you'll see each other's answers.") }));
-    card.appendChild(privacyNote(t("No account, no password. Your answers are shared only with the person you invite.")));
-    var back = h("button", { type: "button", class: "reg-more", text: "\u2039 " + t("Someone else") });
-    back.addEventListener("click", function () { fq.rel = ""; registerDraft.relationship = ""; fq.step = "who"; saveFq(); renderApp(); });
-    card.appendChild(back);
-    return regShell(card);
-  }
-  // Right after sign-up: save the answer they wrote first. If the day turned
-  // over in between (a different question now), it stays in the answer box.
-  function saveFirstAnswer() {
-    if (fq.step !== "details" || !fq.text.trim()) return;
-    var text = fq.text.trim(), asked = fq.q;
-    fq.step = "done";
-    try { localStorage.removeItem(FQ_LS_KEY); } catch (e) {}
-    var key = dateKey(new Date());
-    if (questionForKey(key) !== asked) { draftText = text; return; }
-    api("/api/answer", { date: key, who: viewerKey, text: text })
-      .then(function () { return fetch(RP + "/api/state?who=" + encodeURIComponent(viewerKey)).then(function (r) { return r.json(); }); })
-      .then(function (st) { if (st && st.people) state = st; renderApp(); })
-      .catch(function () { draftText = text; renderApp(); });
   }
 
   function registrationFlow() {
@@ -4178,50 +3327,42 @@ const RAW = String.raw`<!doctype html>
       return wait;
     }
     var card = h("div", { class: "card" }, [
-      h("p", { class: "reg-title", text: fq.step === "details" ? t("Last step: who's it from?") : soloRegistration ? t("Let's set up your Nearune") : tTemplate("You're registering as {name}.", { name: personName(viewerKey) }) }),
-      h("p", { class: "reg-sub", text: fq.step === "details" ? t("Your name, city and language, so they know who's answering and where you are. Then you'll invite them.") : soloRegistration ? t("Just your name and city, then you can invite someone.") : "" })
+      h("p", { class: "reg-title", text: soloRegistration ? t("Let's set up your Nearune") : tTemplate("You're registering as {name}.", { name: personName(viewerKey) }) }),
+      h("p", { class: "reg-sub", text: soloRegistration ? t("A few quick details, then you can invite your partner.") : "" })
     ]);
-    if (soloRegistration) card.appendChild(privacyNote(t("A first name or nickname is fine, and just your city, never your exact location. They're used only inside Nearune and never sold or shared with advertisers.")));
     var form = h("div", { class: "puzzle-setup" });
     applySavedProfile(registerDraft);
-    applyPhoneLanguage(registerDraft);
     funnelPing("reg_screen");
-    // Sign-up asks only for a name and a city. The city is filled in ahead of
-    // time from the phone's approximate location (their internet connection,
-    // no permission pop-up) and can be changed. Language is worked out from
-    // the city and the phone; who the room is for is asked on the invite
-    // card; military time is a setting in the room.
-    form.appendChild(h("div", { class: "reg-label", text: t("Your name") }));
-    var nameInputEl = textField(registerDraft.name, "Your name", function (v) { registerDraft.name = v; if (v) funnelPing("reg_name"); if (v && regErrField === "name") { regErrField = ""; regError = ""; clearRegErrorShown(); } });
-    form.appendChild(nameInputEl);
-    form.appendChild(h("div", { class: "reg-label", text: t("Your city") }));
-    lastLocInputEl = textField(registerDraft.location, "City (e.g. Los Angeles, CA)", function (v) { registerDraft.location = v; registerDraft.locationTouched = true; if (v) funnelPing("reg_city"); if (v && regErrField === "city") { regErrField = ""; regError = ""; clearRegErrorShown(); } suggestLanguageFromLocation(registerDraft, v); });
+    form.appendChild(h("div", { class: "reg-label", text: t("Where are you?") }));
+    lastLocInputEl = textField(registerDraft.location, "City (e.g. Los Angeles, CA)", function (v) { registerDraft.location = v; if (v) funnelPing("reg_city"); suggestLanguageFromLocation(registerDraft, v); });
     form.appendChild(lastLocInputEl);
     form.appendChild(makeLocButton(registerDraft));
     form.appendChild(makeLocNote());
     form.appendChild(makeLocChoices());
-    if (!registerDraft.location && !registerDraft.ipCityTried) {
-      registerDraft.ipCityTried = true;
-      var fillCity = function (label) {
-        if (!label || registerDraft.location || registerDraft.locationTouched) return;
-        registerDraft.location = label;
-        if (lastLocInputEl && document.body.contains(lastLocInputEl)) lastLocInputEl.value = label;
-        suggestLanguageFromLocation(registerDraft, label);
-      };
-      // If the connection lookup comes back empty, fall back to the city in
-      // the phone's time zone (America/Los_Angeles -> Los Angeles). It can
-      // still be changed; it just means the box is rarely blank.
-      fetch("/api/ip-city").then(function (r) { return r.json(); }).then(function (d) {
-        fillCity((d && d.label) || tzCityGuess());
-      }).catch(function () { fillCity(tzCityGuess()); });
-    }
-    if (registerDraft.showLanguage) {
-      form.appendChild(h("div", { class: "reg-label", text: t("Language") }));
-      form.appendChild(languageSelectField(registerDraft.language, function (v) { registerDraft.language = v; registerDraft.languageTouched = true; }));
-    } else {
-      var langLink = h("button", { type: "button", class: "reg-more", text: t("Language:") + " " + (registerDraft.language || "English") + " \u00b7 " + t("Change") });
-      langLink.addEventListener("click", function () { registerDraft.showLanguage = true; renderApp(); });
-      form.appendChild(langLink);
+    form.appendChild(h("div", { class: "reg-label", text: t("Your name") }));
+    form.appendChild(textField(registerDraft.name, "Preferred name", function (v) { registerDraft.name = v; if (v) funnelPing("reg_name"); }));
+    form.appendChild(h("div", { class: "reg-label", text: t("Language") }));
+    form.appendChild(languageSelectField(registerDraft.language, function (v) { registerDraft.language = v; registerDraft.languageTouched = true; }));
+    var milRow = h("label", { style: "display:flex; align-items:center; gap:10px; margin:10px 2px 4px; cursor:pointer;" });
+    var milBox = document.createElement("input");
+    milBox.type = "checkbox";
+    milBox.style.cssText = "width:20px; height:20px; flex:0 0 auto; margin:0; accent-color: var(--accent, #a8552a);";
+    milBox.checked = !!registerDraft.military;
+    milBox.addEventListener("change", function () { registerDraft.military = milBox.checked; });
+    milRow.appendChild(milBox);
+    milRow.appendChild(h("span", { style: "font-size:0.95rem; line-height:1.3; text-align:left;", text: t("I'm in the military (show my time as 1930, not 7:30 PM)") }));
+    form.appendChild(milRow);
+    // Only the first person through sets this: it's shared by the room
+    // (questionPoolFor() uses it for both people's daily question).
+    if (soloRegistration) {
+      form.appendChild(h("div", { class: "reg-label", text: t("Your Nearune partner is your...") }));
+      var chips = h("div", { class: "reg-chips" });
+      RELATIONSHIPS.forEach(function (pair) {
+        var chip = h("button", { type: "button", class: "reg-chip" + (registerDraft.relationship === pair[0] ? " on" : ""), text: t(pair[1]) });
+        chip.addEventListener("click", function () { registerDraft.relationship = pair[0]; renderApp(); });
+        chips.appendChild(chip);
+      });
+      form.appendChild(chips);
     }
     // Email is optional: only for getting the room back on a new phone.
     if (regShowEmail || registerDraft.email) {
@@ -4237,35 +3378,11 @@ const RAW = String.raw`<!doctype html>
       more.addEventListener("click", function () { regShowEmail = true; renderApp(); });
       form.appendChild(more);
     }
-    var regErrNote = regError ? h("p", { class: "puzzle-guess-note", style: "color: var(--danger, #B3361F);", text: t(regError) }) : null;
-    if (regErrNote) form.appendChild(regErrNote);
-    var errEl = regErrField === "name" ? nameInputEl : regErrField === "city" ? lastLocInputEl : null;
-    if (errEl) {
-      errEl.style.borderColor = "#B3361F";
-      errEl.style.boxShadow = "0 0 0 3px rgba(179,54,31,0.18)";
-      setTimeout(function () { try { errEl.focus(); errEl.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} }, 60);
-    }
-    var btnLabel = regBusy ? t("Just a moment…") : regErrField === "name" ? t("Add your name to continue") : regErrField === "city" ? t("Add your city to continue") : fq.step === "details" ? t("Save my answer") : t("Continue");
-    var btn = h("button", { class: "puzzle-upload-btn reg-cta", text: btnLabel });
+    if (regError) form.appendChild(h("p", { class: "puzzle-guess-note", style: "color: var(--danger, #B3361F);", text: t(regError) }));
+    var btn = h("button", { class: "puzzle-upload-btn reg-cta", text: regBusy ? t("Just a moment…") : t("Continue") });
     btn.disabled = regBusy;
     btn.addEventListener("click", submitRegister);
     form.appendChild(btn);
-    // As soon as they type into the box that was missing, the red outline,
-    // the error line and "Add your name to continue" go away. They used to
-    // stay until the next tap, so people who had just typed their name still
-    // saw it rejected, and many gave up there.
-    clearRegErrorShown = function () {
-      try {
-        if (errEl) { errEl.style.borderColor = ""; errEl.style.boxShadow = ""; }
-        if (regErrNote && regErrNote.parentNode) regErrNote.parentNode.removeChild(regErrNote);
-        btn.textContent = fq.step === "details" ? t("Save my answer") : t("Continue");
-      } catch (e) {}
-    };
-    if (fq.step === "details") {
-      var backAns = h("button", { type: "button", class: "reg-more", text: "\u2039 " + t("Back to my answer") });
-      backAns.addEventListener("click", function () { fq.step = "answer"; saveFq(); renderApp(); });
-      form.appendChild(backAns);
-    }
     card.appendChild(form);
     if (!soloRegistration) {
       var sw = h("button", { class: "switch-link", text: tTemplate("Not {name}? Switch", { name: personName(viewerKey) }) });
@@ -4282,7 +3399,7 @@ const RAW = String.raw`<!doctype html>
     if (!email) { regError = t("Enter an email (or Instagram handle) first."); renderApp(); return; }
     regBusy = true; regError = ""; renderApp();
     fetch(RP + "/api/invite", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(withInviteQuestion({ who: viewerKey, contact: email }))
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, contact: email })
     }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
       .then(function (res) {
         regBusy = false;
@@ -4298,10 +3415,11 @@ const RAW = String.raw`<!doctype html>
         lastAppStoreUrl = res.data._appStoreUrl || "";
         if (!res.data._viaHandle) {
           lastInviteEmail = email;
+          try { localStorage.setItem(inviteEmailKey(), email); } catch (e) {}
         }
         state = res.data;
         showInviteForm = false;
-        if (res.data._emailSent !== false) { showEmailInvite = false; inviteEmailDraft = ""; funnelPing("invite_emailed"); }
+        if (res.data._emailSent !== false) { showEmailInvite = false; inviteEmailDraft = ""; }
         regError = res.data._emailSent === false ? t("Saved, but the email failed to send — try again.") : "";
         renderApp();
       })
@@ -4316,142 +3434,13 @@ const RAW = String.raw`<!doctype html>
   // partner can still get in by typing it if the link gets lost.
   // Just the link: iMessage and WhatsApp only turn a message into a preview
   // card (logo + "Mark invited you to Nearune") when the link is all it holds.
-  // What the Copy link button puts on the clipboard: a short note from the
-  // sender, today's question, then the link. (The share sheet still sends the
-  // bare link; Messages shows the invite page's preview card under it.)
-  // The language the invite goes out in: the message they send, the chat
-  // preview card and the invite page. Starts as the inviter's own language;
-  // the "Invitation language" picker on the invite card can change it.
-  var inviteLangName = "";
-  var inviteMsgTr = {};
-  // Opening line of a follow-up (the 1-hour / 1-day / 2-day reminders open
-  // the "They haven't joined yet" card, and what it sends starts with this).
-  // One per reminder: 1 hour, day 1, day 2, day 3 (link about to expire).
-  var FOLLOWUP_LINES = [
-    "Hey! Did you see my Nearune invite? It's really from me, not spam.",
-    "Hey! Just making sure my Nearune invite didn't get lost. It's really from me, not spam.",
-    "Today's question made me think of you. Want to answer it with me?",
-    "Last nudge, I promise! My invite link stops working soon. I'd really love to do this with you."
-  ];
-  var INVITE_MSG_STRINGS = ["I'd love for us to stay closer. Nearune gives us one question a day, and we see each other's answers.", "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers.", "Today's question:", "Join me here:"].concat(FOLLOWUP_LINES);
-  function myLanguageName() {
-    var me = state && state.people && state.people[viewerKey];
-    return (me && me.language && LANG_NAME_TO_CODE[String(me.language).toLowerCase()] && !/^(gib|tlh)$/.test(LANG_NAME_TO_CODE[String(me.language).toLowerCase()])) ? me.language : "English";
-  }
-  function inviteLanguage() { return inviteLangName || myLanguageName(); }
-  function inviteLangCode() { return LANG_NAME_TO_CODE[inviteLanguage().toLowerCase()] || "en"; }
-  // A line in the invite's language: the app's own translation when it's
-  // the inviter's language, otherwise one fetched when they picked it.
-  function tInvite(s) {
-    if (inviteLanguage() === myLanguageName()) return t(s);
-    var c = inviteLangCode();
-    if (c === "en") return s;
-    return (inviteMsgTr[c] && inviteMsgTr[c][s]) || s;
-  }
-  function loadInviteTranslations(code, extra) {
-    if (code === "en") return;
-    var texts = INVITE_MSG_STRINGS.concat(extra || []).filter(function (x) { return x && !(inviteMsgTr[code] && inviteMsgTr[code][x]); });
-    if (!texts.length) return;
-    fetch(RP + "/api/translate-batch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ target: code, texts: texts }) })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        var out = (d && d.translated) || [];
-        inviteMsgTr[code] = inviteMsgTr[code] || {};
-        texts.forEach(function (x, i) { if (out[i]) inviteMsgTr[code][x] = out[i]; });
-      }).catch(function () {});
-  }
-  function todaysQuestionText() {
-    try { if (state && state.todayKey) return questionForKey(state.todayKey) || ""; } catch (e) {}
-    return "";
-  }
-  // "Invitation language: [French ▾]" on the invite card.
-  function inviteLangRow() {
-    var sel = document.createElement("select");
-    sel.className = "lang-select";
-    sel.style.cssText = "width:auto !important;flex:0 1 auto;max-width:50%;min-width:0;padding:6px 10px;font-size:0.9rem;margin-left:8px;";
-    LANGUAGES.filter(function (p) { return !/^(gib|tlh)$/.test(p[1]); }).slice().sort(function (a, b) { return a[0].localeCompare(b[0]); }).forEach(function (pair) {
-      var opt = document.createElement("option");
-      opt.value = pair[0]; opt.textContent = pair[0];
-      if (pair[0] === inviteLanguage()) opt.selected = true;
-      sel.appendChild(opt);
-    });
-    sel.addEventListener("change", function () {
-      inviteLangName = sel.value;
-      loadInviteTranslations(inviteLangCode(), [todaysQuestionText()]);
-      // The invite link stays the same; the server just notes the language
-      // for the preview card and the invite page.
-      fetch(RP + "/api/invite-lang", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, lang: inviteLangName }) }).catch(function () {});
-      funnelPing("invite_lang_changed");
-    });
-    return h("div", { style: "display:flex;align-items:center;justify-content:center;margin-top:12px;font-size:0.9rem;color:var(--muted,#6F6054);" }, [
-      h("span", { style: "white-space:nowrap;", text: "\uD83C\uDF10 " + t("Invitation language") }), sel
-    ]);
-  }
-  // US Thanksgiving weekend (Thu Nov 26 to Sun Nov 29, 2026), for people on
-  // US time zones: a thankful invite card title and message.
-  function thanksgivingNow() {
-    try {
-      var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-      if (!/^(America\/(New_York|Chicago|Denver|Phoenix|Los_Angeles|Anchorage|Detroit|Boise|Indiana\/.+|Kentucky\/.+|North_Dakota\/.+|Menominee|Juneau|Sitka|Nome|Adak)|Pacific\/Honolulu)$/.test(tz)) return false;
-      var d = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-      return d >= "2026-11-26" && d <= "2026-11-29";
-    } catch (e) { return false; }
-  }
-  // Which app the iPhone share screen sent the invite through (1.04+).
-  function shareActivityName(a) {
-    a = String(a || "");
-    if (/UIKit\.activity\.Message/i.test(a)) return "messages";
-    if (/UIKit\.activity\.Mail|mobilemail|gmail|outlook/i.test(a)) return "mail";
-    if (/CopyToPasteboard/i.test(a)) return "copy";
-    if (/whatsapp/i.test(a)) return "whatsapp";
-    if (/messenger/i.test(a)) return "messenger";
-    if (/instagram/i.test(a)) return "instagram";
-    if (/telegra/i.test(a)) return "telegram";
-    if (/viber|line|kakao|wechat|signal|snapchat|facebook/i.test(a)) return "otherchat";
-    return "other";
-  }
-  // A day after the invite went out: "Did they get your invite?" One tap,
-  // so we learn whether invites reach people (most leave no trace).
-  var REACH_KEY = "nearuneReach:" + ROOM;
-  function reachQuestion() {
-    var ans = "";
-    try { ans = localStorage.getItem(REACH_KEY) || ""; } catch (e) {}
-    var box = h("div", { style: "background:var(--cream,#FFF7EC);border:1px solid var(--line,#E8D9C8);border-radius:14px;padding:12px 14px;margin:12px 0 0;text-align:center;" });
-    if (ans) {
-      box.appendChild(h("p", { style: "margin:0;font-size:0.92rem;", text: ans === "unsure" ? t("Thanks! A quick follow-up often helps. Tap Send it again below.") : ans === "notsent" ? t("Thanks! Tap Send it again below whenever you're ready.") : t("Thanks! We'll let you know as soon as they join.") }));
-      return box;
-    }
-    box.appendChild(h("p", { style: "margin:0 0 8px;font-weight:700;", text: t("Did they get your invite?") }));
-    [["yes", t("Yes, they saw it")], ["unsure", t("Not sure")], ["notsent", t("I didn't send it")]].forEach(function (o) {
-      var b = h("button", { type: "button", class: "picker-btn", text: o[1] });
-      b.style.cssText = "margin:4px;";
-      b.addEventListener("click", function () { funnelPing("reach_" + o[0]); try { localStorage.setItem(REACH_KEY, o[0]); } catch (e) {} renderApp(); });
-      box.appendChild(b);
-    });
-    return box;
-  }
   function inviteMessage(url) {
-    var q = todaysQuestionText();
-    return (resendOpen ? tInvite(FOLLOWUP_LINES[resendN] || FOLLOWUP_LINES[0]) + "\n\n" : "") +
-      tInvite(thanksgivingNow() ? "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers." : "I'd love for us to stay closer. Nearune gives us one question a day, and we see each other's answers.") +
-      (q ? "\n\n" + tInvite("Today's question:") + " \u201c" + tInvite(q) + "\u201d" : "") +
-      "\n\n" + tInvite("Join me here:") + " " + url;
-  }
-  // Today's question rides along with the invite so the invite page can
-  // show it ("Here's today's question"). The server only shows it if it's
-  // one of Nearune's own questions.
-  function withInviteQuestion(body) {
-    try {
-      var k = state && state.todayKey;
-      if (k) { body.q = questionForKey(k); body.qKey = k; }
-    } catch (e) {}
-    try { body.lang = inviteLanguage(); } catch (e) {}
-    return body;
+    return url;
   }
   function submitInviteLink() {
     regBusy = true; regError = ""; renderApp();
     fetch(RP + "/api/invite", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(withInviteQuestion({ who: viewerKey, via: "link" }))
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, via: "link" })
     }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
       .then(function (res) {
         regBusy = false;
@@ -4476,7 +3465,7 @@ const RAW = String.raw`<!doctype html>
     var btn = h("button", { class: cls || "switch-link", text: labelText });
     if (!cls) btn.style.cssText = "color: var(--ink); font-size: 0.9rem; padding: 6px;";
     btn.addEventListener("click", function () {
-      var done = function () { btn.textContent = t("Copied!"); setTimeout(function () { btn.textContent = labelText; }, 3500); };
+      var done = function () { btn.textContent = t("Copied!"); setTimeout(function () { btn.textContent = labelText; }, 1500); };
       var copyText = url === lastInviteUrl ? inviteMessage(url) : url;
       nrTrack("invite_sent"); markInviteShared();
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(copyText).then(done, done);
@@ -4488,51 +3477,16 @@ const RAW = String.raw`<!doctype html>
   // Opens the phone's share sheet (so the link can go out as an Instagram DM,
   // text, etc.) where the browser supports it; otherwise falls back to
   // copying the link.
-  // Facebook/Instagram's built-in browsers (and some others) can't open the
-  // phone's share sheet, so Send there used to just copy the link silently.
-  // In that case we show direct WhatsApp and text-message buttons.
-  function noShareSheet() {
-    var ua = navigator.userAgent || "";
-    return !navigator.share || /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Line\/|MicroMessenger/i.test(ua);
-  }
-  function directSendRow(url) {
-    if (!noShareSheet() || !url) return null;
-    var msg = inviteMessage(url);
-    var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-    var wa = h("a", { class: "picker-btn", href: "https://wa.me/?text=" + encodeURIComponent(msg), target: "_blank", rel: "noopener", text: "\uD83D\uDCAC " + t("Send on WhatsApp") });
-    wa.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-decoration:none;text-align:center;background:#25D366;color:#fff;border-color:#25D366;font-weight:800;";
-    var sms = h("a", { class: "picker-btn", href: "sms:" + (ios ? "&" : "?") + "body=" + encodeURIComponent(msg), text: "\u2709\uFE0F " + t("Send by text message") });
-    sms.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-decoration:none;text-align:center;";
-    [wa, sms].forEach(function (a) { a.addEventListener("click", function () { nrTrack("invite_sent"); markInviteShared(); funnelPing("invite_share_done"); metaInviteSent(); funnelPing(a === wa ? "invite_via_whatsapp" : "invite_via_sms"); headsUpLater(); }); });
-    return h("div", {}, [wa, sms]);
-  }
   function shareLinkButton(url, label, cls) {
     var labelText = label || t("Share invite link");
-    if (noShareSheet() && url === lastInviteUrl) labelText = t("Copy your invite");
     var btn = h("button", { class: cls || "switch-link", text: labelText });
     btn.addEventListener("click", function () {
       nrTrack("invite_sent"); markInviteShared();
       if (navigator.share) {
-        // Inside the iPhone app, adding text made the share sheet flash and
-        // close (Nov 14, 2026), so there it stays the bare link (Messages turns
-        // it into a preview card). Everywhere else (Android, browsers) the
-        // invite goes out with a short personal message and today's question:
-        // a bare link from a number they may not have saved looked like spam,
-        // and nobody opened those.
-        var iosApp = isNativeApp() && /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-        // iPhone app 1.0.4 and later: native share sheet that can carry the
-        // message (see NearuneSharePlugin in SceneDelegate.swift).
-        var NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NearuneShare;
-        if (iosApp && url === lastInviteUrl && NS && NS.share) {
-          NS.share({ text: inviteMessage(url) }).then(function (r) { funnelPing(r && r.completed ? "invite_share_done" : "invite_share_cancel"); if (r && r.completed) { headsUpLater(); metaInviteSent(); funnelPing("invite_via_" + shareActivityName(r.activity)); } }, function () { navigator.share({ url: url }).then(function () { funnelPing("invite_share_done"); metaInviteSent(); headsUpLater(); }, function () {}); });
-          return;
-        }
-        var shareObj = url === lastInviteUrl && !iosApp
-          ? { text: inviteMessage(url) }
-          : { url: url };
-        navigator.share(shareObj).then(function () { funnelPing("invite_share_done"); metaInviteSent(); funnelPing("invite_via_sheet"); if (url === lastInviteUrl) headsUpLater(); }, function (e) { if (e && e.name === "AbortError") funnelPing("invite_share_cancel"); });
+        var shareObj = url === lastInviteUrl ? { url: url } : { url: url };
+        navigator.share(shareObj).catch(function () {});
       } else if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url === lastInviteUrl ? inviteMessage(url) : url).then(function () { funnelPing("invite_copied"); funnelPing("invite_via_copy"); if (url === lastInviteUrl) headsUpLater(); btn.textContent = t("Copied! Now paste it in a chat"); setTimeout(function () { btn.textContent = labelText; }, 1500); }, function () {});
+        navigator.clipboard.writeText(url === lastInviteUrl ? inviteMessage(url) : url).then(function () { btn.textContent = t("Copied!"); setTimeout(function () { btn.textContent = labelText; }, 1500); }, function () {});
       } else {
         window.prompt(t("Copy this link:"), url === lastInviteUrl ? inviteMessage(url) : url);
       }
@@ -4548,7 +3502,6 @@ const RAW = String.raw`<!doctype html>
   function inviteWasShared() { try { return !!localStorage.getItem(inviteSharedKey()); } catch (e) { return false; } }
   function markInviteShared() {
     var first = !inviteWasShared();
-    funnelPing("invite_shared");
     try { localStorage.setItem(inviteSharedKey(), String(Date.now())); } catch (e) {}
     if (first) setTimeout(renderApp, 1200);
   }
@@ -4572,38 +3525,6 @@ const RAW = String.raw`<!doctype html>
   // Right after setting up a room: just the room code and the invite link, with
   // buttons to share or copy them. The link is fetched automatically (the
   // server keeps the same link every time, so asking again is harmless).
-  // The invite, step by step (Mark's order): who -> or Make a friend -> tell
-  // them it's coming -> send it -> answer your first question -> greet them
-  // when they join. Done steps get a check; the next one is highlighted.
-  function inviteSteps() {
-    var chose = !!(state && (state.relationship || state.origin === "friend"));
-    var sent = inviteWasShared();
-    var answered = false;
-    try { var a = state.answers && state.answers[dateKey(new Date())]; answered = !!(a && a[viewerKey] && a[viewerKey].text); } catch (e) {}
-    var steps = [
-      { text: t("Pick someone you know to be your Nearune partner"), done: chose },
-      { text: t("Send the invite from Nearune"), done: sent },
-      { text: t("Let them know your invite is coming, so they watch for it"), done: sent },
-      { text: t("Answer your first question"), done: answered },
-      { text: t("Greet your new Nearune partner when they join"), done: false }
-    ];
-    var nowIdx = -1;
-    steps.forEach(function (st, i) { if (nowIdx < 0 && !st.done && !st.alt) nowIdx = i; });
-    var ol = h("ol", { class: "inv-steps" });
-    steps.forEach(function (st, i) {
-      var li = h("li", { class: st.done ? "done" : i === nowIdx ? "now" : "" });
-      li.appendChild(h("span", { class: "n", text: st.done ? "\u2713" : String(i + 1) }));
-      if (st.alt && !st.skip) {
-        var b = h("button", { type: "button", class: "alt", text: "\uD83E\uDD1D " + st.text });
-        b.addEventListener("click", function () { funnelPing("invite_wait_friend"); location.href = "/home?friend=1"; });
-        li.appendChild(b);
-      } else {
-        li.appendChild(h("span", { text: st.text }));
-      }
-      ol.appendChild(li);
-    });
-    return ol;
-  }
   function inviteFlow(otherKey) {
     funnelPing("invite_screen");
     // Nearune only starts once the other person joins, so this card is the
@@ -4623,90 +3544,36 @@ const RAW = String.raw`<!doctype html>
     // Kept calm on purpose: one main button, two small ones, one optional
     // reminder line. Email is offered because many people only have their
     // partner's email, not a quick way to text them a link.
-    // Once the invite has really gone out, the card says so and asks them to
-    // tell the person to expect it (unexpected invites get ignored).
-    var sentNow = !!headsUpState && !stillWaiting && !!(state && state.relationship);
     var card = h("div", { class: "card" }, [
-      h("p", { class: "reg-title", text: sentNow ? t("Your invitation has been sent") : stillWaiting ? t("Your invite is still waiting") : thanksgivingNow() ? t("Who are you thankful for? Send them your room.") : t("Invite someone to your room") }),
-      h("p", { class: "reg-sub", text: sentNow ? sentNowLine()
-        : state && state.origin !== "friend" && !state.relationship
-        ? t("First, who's this invite for? It picks your daily questions.")
-        : stillWaiting
+      h("p", { class: "reg-title", text: stillWaiting ? t("Your invite is still waiting") : t("Invite your Nearune partner") }),
+      h("p", { class: "reg-sub", text: stillWaiting
         ? t("They haven't joined yet. Send it again by text or email.")
         : t("Send your invite, then answer today's question below. They'll see your answer when they join.") })
     ]);
-    if (state && state.origin !== "friend") card.appendChild(inviteSteps());
-    // Who the invite is for, asked here instead of on the sign-up form. It
-    // picks the daily question set, so it's chosen before the invite goes
-    // out (and before today's question shows).
-    if (state && state.origin !== "friend" && !state.relationship) {
-      card.appendChild(h("div", { class: "reg-label", style: "margin-top:14px;", text: t("Who are you inviting?") }));
-      var relChips = h("div", { class: "reg-chips" });
-      RELATIONSHIPS.forEach(function (pair) {
-        var chip = h("button", { type: "button", class: "reg-chip", text: t(pair[1]) });
-        chip.addEventListener("click", function () {
-          chip.disabled = true;
-          fetch(RP + "/api/relationship", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, relationship: pair[0] }) })
-            .then(function (r) { return r.json(); })
-            .then(function (d) { if (d && d.people) state = d; renderApp(); })
-            .catch(function () { chip.disabled = false; });
-        });
-        relChips.appendChild(chip);
-      });
-      card.appendChild(relChips);
-      return card;
-    }
     if (!lastInviteUrl && !regBusy && !inviteAutoTried) {
       inviteAutoTried = true;
       setTimeout(submitInviteLink, 0);
     }
     if (lastInviteUrl) {
-      if (stillWaiting) { var rq = reachQuestion(); if (rq) card.appendChild(rq); }
-      card.appendChild(inviteLangRow());
-      var dsHome = directSendRow(lastInviteUrl);
-      if (dsHome) card.appendChild(dsHome);
-      if (!inviteWasShared()) card.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin-top:10px;", text: "\uD83D\uDCAC " + t("Tip: text or call them first so they know to expect it.") }));
-      var main = shareLinkButton(lastInviteUrl, headsUpState ? t("Send it again") : t("Send them your invite"), "puzzle-upload-btn reg-cta");
+      var main = shareLinkButton(lastInviteUrl, t("Text or share the invite"), "puzzle-upload-btn reg-cta");
       main.style.marginTop = "12px";
       card.appendChild(main);
-      card.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin-top:6px;", text: t("Your invite link works for 3 days.") }));
-      var emailBtn = h("button", { class: "puzzle-choose-btn", type: "button", text: "\u2709\uFE0F " + t("Email or text it") });
+      var emailBtn = h("button", { class: "puzzle-choose-btn", type: "button", text: "\u2709\uFE0F " + t("Email it") });
       emailBtn.addEventListener("click", function () { showEmailInvite = !showEmailInvite; regError = ""; renderApp(); });
       card.appendChild(h("div", { style: "display:flex;gap:8px;justify-content:center;margin-top:10px;" }, [
         emailBtn,
         copyLinkButton(lastInviteUrl, t("Copy link"), "puzzle-choose-btn")
       ]));
       if (showEmailInvite) {
-        // An email address or a phone number: a phone number opens a text message with the invite already in it
-        // (people typed phone numbers here and got "invalid").
-        var em = h("input", { type: "text", placeholder: t("Their email or phone number"), value: inviteEmailDraft });
-        em.setAttribute("autocapitalize", "off"); em.setAttribute("autocorrect", "off"); em.setAttribute("autocomplete", "off");
+        var em = h("input", { type: "email", placeholder: t("Their email"), value: inviteEmailDraft });
+        em.setAttribute("inputmode", "email"); em.setAttribute("autocapitalize", "off"); em.setAttribute("autocorrect", "off");
         em.style.cssText = "width:100%;box-sizing:border-box;margin-top:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:11px 16px;color:var(--ink);font:inherit;font-size:16px;outline:none;";
         em.addEventListener("input", function () { inviteEmailDraft = em.value; });
-        var send = h("button", { class: "puzzle-upload-btn", type: "button", text: regBusy ? t("Sending…") : t("Send invite") });
+        var send = h("button", { class: "puzzle-upload-btn", type: "button", text: regBusy ? t("Sending…") : t("Send invite email") });
         send.disabled = regBusy;
         send.style.marginTop = "8px";
-        send.addEventListener("click", function () {
-          var v = (inviteEmailDraft || "").trim();
-          var digits = v.replace(/[^0-9]/g, "");
-          if (/^[+0-9 ().\-]+$/.test(v) && digits.length >= 7 && digits.length <= 15) {
-            // a phone number: open the phone's Messages app to that number with the invite written in
-            var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-            var num = (v.charAt(0) === "+" ? "+" : "") + digits;
-            regError = "";
-            nrTrack("invite_sent"); markInviteShared();
-            location.href = "sms:" + num + (ios ? "&" : "?") + "body=" + encodeURIComponent(inviteMessage(lastInviteUrl));
-            return;
-          }
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
-            regError = t("Enter their email address or phone number.");
-            renderApp();
-            return;
-          }
-          nrTrack("invite_sent"); markInviteShared(); submitInvite();
-        });
+        send.addEventListener("click", function () { nrTrack("invite_sent"); markInviteShared(); submitInvite(); });
         card.appendChild(em); card.appendChild(send);
-        card.appendChild(privacyNote(t("Never saved. A phone number opens a text from your own phone, and an email address is used only to send this invite.")));
       } else if (lastInviteEmail && !regError) {
         card.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin-top:8px;", text: "\u2713 " + t("Invite emailed to") + " " + lastInviteEmail }));
       }
@@ -4725,19 +3592,11 @@ const RAW = String.raw`<!doctype html>
         card.appendChild(bell);
         if (pushError) card.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;", text: pushError }));
       }
-      // Offered from the start (not only after a day): many people install
-      // without a specific person in mind, and a match gets them a real
-      // second person right away instead of an empty room.
-      {
-        // After the invite is out, this becomes a real button: Make a friend is
-        // what gets new people a second person, and invites from ad visitors
-        // mostly go unanswered.
-        var afterSend = stillWaiting || inviteWasShared();
-        var mfl = h("button", { class: afterSend ? "puzzle-choose-btn" : "switch-link", type: "button", text: "\uD83E\uDD1D " + (afterSend ? t("While you wait, get matched with someone now") : t("No one in mind? Make a friend instead")) });
-        mfl.style.cssText = afterSend ? "display:block;width:100%;box-sizing:border-box;margin:14px 0 0;font-weight:700;" : "display:block;margin:6px auto 0;font-size:0.9rem;";
-        mfl.addEventListener("click", function () { funnelPing("invite_wait_friend"); location.href = "/home?friend=1"; });
-        // Before sending, step 2 in the list above already offers this.
-        if (afterSend || state.origin === "friend") card.appendChild(mfl);
+      if (stillWaiting) {
+        var mfl = h("button", { class: "switch-link", type: "button", text: "\uD83E\uDD1D " + t("Make a friend while you wait") });
+        mfl.style.cssText = "display:block;margin:6px auto 0;font-size:0.9rem;";
+        mfl.addEventListener("click", function () { location.href = "/home?friend=1"; });
+        card.appendChild(mfl);
       }
     } else if (regError) {
       card.appendChild(h("p", { class: "puzzle-guess-note", style: "color: var(--danger, #B3361F);", text: t(regError) }));
@@ -4748,195 +3607,6 @@ const RAW = String.raw`<!doctype html>
       card.appendChild(h("p", { class: "puzzle-guess-note", text: t("Getting your link…") }));
     }
     return card;
-  }
-
-  // Full-screen "send your invite" step, shown right after sign-up until the
-  // invite goes out. Many new rooms stopped with the link ready but never
-  // sent, and nothing happens in Nearune until the other person joins.
-  // It stays until they send, copy the link, or choose Make a friend.
-  var ENVELOPE_SVG = '<svg viewBox="0 0 84 62" width="84" height="62" aria-hidden="true"><rect x="2" y="2" width="80" height="58" rx="8" fill="#FFF7EC" stroke="#C9A98A" stroke-width="2.5"/><path d="M4 6 L42 34 L80 6" fill="none" stroke="#C9A98A" stroke-width="2.5" stroke-linejoin="round"/></svg>';
-  // "Send it again": opened from an invite reminder (?resend=1). Matches
-  // how the invite first went out: email -> one tap re-emails it (when this
-  // phone remembers the address); Instagram -> "Send to @handle"; link ->
-  // the share sheet, where their recent chat is usually at the top.
-  var resendOpen = /[?&]resend=1/.test(location.search);
-  // Which reminder opened it: 0 = 1 hour, 1 = day 1, 2 = day 2, 3 = day 3.
-  var resendN = parseInt(((location.search.match(/[?&]n=([0-3])\b/) || [])[1]) || "0", 10);
-  var resendBusy = false, resendDone = "";
-  function closeResend() {
-    resendOpen = false;
-    try { history.replaceState(null, "", location.pathname + location.search.replace(/[?&]resend=1/, "").replace(/^&/, "?")); } catch (e) {}
-    renderApp();
-  }
-  function resendCard() {
-    if (!resendOpen || !state || state.origin === "friend" || !viewerKey || !isConfirmedKey(viewerKey)) return null;
-    var other = viewerKey === "mark" ? "nikita" : "mark";
-    if (state.people && state.people[other] && state.people[other].confirmed) { resendOpen = false; return null; }
-    if (!state.relationship) return null; // the send card above handles this
-    var envelope = h("div", { style: "position:relative;width:84px;height:62px;margin:0 auto 12px;", html: ENVELOPE_SVG + '<div style="position:absolute;left:50%;top:54%;width:36px;height:36px;transform:translate(-50%,-50%);">' + LOGO_MARK_SVG.replace(/wmSky/g, "rsSky").replace(/wmHeartClip/g, "rsHeartClip") + '</div>' });
-    var handle = state.pendingInviteHandle && state.pendingInviteHandle[other];
-    var email = sentInviteEmail();
-    var kids = [envelope, h("h2", { text: t("They haven't joined yet") }),
-      h("p", { text: t("Unexpected invites are easy to ignore, even from friends. Send a quick follow-up so they know it's really you.") })];
-    if (lastInviteUrl && !email) {
-      kids.push(h("div", { style: "background:var(--cream,#FFF7EC);border:1px solid var(--line,#E8D9C8);border-radius:16px;padding:12px 14px;margin:10px 0 4px;text-align:left;font-size:0.92rem;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere;", text: inviteMessage(lastInviteUrl) }));
-    }
-    if (resendDone) {
-      kids.push(h("p", { style: "font-weight:700;margin-top:10px;", text: resendDone }));
-    } else if (email) {
-      var eb = h("button", { type: "button", class: "puzzle-upload-btn reg-cta", text: resendBusy ? t("Sending…") : t("Email it again to ") + email });
-      eb.style.cssText = "width:100%;margin-top:8px;";
-      eb.addEventListener("click", function () {
-        if (resendBusy) return; resendBusy = true; renderApp();
-        fetch(RP + "/api/invite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(withInviteQuestion({ who: viewerKey, contact: email })) })
-          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
-          .then(function (res) {
-            resendBusy = false;
-            if (res.ok) { if (res.data && res.data.people) state = res.data; nrTrack("invite_sent"); markInviteShared(); resendDone = t("Sent! We emailed your invite to ") + email + "."; }
-            else resendDone = t("Couldn't send the email. Try sharing the link instead.");
-            renderApp();
-          }).catch(function () { resendBusy = false; resendDone = t("Couldn't send the email. Try sharing the link instead."); renderApp(); });
-      });
-      kids.push(eb);
-      if (lastInviteUrl) { var sl = shareLinkButton(lastInviteUrl, t("Or share the link"), "picker-btn"); sl.style.cssText = "width:100%;margin-top:10px;"; kids.push(sl); }
-    } else if (lastInviteUrl) {
-      var sb = shareLinkButton(lastInviteUrl, handle ? t("Send to @") + handle : t("Send a follow-up"), "puzzle-upload-btn reg-cta");
-      sb.style.cssText = "width:100%;margin-top:8px;";
-      sb.addEventListener("click", function () { setTimeout(closeResend, 800); });
-      var dsRe = directSendRow(lastInviteUrl);
-      if (dsRe) kids.push(dsRe);
-      kids.push(sb);
-      var cp = copyLinkButton(lastInviteUrl, t("Copy link"), "picker-btn"); cp.style.cssText = "width:100%;margin-top:10px;"; kids.push(cp);
-    } else {
-      if (!regBusy && !inviteAutoTried) { inviteAutoTried = true; setTimeout(submitInviteLink, 0); }
-      kids.push(h("p", { text: t("Getting your invite link ready…") }));
-    }
-    var nn = h("button", { class: "switch-link", type: "button", text: resendDone ? t("Done") : t("Not now") });
-    nn.style.cssText = "display:block;margin:14px auto 0;font-size:0.9rem;";
-    nn.addEventListener("click", closeResend);
-    kids.push(nn);
-    return h("div", { class: "picker-overlay", style: "z-index:51;" }, [h("div", { class: "picker-card" }, kids)]);
-  }
-
-  var inviteStepNeedsWho = false;
-  // First choice after sign-up: invite someone you know, or get matched.
-  // Most people from ads have no one in mind (38 of 45 invite links were
-  // never put in a message), so Make a friend is an equal choice here.
-  var inviteStepMode = "";
-  // HEADS-UP: people are trained to ignore unexpected invites, even from
-  // friends. Once the invite has really gone out, the invite card reminds the
-  // inviter to tell them it's coming (sentNowLine below).
-  var HU_KEY = "nearuneHeadsUp:" + ROOM;
-  var headsUpState = "";
-  try { headsUpState = localStorage.getItem(HU_KEY) || ""; } catch (e) {}
-  function setHeadsUp(v) { headsUpState = v; try { localStorage.setItem(HU_KEY, v); } catch (e) {} }
-  function headsUpLater() {
-    if (headsUpState) return;
-    setHeadsUp("pending");
-    setTimeout(function () { renderApp(); }, 600);
-    funnelPing("headsup_shown");
-  }
-  // After the invite really went out: a polite reminder on the invite card
-  // to tell them it's coming, so it isn't ignored as an unexpected invite.
-  function sentNowLine() {
-    var rel = state && state.relationship;
-    return rel === "significant_other" ? t("To be sure it isn't ignored, let your significant other know to expect it, and that you'd love to make Nearune a daily habit together.")
-      : rel === "family" ? t("To be sure it isn't ignored, let your family member know to expect it, and that you'd love to make Nearune a daily habit together.")
-      : rel === "friend" ? t("To be sure it isn't ignored, let your friend know to expect it, and that you'd love to make Nearune a daily habit together.")
-      : rel === "its_complicated" ? t("To be sure it isn't ignored, let them (whatever you want to call them) know to expect it, and that you'd love to make Nearune a daily habit together.")
-      : t("To be sure it isn't ignored, let them know to expect it, and that you'd love to make Nearune a daily habit together.");
-  }
-  function sendInviteStep() {
-    if (!state || state.origin === "friend") return null;
-    if (!isConfirmedKey(viewerKey) || inviteWasShared()) return null;
-    funnelPing("invite_step");
-    if (!state.relationship && inviteStepMode !== "invite") return startChoiceCard();
-    var envelope = h("div", { style: "position:relative;width:84px;height:62px;margin:0 auto 12px;", html: ENVELOPE_SVG + '<div style="position:absolute;left:50%;top:54%;width:36px;height:36px;transform:translate(-50%,-50%);">' + LOGO_MARK_SVG.replace(/wmSky/g, "envSky").replace(/wmHeartClip/g, "envHeartClip") + '</div>' });
-    // One card: who the invite is for (it picks the daily questions), then
-    // send. Both sign-ups on Nov 22 stopped on the "who" choice when it was
-    // a separate screen, so it lives on this card now.
-    var chosen = state.relationship || "";
-    var chips = h("div", { class: "reg-chips", style: "justify-content:center;margin-top:6px;" });
-    RELATIONSHIPS.forEach(function (pair) {
-      var on = chosen === pair[0];
-      var chip = h("button", { type: "button", class: "reg-chip", text: (on ? "\u2713 " : "") + t(pair[1]) });
-      if (on) chip.style.cssText = "background:#A8522A;color:#fff;border-color:#A8522A;";
-      if (chosen) { chip.disabled = true; if (!on) chip.style.opacity = "0.45"; }
-      if (!chosen && inviteStepNeedsWho) chip.style.boxShadow = "0 0 0 3px rgba(179,54,31,0.25)";
-      chip.addEventListener("click", function () {
-        chip.disabled = true; inviteStepNeedsWho = false;
-        fetch(RP + "/api/relationship", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, relationship: pair[0] }) })
-          .then(function (r) { return r.json(); })
-          .then(function (d) { if (d && d.people) state = d; renderApp(); })
-          .catch(function () { chip.disabled = false; });
-      });
-      chips.appendChild(chip);
-    });
-    var main, copy = null;
-    if (chosen && lastInviteUrl) {
-      main = shareLinkButton(lastInviteUrl, t("Send it to them"), "puzzle-upload-btn reg-cta");
-      // Without a share sheet the main button already copies, so skip the
-      // second copy button.
-      if (!noShareSheet()) {
-        copy = copyLinkButton(lastInviteUrl, t("Copy message and link"), "picker-btn");
-        copy.style.cssText = "width:100%;margin-top:10px;";
-      }
-    } else {
-      main = h("button", { type: "button", class: "puzzle-upload-btn reg-cta", text: chosen ? t("Getting your link ready…") : t("Send your invite") });
-      main.style.opacity = "0.55";
-      if (!chosen) main.addEventListener("click", function () { inviteStepNeedsWho = true; renderApp(); });
-    }
-    main.style.width = "100%"; main.style.marginTop = "16px";
-    // Numbered in Mark's order: 1 pick someone you know, 2 send it, 3 let
-    // them know it's coming, then 4 answer your first question and 5 greet
-    // them when they join. (Make a friend is the choice on the card before.)
-    function stepHead(n, text) {
-      return h("div", { class: "reg-label", style: "margin-top:16px;text-align:center;", text: n + " \u00B7 " + text });
-    }
-    var kids = [
-      envelope,
-      h("h2", { text: thanksgivingNow() ? t("Who are you thankful for? Send them your room.") : t("Who do you wish you talked to more?") }),
-      h("p", { text: t("Send them your room. Each day you both answer one question and see each other's answers, wherever you are. Your link works for 3 days.") }),
-      stepHead(1, t("Pick someone you know to be your Nearune partner")),
-      chips
-    ];
-    if (!chosen && inviteStepNeedsWho) kids.push(h("p", { class: "puzzle-guess-note", style: "color:#B3361F;text-align:center;margin-top:8px;", text: t("Pick who it's for first. It sets your daily questions.") }));
-    kids.push(stepHead(2, t("Send the invite from Nearune")));
-    if (chosen) kids.push(inviteLangRow());
-    var dsStep = chosen && lastInviteUrl ? directSendRow(lastInviteUrl) : null;
-    if (dsStep) kids.push(dsStep);
-    main.style.marginTop = "10px";
-    kids.push(main);
-    if (copy) kids.push(copy);
-    kids.push(stepHead(3, t("Let them know your invite is coming")));
-    kids.push(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin:4px 0 0;", text: t("Text or call them so they watch for your invite.") }));
-    kids.push(stepHead(4, t("Answer your first question")));
-    kids.push(stepHead(5, t("Greet your new Nearune partner when they join")));
-    return h("div", { class: "picker-overlay", style: "z-index:50;" }, [h("div", { class: "picker-card" }, kids)]);
-  }
-
-
-  function startChoiceCard() {
-    funnelPing("start_choice_shown");
-    function option(emoji, title, sub, onClick) {
-      var b = h("button", { type: "button", class: "start-opt" }, [
-        h("span", { class: "start-emoji", text: emoji }),
-        h("span", { class: "start-text" }, [h("strong", { text: title }), h("span", { text: sub })])
-      ]);
-      b.addEventListener("click", onClick);
-      return b;
-    }
-    var kids = [
-      h("h2", { text: t("How would you like to start?") }),
-      h("p", { text: t("Nearune is two people answering one question a day, then seeing each other's answers.") }),
-      option("💌", t("Invite someone you know"), t("Send them your room. It starts when they join."), function () {
-        funnelPing("start_choice_invite"); inviteStepMode = "invite"; renderApp();
-      }),
-      option("🤝", t("Get matched with someone new"), t("No one in mind? We'll pair you with someone who also chose this. You'll get a notification when you're matched."), function () {
-        funnelPing("invite_wait_friend"); location.href = "/home?friend=1";
-      })
-    ];
-    return h("div", { class: "picker-overlay", style: "z-index:50;" }, [h("div", { class: "picker-card" }, kids)]);
   }
 
   // Home screen while your invited partner hasn't joined yet: your own clock,
@@ -4952,7 +3622,7 @@ const RAW = String.raw`<!doctype html>
     var k = me ? viewerKey + "|" + (me.location || "") + "|" + (me.travelLocation || "") : "";
     if (!k || k === soloFeedKey) return;
     soloFeedKey = k;
-    loadWeather(); loadNews(); loadHolidays(); loadMusic(); loadMovies();
+    loadWeather(); loadNews(); loadMusic(); loadMovies();
   }
   // SOLO START: until the partner joins, a confirmed person can still
   // answer today's question on their own. Their answers are saved under the
@@ -4979,10 +3649,9 @@ const RAW = String.raw`<!doctype html>
         mineWrap.appendChild(editBtn);
         card.appendChild(mineWrap);
       }
-      var savedMsg = state.origin === "friend" ? t("Saved. Your match will see it as soon as they join, and you'll see theirs once they answer.") : t("Saved. Invite someone to see their answer to this question.");
-      card.appendChild(h("div", { class: "waiting", html: PLANE_SVG + "<span>" + savedMsg + "</span>" }));
+      card.appendChild(h("div", { class: "waiting", html: PLANE_SVG + "<span>" + t("Saved. Invite someone to see their answer to this question.") + "</span>" }));
     } else {
-      card.appendChild(h("p", { class: "puzzle-guess-note", text: state.origin === "friend" ? t("Answer now. When your match joins, you'll see each other's answers.") : t("Answer now. When the person you invite joins, you'll see each other's answers.") }));
+      card.appendChild(h("p", { class: "puzzle-guess-note", text: t("Answer now. When the person you invite joins, you'll see each other's answers.") }));
       var form = h("div", { class: "answer-form" });
       var textarea = document.createElement("textarea");
       textarea.placeholder = t("Type your answer…");
@@ -5059,7 +3728,7 @@ const RAW = String.raw`<!doctype html>
     } catch (e) {}
   }
   function closedRoomCard() {
-    if (state.closedBy === "no_show" || state.closedBy === "no_match") {
+    if (state.closedBy === "no_show") {
       var again = h("button", { class: "puzzle-upload-btn", type: "button", style: "margin-top: 14px;", text: t("Find me a new friend") });
       again.addEventListener("click", function () {
         try {
@@ -5070,7 +3739,7 @@ const RAW = String.raw`<!doctype html>
         location.href = "/home?friend=1";
       });
       return h("div", { class: "card", style: "margin: 60px 16px; text-align: center;" }, [
-        h("p", { class: "puzzle-guess-note", text: state.closedBy === "no_match" ? t("We couldn't find you a match this time, so this room has closed. Sorry about that!") : t("Your match didn't join within a day, so this room has closed. Sorry about that!") }),
+        h("p", { class: "puzzle-guess-note", text: t("Your match didn't join within a day, so this room has closed. Sorry about that!") }),
         again,
         h("div", { style: "margin-top: 10px;" }, [h("a", { class: "switch-link", href: "/home", text: t("Back to my rooms") })])
       ]);
@@ -5129,8 +3798,7 @@ const RAW = String.raw`<!doctype html>
       : t("Leave this room? This ends it for both of you, and you won't be matched again.");
     // Matched only minutes ago: the other person was just notified and may
     // not have opened Nearune yet, so say that before they give up.
-    if (state && state.friendWaiting) q = t("Stop looking for a friend? This room will close.");
-    else try {
+    try {
       var ageMin = state && state.createdAt ? (Date.now() - new Date(state.createdAt).getTime()) / 60000 : 999;
       if (!report && ageMin < 120) q = t("Your match was notified when you were paired and may not have opened Nearune yet. Most people join within a few hours. Leave anyway? This ends the room for both of you.");
     } catch (e) {}
@@ -5140,23 +3808,10 @@ const RAW = String.raw`<!doctype html>
       .then(function (d) { state = d; renderApp(); })
       .catch(function () { try { window.alert(t("Couldn't do that. Please try again.")); } catch (e) {} });
   }
-  // What a room with someone you already know has that a Make a friend room doesn't.
-  function friendFeaturesNote() {
-    return h("p", { class: "puzzle-guess-note", style: "margin: 0 0 8px;", text: t("Rooms with someone you know also have the photo puzzle, photo and video sharing, and shared links.") });
-  }
   function friendBanner() {
     if (!state || state.origin !== "friend" || !viewerKey) return null;
     var box = h("div", { class: "card" });
-    if (state.friendWaiting) {
-      box.appendChild(h("p", { class: "puzzle-guess-note", style: "margin: 0 0 8px;", text: t("Make a friend matches you with someone new. When you're matched, be kind and keep personal details private.") }));
-      box.appendChild(friendFeaturesNote());
-      var stop = h("button", { class: "switch-link", type: "button", style: "color:#4A3B30; font-size:0.9rem; opacity:1;", text: t("Stop looking") });
-      stop.addEventListener("click", function () { leaveFriend(false); });
-      box.appendChild(h("div", { class: "switch-row" }, [stop]));
-      return box;
-    }
     box.appendChild(h("p", { class: "puzzle-guess-note", style: "margin: 0 0 8px;", text: t("You met this person through Make a friend. Be kind and keep personal details private. Photo sharing is off in this room.") }));
-    box.appendChild(friendFeaturesNote());
     var row = h("div", { class: "switch-row" });
     // Fixed colors: this row sits in a light card, so the night-sky light link
     // color would make these safety links nearly invisible.
@@ -5229,7 +3884,6 @@ const RAW = String.raw`<!doctype html>
 
   function renderSoloHome(app, otherKey) {
     if (showDeleteConfirm) { app.appendChild(deleteConfirmScreen()); return; }
-    if (settingsOpen) { app.appendChild(settingsSheet()); return; }
     ensureSoloFeed();
     // Solo order (per Mark): clocks, traveling, partner invite, weather,
     // daily question, Local Feel, and the email-confirm reminder last.
@@ -5241,12 +3895,9 @@ const RAW = String.raw`<!doctype html>
     // "check your email" card stands in for the invite card (the server
     // only lets confirmed people send invites).
     if (!confirmed) app.appendChild(registrationFlow());
-    else if (state.origin === "friend" && state.friendWaiting) {
-      app.appendChild(h("div", { class: "card" }, [
-        h("div", { class: "eyebrow" }, [h("span", { text: t("Finding you a friend") })]),
-        h("p", { class: "puzzle-guess-note", text: t("We're looking for someone to match you with. Answer today's question now, and your match will see your answer as soon as they join.") })
-      ]));
-    } else if (state.origin === "friend") {
+    else if (state.origin === "friend") {
+      var fbSolo = friendBanner();
+      if (fbSolo) app.appendChild(fbSolo);
       app.appendChild(h("div", { class: "card" }, [
         h("div", { class: "eyebrow" }, [h("span", { text: t("Waiting for your match") })]),
         h("p", { class: "puzzle-guess-note", text: t("Your match hasn't joined yet. They'll show up here as soon as they do. You can answer today's question in the meantime.") })
@@ -5254,18 +3905,10 @@ const RAW = String.raw`<!doctype html>
     } else {
       var invCard = inviteFlow(otherKey);
       app.appendChild(invCard);
-      var invStep = sendInviteStep();
-      if (invStep) app.appendChild(invStep);
-      var rsCard = invStep ? null : resendCard();
-      if (rsCard) app.appendChild(rsCard);
     }
     // Today's question sits right under the invite, so there's an obvious
     // next step after sending it.
-    // Today's question waits until they've said who the room is for (it
-    // picks the question set: partner, family or friend).
-    if (confirmed) { var hc = safePart("holiday", holidayCard); if (hc) app.appendChild(hc); }
-    if (confirmed && (state.relationship || state.origin === "friend")) app.appendChild(soloQuestionCard(otherKey));
-    if (confirmed) { var qv = questionVoteCard(); if (qv) app.appendChild(qv); }
+    if (confirmed) app.appendChild(soloQuestionCard(otherKey));
     var weatherBlock = weatherWidgetBlock();
     if (weatherBlock) app.appendChild(weatherBlock);
     if (confirmed) {
@@ -5291,78 +3934,13 @@ const RAW = String.raw`<!doctype html>
         h("p", { class: "puzzle-guess-note", text: t("We sent you a link. Confirm it so you can get back into your room if you ever lose your link. It's only used for that. Until you confirm (up to 7 days) we keep your email so we can send a reminder; after that Nearune doesn't save it.") })
       ]));
     }
-    // Report / Leave sit at the bottom, out of the way of the first
-    // question (Mark, Nov 26).
-    if (confirmed && state.origin === "friend") { var fbSolo = friendBanner(); if (fbSolo) app.appendChild(fbSolo); }
-    app.appendChild(settingsButtonRow());
+    var pushRow = pushToggleRow();
+    if (pushRow) app.appendChild(pushRow);
+    app.appendChild(footerLinks({ room: false, block: false }));
     if (!online) app.appendChild(h("p", { class: "offline-note", text: t("Having trouble syncing — check your connection.") }));
   }
 
-  // Draws one section of the room page. If that section throws (bad or
-  // unexpected room data), it's skipped so the rest of the page still shows,
-  // and the error goes to the server log once per page load.
-  var clientErrorsSent = {};
-  function reportClientError(part, e) {
-    try {
-      var msg = (e && e.message) || String(e);
-      var key = part + ":" + msg;
-      if (clientErrorsSent[key]) return;
-      clientErrorsSent[key] = true;
-      fetch(RP + "/api/client-error", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ part: part, msg: msg, stack: (e && e.stack) || "", who: viewerKey || "" }) }).catch(function () {});
-    } catch (x) {}
-  }
-  function safePart(part, fn) {
-    try { return fn(); } catch (e) { reportClientError(part, e); return null; }
-  }
-  function addPart(app, part, fn) {
-    var el = safePart(part, fn);
-    if (el) app.appendChild(el);
-  }
-  // Typing guard: background refreshes (weather, news, polling) used to
-  // rebuild the page while someone was typing, which dropped the cursor
-  // out of the answer box. Now they wait until the person leaves the box,
-  // and any render that does happen puts the cursor back where it was.
-  var renderWaiting = false;
-  function typingNow() {
-    var a = document.activeElement;
-    if (!a) return false;
-    if (a.tagName === "TEXTAREA") return true;
-    return a.tagName === "INPUT" && /^(text|email|tel|search|url|number|)$/i.test(a.getAttribute("type") || "");
-  }
-  function backgroundRender() {
-    if (typingNow()) { renderWaiting = true; return; }
-    renderApp();
-  }
-  document.addEventListener("focusout", function () {
-    setTimeout(function () {
-      if (renderWaiting && !typingNow()) { renderWaiting = false; safeRerender(); }
-    }, 400);
-  });
-  function fieldSig(el) {
-    return el.tagName + "|" + (el.className || "") + "|" + (el.getAttribute("placeholder") || "") + "|" + (el.getAttribute("name") || "");
-  }
   function renderApp() {
-    var app = document.getElementById("app");
-    var a = document.activeElement;
-    var keep = null;
-    if (app && a && typingNow() && app.contains(a)) {
-      var sig = fieldSig(a);
-      var same = Array.prototype.filter.call(app.querySelectorAll(a.tagName), function (x) { return fieldSig(x) === sig; });
-      keep = { sig: sig, tag: a.tagName, idx: same.indexOf(a), value: a.value, s: a.selectionStart, e: a.selectionEnd, top: a.scrollTop };
-    }
-    renderAppNow();
-    if (!keep || !app) return;
-    var again = Array.prototype.filter.call(app.querySelectorAll(keep.tag), function (x) { return fieldSig(x) === keep.sig; });
-    var el = again[keep.idx] || (again.length === 1 ? again[0] : null);
-    if (!el) return;
-    try {
-      if (el.value !== keep.value && keep.value) { el.value = keep.value; el.dispatchEvent(new Event("input", { bubbles: true })); }
-      el.focus({ preventScroll: true });
-      if (keep.s != null) el.setSelectionRange(keep.s, keep.e);
-      el.scrollTop = keep.top;
-    } catch (e) {}
-  }
-  function renderAppNow() {
     nrCheckState();
     var app = document.getElementById("app");
     if (!app) return;
@@ -5407,13 +3985,6 @@ const RAW = String.raw`<!doctype html>
       if (mine && !mine.confirmed && state.pendingConfirm && state.pendingConfirm[viewerKey] && !showRegisterForm && !isConfirmedKey(otherKey)) {
         renderSoloHome(app, otherKey); return;
       }
-      // Someone starting a brand-new room sees today's question first and
-      // answers it; name, city and language come after they tap Send.
-      // Question-first sign-up (who it's for -> today's question -> name and
-      // city) is switched off for now: nobody finished it on Nov 23. New rooms
-      // go back to name and city first; "who it's for" is asked with the
-      // invite. Set QUESTION_FIRST = true to bring it back.
-      if (QUESTION_FIRST && !mine && soloRegistration && state.origin !== "friend" && fq.step !== "details") { app.appendChild(firstQuestionFlow()); return; }
       if (!mine || !mine.confirmed) { app.appendChild(registrationFlow()); return; }
 
       var other = state.people && state.people[otherKey];
@@ -5434,25 +4005,26 @@ const RAW = String.raw`<!doctype html>
       }
 
       if (!otherConfirmedYet) { renderSoloHome(app, otherKey); return; }
-      if (soloFeedKey) { soloFeedKey = ""; loadWeather(); loadNews(); loadHolidays(); loadMusic(); loadMovies(); }
+      if (soloFeedKey) { soloFeedKey = ""; loadWeather(); loadNews(); loadMusic(); loadMovies(); }
     }
 
     if (showDeleteConfirm) { app.appendChild(deleteConfirmScreen()); return; }
-    if (settingsOpen) { app.appendChild(settingsSheet()); return; }
 
-    addPart(app, "header", header);
-    addPart(app, "matchWelcome", matchWelcomeCard);
-    addPart(app, "notice", noticeCard);
+    app.appendChild(header());
+    var friendNote = friendBanner();
+    if (friendNote) app.appendChild(friendNote);
     // Traveling button sits right under the clock/timezone block at the
     // very top of the page. The "enable notifications" link used to sit
     // right under it too — moved to the bottom of the page, under the
     // voice-recording box, per feedback (see its new call site below).
-    addPart(app, "travel", travelBlock);
-    addPart(app, "status", statusRow);
+    var travelRow = travelBlock();
+    if (travelRow) app.appendChild(travelRow);
+    app.appendChild(statusRow());
     // SANDBOX EXPERIMENT: the weather badge + blurb now sit here (where the
     // "next question" countdown used to be), right under the status row.
-    addPart(app, "weather", weatherWidgetBlock);
-    addPart(app, "tabs", tabBar);
+    var weatherBlock = weatherWidgetBlock();
+    if (weatherBlock) app.appendChild(weatherBlock);
+    app.appendChild(tabBar());
     // The fun local-news line, the music/movies chart lines, and the shared
     // photo card live on their own "Local Feel" tab now (per feedback — the
     // Today tab was getting cluttered), with nothing else alongside them.
@@ -5460,169 +4032,45 @@ const RAW = String.raw`<!doctype html>
     // itself, respectively.
     if (activeTab === "puzzle" && state && state.origin === "friend") activeTab = "today";
     if (activeTab === "local") {
-      addPart(app, "news", newsLineBlock);
-      addPart(app, "music", musicLineBlock);
-      addPart(app, "movies", moviesLineBlock);
-      addPart(app, "photo", photoCardBlock);
-      addPart(app, "links", linkCardBlock);
+      var newsBlock = newsLineBlock();
+      if (newsBlock) app.appendChild(newsBlock);
+      var musicBlock = musicLineBlock();
+      if (musicBlock) app.appendChild(musicBlock);
+      var moviesBlock = moviesLineBlock();
+      if (moviesBlock) app.appendChild(moviesBlock);
+      var photoBlock = photoCardBlock();
+      if (photoBlock) app.appendChild(photoBlock);
     } else if (activeTab === "never") {
-      addPart(app, "nhie", nhieSection);
+      app.appendChild(nhieSection());
     } else {
-      addPart(app, "countdown", function () { return h("p", { class: "cdt", id: "cd-note", text: countdownText() }); });
+      app.appendChild(h("p", { class: "cdt", id: "cd-note", text: countdownText() }));
       if (activeTab === "puzzle") {
-        addPart(app, "puzzleFlash", puzzleFlashBanner);
-        addPart(app, "puzzle", puzzleSection);
+        var flash = puzzleFlashBanner();
+        if (flash) app.appendChild(flash);
+        app.appendChild(puzzleSection());
       } else {
-        addPart(app, "voiceNew", voiceNewBanner);
-        addPart(app, "holiday", holidayCard);
-        addPart(app, "question", questionCard);
-        addPart(app, "voiceNudge", voiceNudgeBlock);
-        addPart(app, "qvote", questionVoteCard);
-        addPart(app, "streak", streakCard);
-        addPart(app, "journal", journalSection);
+        app.appendChild(questionCard());
+        app.appendChild(streakCard());
+        app.appendChild(journalSection());
       }
       // Moved below the Today/Puzzle content (and "Look back at past days" on
       // the Today tab specifically) per feedback — used to sit right under
       // the status row at the very top of the page. Shown on the Today tab
       // only — on the Puzzle and Local Feel tabs it read as unrelated
       // clutter (it's an account-level voice setting, not tied to either).
-      // Your voice stays on the Today page (Mark: a feature to spotlight,
-      // not a setting).
-      if (activeTab === "today" && !voiceNudgeWanted()) {
-        addPart(app, "voice", voiceRecorderBlock);
+      if (activeTab === "today") {
+        var voiceBlock = voiceRecorderBlock();
+        if (voiceBlock) app.appendChild(voiceBlock);
       }
     }
     // The "enable notifications" link — now sits here, under the
     // voice-recording box, instead of up under the traveling button (see
     // that call site above). Only renders while notifications are actually
     // off (pushToggleRow() returns null once they're on).
-    if (activeTab === "today") addPart(app, "friendInvite", friendInviteLine);
-    // Report / Leave for Make a friend rooms: at the bottom, not above the
-    // question (Mark, Nov 26).
-    addPart(app, "friendBanner", friendBanner);
-    addPart(app, "switchRow", switchRow);
+    var pushRow = pushToggleRow();
+    if (pushRow) app.appendChild(pushRow);
+    app.appendChild(switchRow());
     if (!online) app.appendChild(h("p", { class: "offline-note", text: t("Having trouble syncing — check your connection.") }));
-    var appOffer = appOfferCard();
-    if (appOffer) app.appendChild(appOffer);
-  }
-
-  // Someone who joined from an invite in the browser is asked to get the app right after their first answer: the
-  // reason is real by then (the app is what tells them when the other person answers). The app opens straight into
-  // this room as them: the room is held for this network for 48 hours, and the link is also copied as a backup.
-  var appOfferOpen = false;
-  function appOfferKey() { return "nearuneAppOffer:" + (ROOM || "main"); }
-  function maybeOfferApp() {
-    if (IN_NATIVE_APP || !ROOM || !viewerKey) return;
-    try {
-      if (!localStorage.getItem("nearuneJoinedWeb:" + ROOM) || localStorage.getItem(appOfferKey())) return;
-      localStorage.setItem(appOfferKey(), String(Date.now()));
-    } catch (e) { return; }
-    appOfferOpen = true;
-    nrTrack("app_offer_shown");
-    setTimeout(renderApp, 600);
-  }
-  function appOfferCard() {
-    if (!appOfferOpen || IN_NATIVE_APP || !state || !viewerKey) return null;
-    var other = viewerKey === "mark" ? "nikita" : "mark";
-    var op = state.people && state.people[other];
-    var oName = op && op.name ? String(op.name).split(" ")[0] : t("they");
-    var today = dateKey(new Date());
-    var theyAnswered = !!(state.answers && state.answers[today] && state.answers[today][other] && state.answers[today][other].text);
-    var ua = navigator.userAgent || "";
-    var android = /Android/i.test(ua);
-    var ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    var appleUrl = inviteStoreUrl() || "https://apps.apple.com/app/id6815887440";
-    var playUrl = "https://play.google.com/store/apps/details?id=com.nearune.app";
-    var dest = "/r/" + ROOM + "/?viewer=" + viewerKey;
-    function go(url) {
-      nrTrack("app_offer_store");
-      try { navigator.clipboard && navigator.clipboard.writeText(location.origin + dest).catch(function () {}); } catch (e) {}
-      var done = false;
-      var leave = function () { if (done) return; done = true; location.href = url; };
-      try {
-        fetch("/api/deferred-invite", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ dest: dest }) })
-          .then(leave, leave);
-      } catch (e) { leave(); }
-      setTimeout(leave, 1500);
-    }
-    var kids = [
-      h("div", { style: "font-size:2.4rem;line-height:1;margin-bottom:8px;", text: "\uD83D\uDD14" }),
-      h("h2", { text: t("Get the Nearune app") }),
-      h("p", { text: theyAnswered
-        ? tTemplate("So you'll know when tomorrow's question is up, and the moment {name} answers it.", { name: oName })
-        : tTemplate("So you'll know the moment {name} answers today's question.", { name: oName }) }),
-      h("p", { class: "puzzle-guess-note", text: t("It opens right into this room. Your answers come with you.") })
-    ];
-    var stores = ios ? [["the App Store", appleUrl]] : android ? [["Google Play", playUrl]] : [["the App Store", appleUrl], ["Google Play", playUrl]];
-    stores.forEach(function (s) {
-      var b = h("button", { type: "button", class: "puzzle-upload-btn reg-cta", text: tTemplate("Get it on {store}", { store: s[0] }) });
-      b.style.cssText = "width:100%;margin-top:10px;";
-      b.addEventListener("click", function () { go(s[1]); });
-      kids.push(b);
-    });
-    var nn = h("button", { class: "switch-link", type: "button", text: t("Not now") });
-    nn.style.cssText = "display:block;margin:14px auto 0;font-size:0.9rem;";
-    nn.addEventListener("click", function () { appOfferOpen = false; renderApp(); });
-    kids.push(nn);
-    return h("div", { class: "picker-overlay", style: "z-index:52;" }, [h("div", { class: "picker-card" }, kids)]);
-  }
-
-  // In a Make a friend room: a reminder that they can also start a room with someone they already know. It opens Home,
-  // which makes the new room and goes straight to its invite.
-  function friendInviteLine() {
-    if (!state || state.origin !== "friend" || !viewerKey || !isConfirmedKey(viewerKey)) return null;
-    var a = h("a", { class: "switch-link", href: "/home?invite=1", text: "\uD83D\uDC8C " + t("Have someone in mind too? Start a room with them") + " \u2192" });
-    a.style.cssText = "display:block;text-align:center;margin:14px auto 4px;font-size:0.95rem;font-weight:700;";
-    a.addEventListener("click", function () { nrTrack("friend_room_invite"); });
-    return a;
-  }
-
-  // Make a friend: until you've answered once in this room, a card right under the clocks says who you're matched
-  // with and takes you straight to today's question (people were landing in a busy room and never finding it).
-  function matchWelcomeCard() {
-    if (!state || state.origin !== "friend" || state.friendWaiting || state.closed || !viewerKey) return null;
-    var otherKey = otherKeyOf(viewerKey);
-    var other = state.people && state.people[otherKey];
-    if (!other || !other.confirmed) return null;
-    var answers = state.answers || {};
-    var answeredOnce = Object.keys(answers).some(function (k) { var a = answers[k]; return !!(a && a[viewerKey] && a[viewerKey].text); });
-    if (answeredOnce) return null;
-    var today = answers[dateKey(new Date())] || {};
-    var theyAnswered = !!(today[otherKey] && today[otherKey].text);
-    var name = personName(otherKey);
-    var title = other.location ? tTemplate("You're matched with {name} from {city}!", { name: name, city: other.location }) : tTemplate("You're matched with {name}!", { name: name });
-    var sub = theyAnswered ? tTemplate("{name} already answered today's question. Answer yours to see theirs.", { name: name }) : t("Answer today's question to get things started.");
-    var go = h("button", { class: "puzzle-upload-btn", type: "button", text: t("Answer now") });
-    go.style.marginTop = "10px";
-    go.addEventListener("click", function () {
-      nrTrack("match_welcome_answer");
-      if (activeTab !== "today") { activeTab = "today"; renderApp(); }
-      setTimeout(function () {
-        var ta = document.querySelector(".answer-form textarea");
-        if (ta) { try { ta.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} ta.focus(); }
-      }, 50);
-    });
-    return h("div", { class: "card", style: "border:2px solid var(--accent);" }, [
-      h("p", { class: "question", style: "margin:0 0 6px;", text: title }),
-      h("p", { class: "reg-sub", style: "margin:0;", text: sub }),
-      go
-    ]);
-  }
-
-  // A one-time note from Nearune (state.notice), shown at the top until this phone taps OK.
-  function noticeCard() {
-    var n = state && state.notice;
-    if (!n || !n.id || !viewerKey) return null;
-    var key = "nearuneNotice:" + (ROOM || "main") + ":" + n.id;
-    try { if (localStorage.getItem(key)) return null; } catch (e) {}
-    var ok = h("button", { class: "puzzle-upload-btn", type: "button", text: t("OK") });
-    ok.style.marginTop = "10px";
-    ok.addEventListener("click", function () { try { localStorage.setItem(key, "1"); } catch (e) {} renderApp(); });
-    return h("div", { class: "card", style: "border:2px solid var(--accent);" }, [
-      h("p", { class: "question", style: "margin:0 0 6px;", text: t(n.title || "") }),
-      h("p", { class: "reg-sub", style: "margin:0;", text: t(n.body || "") }),
-      ok
-    ]);
   }
 
   // A registered person shows their real name ("I'm Dan"). The legacy room
@@ -5664,7 +4112,6 @@ const RAW = String.raw`<!doctype html>
     renderApp();
     loadWeather(); // refreshes it too — wasn't known yet during initialLoad's call, now it is
     loadNews();
-    loadHolidays();
     loadMusic();
     loadMovies();
   }
@@ -5739,10 +4186,7 @@ const RAW = String.raw`<!doctype html>
     if (!story || !story.headline) return null;
     var shownName = worldLabel(worldKey());
     var line = h("p", { class: "news-line" });
-    // A story from a nearby town says which one ("from Dayton").
-    line.appendChild(document.createTextNode(story.near
-      ? tTemplate("🤪 Quirky story near {name}, from {town}: ", { name: shownName, town: String(story.near).split(",")[0] })
-      : tTemplate("🤪 Quirky story near {name}: ", { name: shownName })));
+    line.appendChild(document.createTextNode(tTemplate("🤪 Quirky story near {name}: ", { name: shownName })));
     line.appendChild(
       h("a", { class: "news-link", href: story.url || "#", target: "_blank", rel: "noopener noreferrer", text: story.headline })
     );
@@ -5750,7 +4194,8 @@ const RAW = String.raw`<!doctype html>
     // Headlines come from English-language news; show the reader's own
     // language underneath, same as exchanged answers do.
     var ul = otherUiLang();
-    return h("div", {}, [line, translateBlock(story.headline, ul || "en", "en", soloMode() ? null : otherKeyOf(viewerKey))]);
+    if (!ul) return line;
+    return h("div", {}, [line, translateBlock(story.headline, ul, "en", soloMode() ? null : otherKeyOf(viewerKey))]);
   }
   // SANDBOX EXPERIMENT: same "other person's" rule as currentPartnerNews(),
   // for the top-songs/top-movies charts.
@@ -5866,8 +4311,6 @@ const RAW = String.raw`<!doctype html>
     var shownTraveling = personIsTraveling(shownKey);
     var sky = (w.theme && w.theme.sky) || ["#888", "#666"];
     var wrap = h("div", { id: "weather-widget" });
-    var skyOn = skyMode();
-    if (skyOn && !weatherExpanded) return null;
     // Which unit leads the big number: based on whoever is actually
     // holding THIS device (viewerKey — their real, device-pinned identity,
     // not previewKey/effectiveViewKey, so peeking at a partner's screen
@@ -5931,20 +4374,7 @@ const RAW = String.raw`<!doctype html>
       ),
       h("strong", { text: solo ? t("The sky over your head right now.") : tTemplate("The sky over {name}'s head right now.", { name: (shownTraveling ? "✈️ " : "") + shownName }) }),
     ]);
-    if (!skyOn) wrap.appendChild(h("div", { class: "weather-widget-row" }, [blurb, tile]));
-    // Apple requires WeatherKit data to carry the Apple Weather mark and a
-    // link to its data-source page. The Apple logo character only draws on
-    // Apple devices, so everyone else sees the words "Apple Weather".
-    if (w.source === "apple" && !skyOn) {
-      var appleUa = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent || "");
-      wrap.appendChild(h("a", {
-        class: "weather-attribution",
-        href: "https://weatherkit.apple.com/legal-attribution.html",
-        target: "_blank",
-        rel: "noopener noreferrer",
-        text: appleUa ? "\uF8FF Weather" : "Apple Weather",
-      }));
-    }
+    wrap.appendChild(h("div", { class: "weather-widget-row" }, [blurb, tile]));
     if (weatherExpanded) {
       var detailKids = [
         h("div", { class: "weather-widget-detail-place", text: w.location || "" }),
@@ -6002,86 +4432,15 @@ const RAW = String.raw`<!doctype html>
   // ago the invite went out (a placeholder city/time would be misleading).
   function pendingClockBlock(key) {
     var at = state.pendingInviteAt && state.pendingInviteAt[key];
-    // a link made but not yet sent (only picking who it's for) isn't an invite yet
-    if (at && !inviteWasShared()) at = null;
     var days = at ? Math.floor((Date.now() - Date.parse(at)) / 86400000) : 0;
-    var sub = state && state.friendWaiting ? t("Finding your match") : !at ? t("Not invited yet") : days < 1 ? t("Invited today") : days === 1 ? t("Invited 1 day ago") : tTemplate("Invited {n} days ago", { n: String(days) });
+    var sub = !at ? t("Not invited yet") : days < 1 ? t("Invited today") : days === 1 ? t("Invited 1 day ago") : tTemplate("Invited {n} days ago", { n: String(days) });
     return h("div", { class: "clock-block" }, [
       h("div", { class: "clock-city", text: t("Pending") }),
       h("div", { class: "clock-time", text: "—" }),
       h("div", { class: "puzzle-guess-note", style: "margin: 2px 0 0;", text: sub }),
     ]);
   }
-  // The live-sky layout applies once this viewer is signed up and the sky
-  // we show (the partner's, or your own while solo) has loaded.
-  var skyMoreOpen = false;
-  function skyMode() {
-    var me = viewerKey && state && state.people && state.people[viewerKey];
-    return !!(me && me.confirmed && currentSkyWeather());
-  }
-  var SKY_ICONS = {
-    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
-    more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
-    today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
-    local: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',
-    puzzle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4H4z"/></svg>',
-    never: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10l-1 9a4 4 0 0 1-8 0z"/><path d="M12 16v5M8 21h8"/></svg>'
-  };
-  function shortCity(loc) { return String(loc || "").split(",")[0].trim(); }
-  function skyHeader() {
-    var w = currentSkyWeather();
-    var solo = soloMode();
-    var key = worldKey();
-    var code = displayCode() || "q7mvx3ke";
-    var back = h("a", { class: "sky-pill", href: "/home", html: SKY_ICONS.back + "<span></span>" });
-    back.lastChild.textContent = t("Rooms");
-    var codePill = h("button", { class: "sky-pill code", type: "button", title: "Tap to copy", text: tTemplate("Room code: {code}", { code: code }) });
-    codePill.addEventListener("click", function () {
-      try { navigator.clipboard.writeText(code); codePill.textContent = t("Copied!"); setTimeout(function () { codePill.textContent = tTemplate("Room code: {code}", { code: code }); }, 1500); } catch (e) {}
-    });
-    var more = h("button", { class: "sky-pill round", type: "button", "aria-label": t("More"), "aria-expanded": skyMoreOpen ? "true" : "false", html: SKY_ICONS.more });
-    more.addEventListener("click", function () { skyMoreOpen = !skyMoreOpen; renderApp(); });
-    var top = h("div", { class: "sky-top" }, [back, h("div", { class: "sky-spacer" }), codePill, more]);
-    var city = shortCity(effectiveClockLocation(key)) || (w && w.location) || "";
-    var label = solo
-      ? tTemplate("Your sky in {city}", { city: city })
-      : tTemplate("{name}'s sky in {city}", { name: (personIsTraveling(key) ? "✈️ " : "") + personName(key), city: city });
-    var viewerWeather = weatherByPerson[viewerKey];
-    var viewerIsUS = !!(viewerWeather && viewerWeather.unit === "F");
-    var temp = viewerIsUS ? (w.tempF + "°F · " + w.tempC + "°C") : (w.tempC + "°C");
-    var phaseWord = w.phase === "dawn" ? t("Sunrise") : w.phase === "dusk" ? t("Sunset") : "";
-    var wx = h("button", { class: "sky-hero-weather", type: "button", "aria-expanded": weatherExpanded ? "true" : "false", html: (w.theme && w.theme.icon) || "" });
-    wx.appendChild(document.createTextNode((phaseWord ? phaseWord + " · " : "") + t(w.theme.label) + " · " + temp));
-    // Humidity, as on the old weather tile (WeatherKit, or Open-Meteo as backup).
-    if (typeof w.humidity === "number") {
-      // Spelled out: a drop icon alone reads as "chance of rain".
-      wx.appendChild(document.createTextNode(" · " + tTemplate("{n}% humidity", { n: w.humidity })));
-    }
-    wx.addEventListener("click", function () { weatherExpanded = !weatherExpanded; renderApp(); });
-    var hero = h("div", { class: "sky-hero" }, [
-      h("div", { class: "sky-hero-label", text: label }),
-      h("div", { class: "sky-hero-time clock-time", "data-key": key, text: clockFor(effectiveClockTz(key), isMilitaryKey(key)) }),
-      wx,
-    ]);
-    if (!solo) {
-      hero.appendChild(h("div", { class: "sky-hero-you" }, [
-        document.createTextNode(t("You") + " · " + shortCity(effectiveClockLocation(viewerKey)) + " "),
-        h("span", { class: "clock-time", "data-key": viewerKey, text: clockFor(effectiveClockTz(viewerKey), isMilitaryKey(viewerKey)) }),
-      ]));
-    } else {
-      hero.appendChild(h("div", { class: "sky-hero-you", text: t("Your partner's sky shows here once they join.") }));
-    }
-    if (w.source === "apple") {
-      var appleUa = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent || "");
-      hero.appendChild(h("a", { class: "sky-credit", href: "https://weatherkit.apple.com/legal-attribution.html", target: "_blank", rel: "noopener noreferrer", text: appleUa ? "\uF8FF Weather" : "Apple Weather" }));
-    }
-    var kids = [top];
-    if (state && state.roomName) kids.push(h("div", { class: "sky-room-name", text: state.roomName }));
-    kids.push(hero);
-    return h("div", {}, kids);
-  }
   function header() {
-    if (skyMode()) return skyHeader();
     var wordmark = h("div", { class: "wordmark", html: LOGO_MARK_SVG + "<span>Nearune</span>" });
     var solo = soloMode();
     var markClock = solo && !isConfirmedKey("mark") ? pendingClockBlock("mark") : clockBlock("mark");
@@ -6130,9 +4489,7 @@ const RAW = String.raw`<!doctype html>
     var blob = blobOverride;
     if (!blob) {
       var mimeType = (voiceRecordState.mediaRecorder && voiceRecordState.mediaRecorder.mimeType) || "audio/webm";
-      // Drop codec details ("audio/webm;codecs=opus" -> "audio/webm"): the
-      // server only needs the container type.
-      blob = new Blob(voiceRecordState.chunks, { type: String(mimeType).split(";")[0] });
+      blob = new Blob(voiceRecordState.chunks, { type: mimeType });
     }
     voiceRecordState.chunks = [];
     voiceRecordState.mediaRecorder = null;
@@ -6157,22 +4514,14 @@ const RAW = String.raw`<!doctype html>
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ who: key, dataUrl: reader.result }),
       })
-        .then(function (res) { return res.json().catch(function () { return {}; }).then(function (body) { return { ok: res.ok, status: res.status, body: body || {} }; }); })
+        .then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
         .then(function (result) {
           voiceRecordState.uploading = false;
-          if (result.ok && !(result.body && result.body.error)) { nrTrack("voice_recorded"); voiceExpanded = false; }
+          if (result.ok && !(result.body && result.body.error)) nrTrack("voice_recorded");
           if (!result.ok || result.body.error) {
-            var verr = result.body && result.body.error;
-            voiceRecordState.error = verr === "too_short"
+            voiceRecordState.error = result.body && result.body.error === "too_short"
               ? t("That was too short — try recording at least 15-20 seconds.")
-              : verr === "rate_limited"
-              ? t("That's a lot of recordings for one day — try again tomorrow.")
-              : verr === "too_large"
-              ? t("That recording is too long — about 30 seconds is plenty.")
-              : result.status >= 500
-              ? t("Voice saving isn't working on our end right now. Please try again later.")
-              : t("Couldn't read that recording — please try again.");
-            try { fetch(RP + "/api/client-error", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ part: "voice", msg: "voice-sample failed: " + (verr || "unknown") + " type=" + (blob && blob.type) + " size=" + (blob && blob.size), who: key }) }).catch(function () {}); } catch (e) {}
+              : t("Couldn't save that voice sample — try recording again somewhere quieter.");
             suppressPollUntil = 0;
             renderApp();
             return;
@@ -6197,48 +4546,19 @@ const RAW = String.raw`<!doctype html>
   // just how one gets recorded. Lives right under the status row, visible
   // to the signed-in viewer for their own voice only (never lets one person
   // record a sample "as" the other).
-  // Once a voice is saved, the card collapses to one row; "Edit your voice
-  // recording" opens the full recorder again.
-  var voiceExpanded = false;
   function voiceRecorderBlock() {
-    var card = voiceRecorderCard();
-    var me = viewerKey && state.people && state.people[viewerKey];
-    var busyNow = voiceRecordState && (voiceRecordState.recording || voiceRecordState.uploading || voiceRecordState.error);
-    if (!card || !(me && me.hasVoice) || !voiceExpanded || busyNow) return card;
-    // Open after a voice is saved: the same toggle above folds it away again.
-    var fold = h("div", { class: "voice-fold" });
-    var hide = h("button", { type: "button", class: "journal-toggle open", html: '<span class="chevron">\u203A</span><span>' + t("Edit your voice recording") + "</span>" });
-    hide.addEventListener("click", function () { voiceExpanded = false; renderApp(); });
-    fold.appendChild(hide);
-    fold.appendChild(card);
-    return fold;
-  }
-  function voiceRecorderCard() {
     if (!viewerKey) return null;
     var key = viewerKey;
     var person = state.people && state.people[key];
     var hasVoice = !!(person && person.hasVoice);
     var partnerName = personName(otherKeyOf(key));
-    var busyNow = voiceRecordState && (voiceRecordState.recording || voiceRecordState.uploading || voiceRecordState.error);
-    if (hasVoice && !voiceExpanded && !busyNow) {
-      // Collapsed (Mark, Nov 26): "Edit your voice recording" sits above a
-      // one-line "Your voice is saved" row; either one opens the recorder.
-      var fold = h("div", { class: "voice-fold" });
-      var edit = h("button", { type: "button", class: "journal-toggle", html: '<span class="chevron">\u203A</span><span>' + t("Edit your voice recording") + "</span>" });
-      var row = h("button", { type: "button", class: "voice-collapsed" });
-      row.appendChild(h("span", { class: "vc-left", text: "\uD83C\uDF99\uFE0F " + t("Your voice is saved") + " \u2713" }));
-      [edit, row].forEach(function (b) { b.addEventListener("click", function () { voiceExpanded = true; renderApp(); }); });
-      fold.appendChild(edit);
-      fold.appendChild(row);
-      return fold;
-    }
     var wrap = h("div", { class: "voice-card" });
     wrap.appendChild(h("div", { class: "voice-card-title", text: tTemplate("Let {name} hear your voice", { name: partnerName }) }));
     wrap.appendChild(h("p", {
       class: "voice-card-desc",
       text: hasVoice
-        ? tTemplate("Your voice is saved. Whenever {name} taps 🔊, they hear your words in your own voice.", { name: partnerName })
-        : tTemplate("Record about 30 seconds so that when {name} taps 🔊, they hear your words in your own voice instead of a computer's.", { name: partnerName }),
+        ? tTemplate("{name} already hears your voice in their head — now, whenever they tap 🔊, they can actually hear it.", { name: partnerName })
+        : tTemplate("You already hear {name}'s voice in your head when you think of them. Record about 30 seconds so they can actually hear yours too, instead of a generic one.", { name: partnerName }),
     }));
     if (voiceRecordState.error) {
       wrap.appendChild(h("p", { class: "voice-card-error", text: voiceRecordState.error }));
@@ -6398,7 +4718,7 @@ const RAW = String.raw`<!doctype html>
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ who: key, dataUrl: dataUrl, caption: caption || "" }),
       })
-        .then(function (res) { return res.json().catch(function () { return {}; }).then(function (body) { return { ok: res.ok, status: res.status, body: body || {} }; }); })
+        .then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
         .then(function (result) {
           photoUploadState.uploading = false;
           photoCaptionDraft = null;
@@ -6456,281 +4776,29 @@ const RAW = String.raw`<!doctype html>
   // viewport note up top), so this mirrors the puzzle's handler. Pinching, or
   // double-tapping, lifts the photo into a full-screen overlay where you can
   // pan; the close button or zooming back out returns it inline.
-  // Shares a video in the photo slot. Checks length (60s) and size (60MB),
-  // takes 3 still frames (start, middle, end) for the thumbnail and the
-  // safety check, then uploads with a progress readout.
-  var VIDEO_MAX_SECONDS = 60;
-  var VIDEO_MAX_BYTES = 60 * 1024 * 1024;
-  function videoFrames(file, done) {
-    var url = "";
-    try { url = URL.createObjectURL(file); } catch (e) { done(null, "unreadable"); return; }
-    var v = document.createElement("video");
-    v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto";
-    var frames = [], times = [], idx = 0, finished = false;
-    var timer = setTimeout(function () { finish(frames.length ? null : "unreadable"); }, 15000);
-    function finish(err) {
-      if (finished) return; finished = true; clearTimeout(timer);
-      try { URL.revokeObjectURL(url); } catch (e) {}
-      if (err) done(null, err); else done({ frames: frames, duration: v.duration || 0 }, "");
-    }
-    function grab() {
-      try {
-        var w = v.videoWidth, hh = v.videoHeight;
-        if (!w || !hh) { finish("unreadable"); return; }
-        var scale = Math.min(1, 1280 / Math.max(w, hh));
-        var c = document.createElement("canvas");
-        c.width = Math.round(w * scale); c.height = Math.round(hh * scale);
-        c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
-        c.toBlob(function (b) {
-          if (b) frames.push(b);
-          idx++;
-          if (idx < times.length) v.currentTime = times[idx]; else finish(frames.length ? "" : "unreadable");
-        }, "image/jpeg", 0.82);
-      } catch (e) { finish("unreadable"); }
-    }
-    v.addEventListener("seeked", grab);
-    v.addEventListener("error", function () { finish("unreadable"); });
-    v.addEventListener("loadedmetadata", function () {
-      var d = v.duration;
-      if (!isFinite(d) || d <= 0) d = 1;
-      if (d > VIDEO_MAX_SECONDS + 1) { finish("too_long"); return; }
-      times = [Math.min(0.5, d / 4), d / 2, Math.max(0, d - 0.5)];
-      v.currentTime = times[0];
-    });
-    v.src = url;
-    try { v.load(); } catch (e) {}
-  }
-  function uploadVideo(key, file, caption) {
-    photoUploadState.error = "";
-    if (file.size > VIDEO_MAX_BYTES) {
-      photoUploadState.error = t("That video is too big. Please share one under a minute long.");
-      renderApp();
-      return;
-    }
-    photoUploadState.uploading = true;
-    photoUploadState.video = true;
-    photoUploadState.progress = 0;
-    renderApp();
-    videoFrames(file, function (res, err) {
-      if (!res) {
-        photoUploadState.uploading = false;
-        photoUploadState.error = err === "too_long"
-          ? t("That video is longer than a minute. Please trim it or choose a shorter one.")
-          : t("Couldn't open that video. Please try a different one.");
-        renderApp();
-        return;
-      }
-      var fd = new FormData();
-      fd.append("who", key);
-      fd.append("caption", caption || "");
-      fd.append("video", file, file.name || "video");
-      for (var i = 0; i < res.frames.length; i++) fd.append("frame", res.frames[i], "frame" + i + ".jpg");
-      suppressPollUntil = Date.now() + 120000;
-      var xhr = new XMLHttpRequest();
-      xhr.open("POST", RP + "/api/video-upload");
-      xhr.upload.onprogress = function (e) {
-        if (e.lengthComputable) {
-          var pct = Math.round((e.loaded / e.total) * 100);
-          if (pct !== photoUploadState.progress) {
-            photoUploadState.progress = pct;
-            var st = document.getElementById("video-upload-status");
-            if (st) st.textContent = tTemplate("Sharing your video… {n}%", { n: pct });
-          }
-        }
-      };
-      xhr.onload = function () {
-        var body = {};
-        try { body = JSON.parse(xhr.responseText) || {}; } catch (e) {}
-        photoUploadState.uploading = false;
-        photoUploadState.video = false;
-        photoUploadState.progress = -1;
-        photoCaptionDraft = null;
-        if (xhr.status < 200 || xhr.status >= 300 || body.error) {
-          photoUploadState.error = body.error === "inappropriate"
-            ? t("That video or comment can't be shared here. Please choose something else.")
-            : body.error === "too_large"
-            ? t("That video is too big. Please share one under a minute long.")
-            : body.error === "moderation_unavailable"
-            ? t("Couldn't check that video right now — please try again in a minute.")
-            : t("Couldn't share that video — try again.");
-          suppressPollUntil = 0;
-          renderApp();
-          return;
-        }
-        state = body;
-        online = true;
-        suppressPollUntil = Date.now() + 3000;
-        renderApp();
-      };
-      xhr.onerror = function () {
-        photoUploadState.uploading = false;
-        photoUploadState.video = false;
-        photoUploadState.progress = -1;
-        photoUploadState.error = t("Upload failed — check your connection and try again.");
-        suppressPollUntil = 0;
-        renderApp();
-      };
-      xhr.send(fd);
-    });
-  }
-  // A shared video with simple custom controls (tap to play or pause, a
-  // mute button, a progress bar you can tap to jump). No native controls,
-  // so two-finger pinch-to-zoom isn't swallowed by them (house standard).
-  // The page redraws every few seconds (new answers, weather). Reusing the
-  // same video element across redraws keeps a playing video playing (the
-  // element is moved into the new layout instead of being rebuilt).
-  var liveVideoWraps = {};
-  function zoomableVideo(src, poster, alt) {
-    if (liveVideoWraps[src]) return liveVideoWraps[src];
-    for (var oldSrc in liveVideoWraps) {
-      if (oldSrc.split("&v=")[0] === src.split("&v=")[0]) delete liveVideoWraps[oldSrc];
-    }
-    var wrap = h("div", { class: "photo-zoom-wrap video-wrap" });
-    liveVideoWraps[src] = wrap;
-    var v = h("video", { class: "shared-photo shared-video zoomable", src: src, poster: poster, preload: "metadata", "aria-label": alt });
-    v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", "");
-    var playBtn = h("button", { class: "video-play", type: "button", "aria-label": t("Play"), text: "▶" });
-    var muteBtn = h("button", { class: "video-mute", type: "button", "aria-label": t("Sound on or off"), text: "🔊" });
-    var bar = h("div", { class: "video-bar" });
-    var fill = h("div", { class: "video-bar-fill" });
-    bar.appendChild(fill);
-    function toggle() {
-      if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
-    }
-    v.addEventListener("click", toggle);
-    playBtn.addEventListener("click", function (e) { e.stopPropagation(); toggle(); });
-    v.addEventListener("play", function () { playBtn.hidden = true; });
-    v.addEventListener("pause", function () { playBtn.hidden = false; });
-    v.addEventListener("ended", function () { playBtn.hidden = false; });
-    v.addEventListener("timeupdate", function () { if (v.duration) fill.style.width = (100 * v.currentTime / v.duration) + "%"; });
-    muteBtn.addEventListener("click", function (e) { e.stopPropagation(); v.muted = !v.muted; muteBtn.textContent = v.muted ? "🔇" : "🔊"; });
-    bar.addEventListener("click", function (e) {
-      e.stopPropagation();
-      var r = bar.getBoundingClientRect();
-      if (v.duration && r.width) v.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * v.duration;
-    });
-    wrap.appendChild(v);
-    wrap.appendChild(playBtn);
-    wrap.appendChild(muteBtn);
-    wrap.appendChild(bar);
-    return wrap;
-  }
   function zoomablePhoto(src, alt) {
     var wrap = h("div", { class: "photo-zoom-wrap" });
     wrap.appendChild(h("img", { class: "shared-photo zoomable", src: src, alt: alt }));
     return wrap;
   }
   function photoRow(personKey, label, photoAt, caption, expanded, onToggle, canReport) {
-    var isVideo = !!(state.people && state.people[personKey] && state.people[personKey].photoKind === "video");
     var box = h("div", {});
     var row = h("div", { class: "photo-row" });
-    var thumbSrc = RP + "/api/photo?who=" + personKey + "&v=" + encodeURIComponent(photoAt);
-    var img = h("img", { class: "photo-thumb zoomable", src: thumbSrc, alt: label });
+    var img = h("img", { class: "photo-thumb zoomable", src: RP + "/api/photo?who=" + personKey + "&v=" + encodeURIComponent(photoAt), alt: label });
     img.addEventListener("click", onToggle);
-    if (isVideo) {
-      var tw = h("span", { class: "video-thumb-wrap" }, [img, h("span", { class: "video-thumb-play", "aria-hidden": "true", text: "▶" })]);
-      tw.addEventListener("click", function (e) { if (e.target !== img) onToggle(); });
-      row.appendChild(tw);
-    } else {
-      row.appendChild(img);
-    }
+    row.appendChild(img);
     var meta = h("div", { class: "photo-meta" });
-    meta.appendChild(h("div", { class: "photo-who", text: (isVideo ? "🎬 " : "📷 ") + label }));
+    meta.appendChild(h("div", { class: "photo-who", text: "📷 " + label }));
     if (caption) {
       meta.appendChild(h("p", { class: "photo-caption", text: caption }));
-      meta.appendChild(translateBlock(caption, langCodeFor(otherKeyOf(personKey)), langCodeFor(personKey), personKey, true));
+      meta.appendChild(translateBlock(caption, langCodeFor(otherKeyOf(personKey)), langCodeFor(personKey), personKey));
     }
-    meta.appendChild(h("p", { class: "photo-hint", text: isVideo
-      ? (expanded ? t("Tap the small picture to close the video") : t("Tap to watch the video"))
-      : (expanded ? t("Tap the photo to shrink it") : t("Tap the photo to enlarge it")) }));
+    meta.appendChild(h("p", { class: "photo-hint", text: expanded ? t("Tap the photo to shrink it") : t("Tap the photo to enlarge it") }));
     if (canReport) meta.appendChild(reportLink("photo"));
     row.appendChild(meta);
     box.appendChild(row);
-    if (expanded) {
-      if (isVideo) box.appendChild(zoomableVideo(RP + "/api/video?who=" + personKey + "&v=" + encodeURIComponent(photoAt + "." + (state.people[personKey].videoV || 0)), thumbSrc, label));
-      else box.appendChild(zoomablePhoto(thumbSrc, label));
-    }
+    if (expanded) box.appendChild(zoomablePhoto(RP + "/api/photo?who=" + personKey + "&v=" + encodeURIComponent(photoAt), label));
     return box;
-  }
-  // Share a link (an article, a song, a listing) with an optional comment.
-  // One per person, replaced each time. Off in "Make a friend" rooms.
-  var linkDraft = { url: "", note: "", error: "", busy: false };
-  function linkRow(personKey, label, canReport) {
-    var p = state.people && state.people[personKey];
-    if (!p || !p.linkUrl) return null;
-    var host = "";
-    try { host = new URL(p.linkUrl).hostname.replace(/^www\./, ""); } catch (e) { host = p.linkUrl; }
-    var box = h("div", { class: "link-row" });
-    box.appendChild(h("div", { class: "photo-who", text: "🔗 " + label }));
-    box.appendChild(h("a", { class: "link-open", href: p.linkUrl, target: "_blank", rel: "noopener noreferrer", text: host + " ↗" }));
-    if (p.linkNote) {
-      box.appendChild(h("p", { class: "photo-caption", text: p.linkNote }));
-      box.appendChild(translateBlock(p.linkNote, langCodeFor(otherKeyOf(personKey)), langCodeFor(personKey), personKey, true));
-    }
-    if (canReport) box.appendChild(reportLink("link"));
-    return box;
-  }
-  function linkCardBlock() {
-    if (!viewerKey) return null;
-    if (state && state.origin === "friend") return null;
-    var key = viewerKey, otherKey = otherKeyOf(key), partnerName = personName(otherKey);
-    var mine = state.people && state.people[key];
-    var theirs = state.people && state.people[otherKey];
-    var wrap = h("div", { class: "voice-card" });
-    wrap.appendChild(h("div", { class: "voice-card-title", text: "🔗 " + tTemplate("Links with {name}", { name: partnerName }) }));
-    if (theirs && theirs.linkUrl && isBlocked()) {
-      wrap.appendChild(h("p", { class: "voice-card-desc", text: tTemplate("You've blocked {name}.", { name: partnerName }) }));
-    } else if (theirs && theirs.linkUrl) {
-      wrap.appendChild(linkRow(otherKey, partnerName, true));
-    } else {
-      wrap.appendChild(h("p", { class: "voice-card-desc", text: tTemplate("{name} hasn't shared a link yet.", { name: partnerName }) }));
-    }
-    if (mine && mine.linkUrl) wrap.appendChild(linkRow(key, t("Your link"), false));
-    if (linkDraft.error) wrap.appendChild(h("p", { class: "voice-card-error", text: linkDraft.error }));
-    var urlIn = document.createElement("input");
-    urlIn.type = "url"; urlIn.inputMode = "url"; urlIn.autocapitalize = "off"; urlIn.className = "photo-comment";
-    urlIn.placeholder = t("Paste a link"); urlIn.maxLength = 600; urlIn.value = linkDraft.url;
-    urlIn.addEventListener("input", function () { linkDraft.url = urlIn.value; });
-    var noteIn = document.createElement("input");
-    noteIn.type = "text"; noteIn.className = "photo-comment"; noteIn.maxLength = 200;
-    noteIn.placeholder = t("Add a comment (optional)"); noteIn.value = linkDraft.note;
-    noteIn.addEventListener("input", function () { linkDraft.note = noteIn.value; });
-    wrap.appendChild(urlIn);
-    wrap.appendChild(noteIn);
-    var row = h("div", { class: "voice-card-actions" });
-    var send = h("button", { class: "mini-btn primary", type: "button", text: linkDraft.busy ? t("Sharing…") : t("Share link") });
-    send.disabled = linkDraft.busy;
-    send.addEventListener("click", function () {
-      if (!linkDraft.url.trim()) { linkDraft.error = t("Paste a link first."); renderApp(); return; }
-      linkDraft.busy = true; linkDraft.error = ""; renderApp();
-      suppressPollUntil = Date.now() + 15000;
-      fetch(RP + "/api/link-share", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: key, url: linkDraft.url, note: linkDraft.note }) })
-        .then(function (r) { return r.json().catch(function () { return {}; }); })
-        .then(function (b) {
-          linkDraft.busy = false;
-          if (b && !b.error && b.people) { state = b; linkDraft.url = ""; linkDraft.note = ""; suppressPollUntil = Date.now() + 3000; }
-          else {
-            suppressPollUntil = 0;
-            linkDraft.error = b && b.error === "bad_link" ? t("That doesn't look like a web link. Please check it and try again.")
-              : b && b.error === "inappropriate" ? t("That link or comment can't be shared here.")
-              : b && b.error === "moderation_unavailable" ? t("Couldn't check that link right now — please try again in a minute.")
-              : t("Couldn't share that link — try again.");
-          }
-          renderApp();
-        })
-        .catch(function () { linkDraft.busy = false; suppressPollUntil = 0; linkDraft.error = t("Upload failed — check your connection and try again."); renderApp(); });
-    });
-    row.appendChild(send);
-    if (mine && mine.linkUrl) {
-      var rm = h("button", { class: "mini-btn ghost", type: "button", text: t("Remove mine") });
-      rm.addEventListener("click", function () {
-        fetch(RP + "/api/link-delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: key }) })
-          .then(function (r) { return r.json(); }).then(function (b) { if (b && b.people) state = b; renderApp(); }).catch(function () {});
-      });
-      row.appendChild(rm);
-    }
-    wrap.appendChild(row);
-    return wrap;
   }
   function photoCardBlock() {
     if (!viewerKey) return null;
@@ -6742,13 +4810,13 @@ const RAW = String.raw`<!doctype html>
     var myPhotoAt = state.people && state.people[key] && state.people[key].photoAt;
     var partnerPhotoAt = state.people && state.people[otherKey] && state.people[otherKey].photoAt;
     var wrap = h("div", { class: "voice-card" });
-    wrap.appendChild(h("div", { class: "voice-card-title", text: "📷 " + tTemplate("Photos & videos with {name}", { name: partnerName }) }));
+    wrap.appendChild(h("div", { class: "voice-card-title", text: "📷 " + tTemplate("Photos with {name}", { name: partnerName }) }));
     if (partnerPhotoAt && isBlocked()) {
       wrap.appendChild(h("p", { class: "voice-card-desc", text: tTemplate("You've blocked {name}.", { name: partnerName }) }));
     } else if (partnerPhotoAt) {
       wrap.appendChild(photoRow(otherKey, partnerName, partnerPhotoAt, state.people[otherKey].photoCaption || "", photoExpanded, function () { photoExpanded = !photoExpanded; renderApp(); }, true));
     } else {
-      wrap.appendChild(h("p", { class: "voice-card-desc", text: tTemplate("{name} hasn't shared a photo or video yet.", { name: partnerName }) }));
+      wrap.appendChild(h("p", { class: "voice-card-desc", text: tTemplate("{name} hasn't shared a photo yet.", { name: partnerName }) }));
     }
     // If your partner signed up with (or was invited by) an Instagram
     // handle, link to it — a plain https link, opens in the browser/app.
@@ -6764,7 +4832,7 @@ const RAW = String.raw`<!doctype html>
       wrap.appendChild(h("p", { class: "voice-card-error", text: photoUploadState.error }));
     }
     if (myPhotoAt) {
-      wrap.appendChild(photoRow(key, (state.people[key].photoKind === "video" ? t("Your video") : t("Your photo")), myPhotoAt, state.people[key].photoCaption || "", myPhotoExpanded, function () { myPhotoExpanded = !myPhotoExpanded; renderApp(); }, false));
+      wrap.appendChild(photoRow(key, t("Your photo"), myPhotoAt, state.people[key].photoCaption || "", myPhotoExpanded, function () { myPhotoExpanded = !myPhotoExpanded; renderApp(); }, false));
     }
     var commentInput = document.createElement("input");
     commentInput.type = "text";
@@ -6776,7 +4844,7 @@ const RAW = String.raw`<!doctype html>
     wrap.appendChild(commentInput);
     var fileInput = document.createElement("input");
     fileInput.type = "file";
-    fileInput.accept = "image/*,video/*";
+    fileInput.accept = "image/*";
     fileInput.style.display = "none";
     fileInput.addEventListener("change", function () {
       var file = fileInput.files && fileInput.files[0];
@@ -6789,35 +4857,27 @@ const RAW = String.raw`<!doctype html>
       renderApp();
     });
     var btnRow = h("div", { class: "voice-card-actions" });
-    var pendingIsVideo = !!(pendingPhotoFile && /^video\//i.test(pendingPhotoFile.type || ""));
     if (pendingPhotoFile && pendingPhotoUrl) {
-      var prev;
-      if (pendingIsVideo) {
-        prev = h("video", { src: pendingPhotoUrl, muted: "", autoplay: "", loop: "", playsinline: "" });
-        prev.muted = true; prev.playsInline = true;
-      } else {
-        prev = h("img", { src: pendingPhotoUrl, alt: "" });
-      }
+      var prev = h("img", { src: pendingPhotoUrl, alt: "" });
       prev.style.cssText = "display:block;max-width:100%;max-height:220px;border-radius:12px;margin:10px 0;";
       wrap.insertBefore(prev, commentInput);
     }
     var pickBtn = h("button", {
       class: pendingPhotoFile ? "mini-btn ghost" : "mini-btn primary",
       type: "button",
-      text: pendingPhotoFile ? t("Choose a different one") : (myPhotoAt ? t("Share a new photo or video") : t("Share a photo or video")),
+      text: pendingPhotoFile ? t("Choose a different photo") : (myPhotoAt ? t("Share a new photo") : t("Share a photo")),
     });
     pickBtn.disabled = photoUploadState.uploading;
     pickBtn.addEventListener("click", function () { fileInput.click(); });
     if (pendingPhotoFile) {
-      var sendBtn = h("button", { class: "mini-btn primary", type: "button", text: pendingIsVideo ? t("Send video") : t("Send photo") });
+      var sendBtn = h("button", { class: "mini-btn primary", type: "button", text: t("Send photo") });
       sendBtn.disabled = photoUploadState.uploading;
       sendBtn.addEventListener("click", function () {
         var f = pendingPhotoFile;
         pendingPhotoFile = null;
         if (pendingPhotoUrl) { try { URL.revokeObjectURL(pendingPhotoUrl); } catch (e) {} }
         pendingPhotoUrl = "";
-        if (/^video\//i.test(f.type || "")) uploadVideo(key, f, commentInput.value);
-        else uploadPhoto(key, f, commentInput.value);
+        uploadPhoto(key, f, commentInput.value);
       });
       btnRow.appendChild(sendBtn);
       var cancelBtn = h("button", { class: "mini-btn ghost", type: "button", text: t("Cancel") });
@@ -6850,9 +4910,7 @@ const RAW = String.raw`<!doctype html>
     btnRow.appendChild(fileInput);
     wrap.appendChild(btnRow);
     if (photoUploadState.uploading) {
-      wrap.appendChild(photoUploadState.video
-        ? h("p", { class: "voice-card-status-text", id: "video-upload-status", text: photoUploadState.progress > 0 ? tTemplate("Sharing your video… {n}%", { n: photoUploadState.progress }) : t("Preparing your video…") })
-        : h("p", { class: "voice-card-status-text", text: t("Sharing your photo…") }));
+      wrap.appendChild(h("p", { class: "voice-card-status-text", text: t("Sharing your photo…") }));
     }
     return wrap;
   }
@@ -6924,71 +4982,6 @@ const RAW = String.raw`<!doctype html>
     return row;
   }
 
-  var qVoteBusy = false, qVoteOpen = false;
-  function questionVoteCard() {
-    var me = state.people && state.people[viewerKey];
-    if (!me || !me.confirmed || state.closed) return null;
-    // Rooms from before "who is it for?" existed (like the original room)
-    // have no relationship set; they still get the vote once both people
-    // are in. A room still waiting for its second person needs one, since
-    // its questions depend on it.
-    var bothIn = ["mark", "nikita"].every(function (k) { return state.people && state.people[k] && state.people[k].confirmed; });
-    if (!state.relationship && state.origin !== "friend" && !bothIn) return null;
-    var tomorrow = keyOffsetDays(dateKey(new Date()), 1);
-    var choices = voteChoices(tomorrow);
-    var votes = (state.qvotes && state.qvotes[tomorrow]) || {};
-    var otherKey = viewerKey === "mark" ? "nikita" : "mark";
-    var other = state.people && state.people[otherKey];
-    var otherName = other && other.confirmed ? personName(otherKey) : "";
-    var myPick = votes[viewerKey] ? votes[viewerKey].pick : -1;
-    var theirPick = otherName && votes[otherKey] ? votes[otherKey].pick : -1;
-    var card = h("div", { class: "card" }, [
-      h("div", { class: "eyebrow" }, [h("span", { text: t("Vote on tomorrow's question") }), h("span", { text: t(formatDateLabel(tomorrow)) })]),
-      h("p", { class: "puzzle-guess-note", style: "margin:6px 0 10px;", text: otherName
-        ? tTemplate("Your votes help choose tomorrow's question. Pick the one you'd most like {name} to answer.", { name: otherName })
-        : t("Your vote helps choose tomorrow's question. Pick the one you'd most like to answer.") })
-    ]);
-    // Nov 26 (Mark): the selection rules stay behind the scenes, and once
-    // you've voted the card folds to your pick, with "Change your vote".
-    if (myPick >= 0 && !qVoteOpen) {
-      var folded = h("div", { class: "card qvote-folded" }, [
-        h("div", { class: "eyebrow" }, [h("span", { text: t("Vote on tomorrow's question") }), h("span", { text: t(formatDateLabel(tomorrow)) })]),
-        h("p", { class: "qvote-mypick", text: "\u2713 " + t("Your vote") + ": " + tBi(choices[myPick] || "") })
-      ]);
-      if (theirPick >= 0) folded.appendChild(h("p", { class: "puzzle-guess-note", style: "margin:4px 0 0;", text: tTemplate("{name} voted too.", { name: otherName }) }));
-      var chg = h("button", { type: "button", class: "switch-link", style: "margin-top:6px;font-size:0.9rem;", text: t("Change your vote") + " \u203A" });
-      chg.addEventListener("click", function () { qVoteOpen = true; renderApp(); });
-      folded.appendChild(chg);
-      return folded;
-    }
-    choices.forEach(function (q, i) {
-      var mine = myPick === i, theirs = theirPick === i;
-      var row = h("div", { class: "qvote-row" });
-      var b = h("button", { type: "button", class: "qvote-opt" + (mine ? " mine" : "") });
-      b.appendChild(h("span", { class: "qvote-q", text: tBi(q) }));
-      // 🔊 reads the choice in the partner's own recorded voice, or the
-      // phone's voice until they've recorded one.
-      var sp = speakButton(q, "en", t("Listen"), otherName ? otherKey : null);
-      var tags = [];
-      if (mine) tags.push("\u2713 " + t("Your vote"));
-      if (theirs) tags.push(tTemplate("{name}'s vote", { name: otherName }));
-      if (tags.length) b.appendChild(h("span", { class: "qvote-tag", text: tags.join(" \u00B7 ") }));
-      b.disabled = qVoteBusy;
-      b.addEventListener("click", function () {
-        if (qVoteBusy || mine) return;
-        qVoteBusy = true; qVoteOpen = false; renderApp();
-        fetch(RP + "/api/qvote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, date: tomorrow, pick: i }) })
-          .then(function (r) { return r.json(); })
-          .then(function (d) { if (d && d.people) state = d; })
-          .catch(function () {})
-          .then(function () { qVoteBusy = false; renderApp(); });
-      });
-      row.appendChild(b);
-      if (sp) { sp.classList.add("qvote-speak"); row.appendChild(sp); }
-      card.appendChild(row);
-    });
-    return card;
-  }
   function questionCard() {
     var today = dateKey(new Date());
     var q = questionForKey(today);
@@ -7026,7 +5019,7 @@ const RAW = String.raw`<!doctype html>
           bubble.appendChild(h("p", { class: "puzzle-guess-note", text: tTemplate("You've blocked {name}.", { name: personName(key) }) }));
         } else {
           bubble.appendChild(h("p", { class: "answer-text", text: entry[key].text }));
-          bubble.appendChild(translateBlock(entry[key].text, langCodeFor(otherKeyOf(key)), langCodeFor(key), key, true));
+          bubble.appendChild(translateBlock(entry[key].text, langCodeFor(otherKeyOf(key)), langCodeFor(key), key));
           if (key !== viewerKey) bubble.appendChild(reportLink("answer"));
         }
         reveal.appendChild(bubble);
@@ -7039,7 +5032,7 @@ const RAW = String.raw`<!doctype html>
       } else {
         var mineWrap = h("div", { class: "own-answer-visible" });
         mineWrap.appendChild(h("p", { class: "answer-text", text: mine }));
-        mineWrap.appendChild(translateBlock(mine, langCodeFor(otherKeyOf(viewerKey)), langCodeFor(viewerKey), viewerKey, true));
+        mineWrap.appendChild(translateBlock(mine, langCodeFor(otherKeyOf(viewerKey)), langCodeFor(viewerKey), viewerKey));
         var editBtn2 = h("button", { class: "edit-btn", text: t("Edit your answer") });
         editBtn2.addEventListener("click", function () { startEdit(today); });
         mineWrap.appendChild(editBtn2);
@@ -7078,47 +5071,6 @@ const RAW = String.raw`<!doctype html>
     return card;
   }
 
-  // Banner while a partner's new voice hasn't been played yet on this phone.
-  function voiceNewBanner() {
-    var ok = viewerKey && otherKeyOf(viewerKey);
-    if (!ok || !voiceIsNew(ok)) return null;
-    return h("div", { class: "voice-new-banner" }, [
-      h("span", { class: "vnb-ico", text: "\uD83C\uDF99\uFE0F" }),
-      h("span", { text: tTemplate("{name} recorded their voice! Tap \uD83D\uDD0A on their answer to hear it in their own voice.", { name: personName(ok) }) })
-    ]);
-  }
-  // Right after you answer (and before you've recorded), the recorder moves
-  // up under your answer, where it makes sense.
-  function myAnsweredToday() {
-    try { var a = state.answers && state.answers[dateKey(new Date())]; return !!(a && a[viewerKey] && a[viewerKey].text); } catch (e) { return false; }
-  }
-  function voiceNudgeWanted() {
-    var me = viewerKey && state.people && state.people[viewerKey];
-    var other = viewerKey && state.people && state.people[otherKeyOf(viewerKey)];
-    return !!(me && me.confirmed && !me.hasVoice && other && other.confirmed && myAnsweredToday());
-  }
-  function voiceNudgeBlock() {
-    if (!voiceNudgeWanted()) return null;
-    var el = voiceRecorderBlock();
-    if (!el) return null;
-    el.classList.add("voice-spotlight");
-    var title = el.querySelector(".voice-card-title");
-    if (title) title.textContent = "\uD83D\uDD0A " + tTemplate("{name} will hear your answer in a computer voice", { name: personName(otherKeyOf(viewerKey)) });
-    var desc = el.querySelector(".voice-card-desc");
-    if (desc) desc.textContent = t("Record about 30 seconds so they hear it in yours. It takes less than a minute.");
-    return el;
-  }
-  // Who has recorded their voice, shown on the streak card.
-  function voiceBadges() {
-    var row = h("div", { class: "voice-badges" });
-    ["mark", "nikita"].forEach(function (k) {
-      var p = state.people && state.people[k];
-      if (!(p && p.confirmed)) return;
-      var nm = k === viewerKey ? t("You") : personName(k);
-      row.appendChild(h("span", { class: "voice-badge" + (p.hasVoice ? " on" : ""), text: "\uD83C\uDF99\uFE0F " + nm + (p.hasVoice ? " \u2713" : " \u00B7 " + t("no voice yet")) }));
-    });
-    return row.childNodes.length > 1 ? row : null;
-  }
   function streakCard() {
     var info = streakInfo();
     var dots = h("div", { class: "streak-dots" });
@@ -7129,7 +5081,7 @@ const RAW = String.raw`<!doctype html>
       info.count > 0 ? h("strong", { text: t(info.count === 1 ? "{n} day" : "{n} days").split("{n}").join(String(info.count)) }) : null,
       info.count > 0 ? document.createTextNode(" " + t("in a row.")) : null
     ]);
-    return h("div", { class: "streak-card" }, [text, dots, voiceBadges()]);
+    return h("div", { class: "streak-card" }, [text, dots]);
   }
 
   function journalSection() {
@@ -7160,7 +5112,7 @@ const RAW = String.raw`<!doctype html>
               line.appendChild(ebtn);
             }
             entryDiv.appendChild(line);
-            entryDiv.appendChild(translateBlock(entry[pKey].text, langCodeFor(otherKeyOf(pKey)), langCodeFor(pKey), pKey, true));
+            entryDiv.appendChild(translateBlock(entry[pKey].text, langCodeFor(otherKeyOf(pKey)), langCodeFor(pKey), pKey));
           });
           entryDiv.appendChild(commentsBlock(key));
           list.appendChild(entryDiv);
@@ -7394,13 +5346,10 @@ const RAW = String.raw`<!doctype html>
       from: (my && my.travelFrom) || "",
       until: (my && my.travelUntil) || "",
       showEarly: my && my.travelLocation ? !!my.travelShowEarly : true,
-      language: (my && (my.travelLanguage || my.language)) || "English",
-      cityLanguage: "",
-      isTravel: true,
     };
     travelError = "";
     travelFormOpen = true;
-    locCityError = ""; locCityBlocks = false;
+    locCityError = "";
     travelDraft.languageTouched = true;
     renderApp();
   }
@@ -7411,7 +5360,7 @@ const RAW = String.raw`<!doctype html>
   async function saveTravelForm() {
     var location = travelDraft.location.trim();
     if (!location) { travelError = t("Enter a city, or use Back home to clear it."); renderApp(); return; }
-    if (locCityBlocks) { travelError = locCityError; renderApp(); return; }
+    if (locCityError) { travelError = locCityError; renderApp(); return; }
     if (travelDraft.from && travelDraft.until && travelDraft.until < travelDraft.from) { travelError = t("The return date can't be before the start date."); renderApp(); return; }
     if (travelDraft.until && travelDraft.until < dateKey(new Date())) { travelError = t("The return date is already past."); renderApp(); return; }
     travelBusy = true; travelError = ""; renderApp();
@@ -7422,7 +5371,6 @@ const RAW = String.raw`<!doctype html>
         from: travelDraft.from,
         until: travelDraft.until,
         showEarly: !!(travelDraft.from && travelDraft.showEarly),
-        language: travelDraft.language || "",
       });
       travelFormOpen = false;
     } catch (e) { travelError = e && e.code === "region_unavailable" ? t("Nearune isn't available in that location.") : e && e.code === "city_required" ? t("Please enter a city, not just a state or country (for example, Los Angeles, CA).") : t("Something went wrong — try again."); }
@@ -7446,8 +5394,6 @@ const RAW = String.raw`<!doctype html>
   // because tTemplate's translation pass runs on the whole template text.
   function travelStatusLabel(my, today) {
     if (!my.travelLocation) return t("✈️ Traveling? Set a location");
-    if (my.travelUntil && my.travelUntil < today) return t("✈️ Traveling? Set a location");
-    if (!my.travelFrom && !travelActive(my, today)) return t("✈️ Traveling? Set a location");
     if (travelActive(my, today)) {
       return my.travelUntil
         ? tTemplate("✈️ Showing as traveling to {place} until {date} — edit", { place: my.travelLocation, date: formatShortDate(my.travelUntil) })
@@ -7470,31 +5416,9 @@ const RAW = String.raw`<!doctype html>
   // ahead of time via the "Starts" date, and — once scheduled — optionally
   // shown to your partner a couple of days before it actually starts.
   var milBusy = false;
-  var travelLangHintEl = null;
-  function updateTravelLangHint() {
-    var el = travelLangHintEl;
-    if (!el || !document.body.contains(el)) return;
-    el.innerHTML = "";
-    var cl = travelDraft.cityLanguage;
-    if (cl && cl !== travelDraft.language) {
-      var b = h("button", { class: "mini-btn ghost", text: tTemplate("Use {lang} while traveling", { lang: cl }) });
-      b.addEventListener("click", function () {
-        travelDraft.language = cl;
-        if (lastLangSelectEl && document.body.contains(lastLangSelectEl)) lastLangSelectEl.value = cl;
-        updateTravelLangHint();
-      });
-      el.appendChild(b);
-    }
-    var me = state.people && state.people[viewerKey];
-    if (me && me.language && travelDraft.language && me.language !== travelDraft.language) {
-      el.appendChild(h("p", { class: "puzzle-guess-note", text: tTemplate("Nearune switches back to {home} when you tap Back home or your return date passes.", { home: me.language }) }));
-    }
-  }
   function travelBlock() {
     var my = state.people && state.people[viewerKey];
     if (!my) return null;
-    // Live-sky look: "Traveling?" always shows; military time sits behind
-    // the ⋯ button (unless it's already on).
     var today = dateKey(new Date());
     var wrap = h("div", {});
     if (travelFormOpen) {
@@ -7506,15 +5430,6 @@ const RAW = String.raw`<!doctype html>
       fields.appendChild(makeLocButton(travelDraft, true));
       fields.appendChild(makeLocNote());
       fields.appendChild(makeLocChoices());
-      // Language while traveling: starts as their own language; when the
-      // trip city speaks something else, a one-tap "Use French" shows.
-      fields.appendChild(h("div", { class: "travel-until-row" }, [
-        h("span", { class: "travel-until-label", text: t("Language while you're there") }),
-        languageSelectField(travelDraft.language, function (v) { travelDraft.language = v; updateTravelLangHint(); }),
-      ]));
-      travelLangHintEl = h("div", { class: "travel-lang-hint" });
-      fields.appendChild(travelLangHintEl);
-      updateTravelLangHint();
       var fromInput = document.createElement("input");
       fromInput.type = "date";
       fromInput.value = travelDraft.from;
@@ -7569,7 +5484,6 @@ const RAW = String.raw`<!doctype html>
       row.appendChild(link);
       wrap.appendChild(row);
       var milOn = !!my.military;
-      if (skyMode() && !skyMoreOpen && !milOn) return wrap;
       var milRow2 = h("div", { class: "switch-row top-action-row" });
       var milLink = h("button", { class: "switch-link", text: milBusy ? t("Working…") : milOn ? t("🎖️ Military time is on — turn off") : t("🎖️ In the military? Show my clock in military time") });
       milLink.disabled = milBusy;
@@ -7651,105 +5565,7 @@ const RAW = String.raw`<!doctype html>
   }
 
   function switchRow() {
-    return settingsButtonRow();
-  }
-  // Nov 26 (Mark): the pile of small links at the bottom of the room
-  // (reminders, switch, my rooms, start with someone else, privacy, terms,
-  // support, block, leave, delete) now lives in one Settings sheet.
-  function settingsButtonRow() {
-    var row = h("div", { class: "settings-open-row" });
-    var b = h("button", { type: "button", class: "settings-open", text: "\u2699\uFE0F " + t("Settings") });
-    b.addEventListener("click", function () { settingsOpen = true; renderApp(); try { window.scrollTo(0, 0); } catch (e) {} });
-    row.appendChild(b);
-    return row;
-  }
-  function setRow(label, onClick, opts) {
-    opts = opts || {};
-    var el = opts.href ? h("a", { class: "set-row" + (opts.danger ? " danger" : ""), href: opts.href }) : h("button", { type: "button", class: "set-row" + (opts.danger ? " danger" : "") });
-    el.appendChild(h("span", { text: label }));
-    var endText = opts.end === undefined ? "\u203A" : opts.end;
-    if (endText) el.appendChild(h("span", { class: "set-row-end", text: endText }));
-    if (onClick) el.addEventListener("click", onClick);
-    return el;
-  }
-  function setGroup(title, rows) {
-    rows = rows.filter(Boolean);
-    if (!rows.length) return null;
-    var g = h("div", { class: "set-group" });
-    if (title) g.appendChild(h("div", { class: "set-group-title", text: title }));
-    var box = h("div", { class: "set-box" });
-    rows.forEach(function (r) { box.appendChild(r); });
-    g.appendChild(box);
-    return g;
-  }
-  function settingsSheet() {
-    var wrap = h("div", { class: "settings-sheet" });
-    var top = h("div", { class: "settings-top" });
-    top.appendChild(h("h2", { text: t("Settings") }));
-    var done = h("button", { type: "button", class: "settings-done", text: t("Done") });
-    done.addEventListener("click", function () { settingsOpen = false; renderApp(); });
-    top.appendChild(done);
-    wrap.appendChild(top);
-    var me = viewerKey && state.people && state.people[viewerKey];
-    var other = viewerKey && state.people && state.people[otherKeyOf(viewerKey)];
-    var otherOn = !!(other && other.confirmed);
-    // You
-    var pushRow = null;
-    if (pushSupported() && viewerKey) {
-      pushRow = setRow(t("Reminders"), function () { if (pushState === "on") disablePush(); else if (pushState !== "busy") enablePush(); },
-        { end: pushState === "busy" ? t("Working…") : pushState === "on" ? t("On") : t("Off") });
-    }
-    var sw = me ? setRow(tTemplate("Not {name}? Switch", { name: personName(viewerKey) }), function () {
-      settingsOpen = false; viewerKey = null; previewKey = null; weatherExpanded = false;
-      try { localStorage.removeItem(VIEWER_LS_KEY); } catch (e) {}
-      renderApp();
-    }) : null;
-    var youG = setGroup(t("You"), [pushRow, sw]);
-    if (youG) wrap.appendChild(youG);
-    if (pushError) wrap.appendChild(h("p", { class: "offline-note", text: pushError }));
-    // Buttons and labels: own language, English, or both (only for people
-    // whose language isn't English).
-    var ownLang = myUiLang();
-    if (me && ownLang) {
-      var ownName = ownLang;
-      try { ownName = new Intl.DisplayNames([ownLang], { type: "language" }).of(ownLang) || ownLang; } catch (e) {}
-      var curMode = myUiMode();
-      var pick = function (mode) {
-        return function () {
-          if (mode === curMode) return;
-          me.uiLang = mode; renderApp();
-          fetch(RP + "/api/ui-lang", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, mode: mode }) })
-            .then(function (r) { return r.json(); }).then(function (d) { if (d && d.people) { state = d; renderApp(); } }).catch(function () {});
-        };
-      };
-      wrap.appendChild(setGroup(t("Buttons and labels"), [
-        setRow(ownName, pick("own"), { end: curMode === "own" ? "\u2713" : "" }),
-        setRow("English", pick("en"), { end: curMode === "en" ? "\u2713" : "" }),
-        setRow(ownName + " + English", pick("both"), { end: curMode === "both" ? "\u2713" : "" })
-      ]));
-    }
-    // Rooms
-    wrap.appendChild(setGroup(t("Rooms"), [
-      setRow(t("My rooms"), null, { href: "/home" }),
-      setRow(t("Start Nearune with someone else"), null, { href: "/new" })
-    ]));
-    // Safety
-    var blockRow = otherOn ? setRow(isBlocked() ? tTemplate("Unblock {name}", { name: personName(otherKeyOf(viewerKey)) }) : tTemplate("Block {name}", { name: personName(otherKeyOf(viewerKey)) }),
-      function () { setBlocked(!isBlocked()); }) : null;
-    var leaveRow = state && state.origin !== "friend" && ROOM ? setRow(t("Leave room"), function () { settingsOpen = false; leaveRoomLocal(); }) : null;
-    var safeG = setGroup(t("Safety"), [blockRow, leaveRow]);
-    if (safeG) wrap.appendChild(safeG);
-    // Help
-    wrap.appendChild(setGroup(t("Help"), [
-      setRow(t("Support"), null, { href: "/support" }),
-      setRow(t("Privacy"), null, { href: "/privacy" }),
-      setRow(t("Terms"), null, { href: "/terms" })
-    ]));
-    // Delete, last and on its own
-    wrap.appendChild(setGroup("", [setRow(t("Delete my data"), function () {
-      settingsOpen = false; showDeleteConfirm = true; deleteConfirmText = ""; deleteError = ""; renderApp();
-    }, { danger: true, end: "" })]));
-    return wrap;
+    return footerLinks({ room: true, block: true });
   }
 
   function deleteConfirmScreen() {
@@ -7850,7 +5666,6 @@ const RAW = String.raw`<!doctype html>
     syncAppBadge();
     loadWeather();
     loadNews();
-    loadHolidays();
     loadMusic();
     loadMovies();
     // Pre-fetch the VAPID key and pre-register the service worker now,
@@ -7883,51 +5698,11 @@ const RAW = String.raw`<!doctype html>
       return; // leave whatever theme was already showing rather than clear it on a blip
     }
     applyWeatherSky();
-    backgroundRender();
+    renderApp();
   }
   // SANDBOX EXPERIMENT: same shape as loadWeather() above, for the fun
   // local-news line — server caches it for a couple hours (see
   // localnews.ts) so polling this often costs nothing extra.
-  // Public holiday today where each person is (see holidays.ts).
-  var holidayList = [], holidayOpen = {};
-  async function loadHolidays() {
-    if (!viewerKey) return;
-    try {
-      var res = await fetch(RP + "/api/holidays");
-      var data = await res.json();
-      holidayList = (data && data.holidays) || [];
-    } catch (e) {
-      return;
-    }
-    backgroundRender();
-  }
-  // "Thanksgiving today in the United States", with "What is it?" folded
-  // away. Shown only in the reader's own language (t()), per Mark.
-  function holidayCard() {
-    if (!holidayList || !holidayList.length) return null;
-    var seen = {};
-    var items = holidayList.filter(function (x) { var k = x.country + "|" + x.name; if (seen[k]) return false; seen[k] = 1; return true; });
-    var lang = myUiLang() || "en";
-    var wrap = h("div", { class: "holiday-wrap" });
-    items.forEach(function (x) {
-      var country = x.country;
-      try { country = new Intl.DisplayNames([lang], { type: "region" }).of(x.country) || x.country; } catch (e) {}
-      if (lang === "en" && /^(US|GB|NL|PH|AE|BS|GM|CZ|DO|CF|KM|MV|MH|SB|CD|CG)$/.test(x.country)) country = "the " + country;
-      var flag = /^[A-Z]{2}$/.test(x.country) ? String.fromCodePoint(0x1F1E6 + x.country.charCodeAt(0) - 65, 0x1F1E6 + x.country.charCodeAt(1) - 65) + " " : "\uD83C\uDF89 ";
-      var key = x.country + "|" + x.name;
-      var open = !!holidayOpen[key];
-      var card = h("div", { class: "holiday-card" });
-      card.appendChild(h("div", { class: "holiday-title", text: flag + tTemplate("{holiday} today in {country}", { holiday: t(x.name), country: country }) }));
-      if (x.about) {
-        var tg = h("button", { type: "button", class: "journal-toggle" + (open ? " open" : ""), html: '<span class="chevron">\u203A</span><span>' + t("What is it?") + "</span>" });
-        tg.addEventListener("click", function () { holidayOpen[key] = !open; renderApp(); });
-        card.appendChild(tg);
-        if (open) card.appendChild(h("p", { class: "holiday-about", text: t(x.about) }));
-      }
-      wrap.appendChild(card);
-    });
-    return wrap;
-  }
   async function loadNews() {
     if (!viewerKey) return;
     try {
@@ -7937,7 +5712,7 @@ const RAW = String.raw`<!doctype html>
     } catch (e) {
       return;
     }
-    backgroundRender();
+    renderApp();
   }
   // SANDBOX EXPERIMENT: same shape again, for the top-songs/top-movies
   // charts — server caches each for 6 hours (see music.ts/movies.ts), so
@@ -7951,7 +5726,7 @@ const RAW = String.raw`<!doctype html>
     } catch (e) {
       return;
     }
-    backgroundRender();
+    renderApp();
   }
   async function loadMovies() {
     if (!viewerKey) return;
@@ -7962,10 +5737,10 @@ const RAW = String.raw`<!doctype html>
     } catch (e) {
       return;
     }
-    backgroundRender();
+    renderApp();
   }
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible") { lastNativeBadgeSync = 0; syncAppBadge(); loadWeather(); loadNews(); loadHolidays(); loadMusic(); loadMovies(); }
+    if (document.visibilityState === "visible") { lastNativeBadgeSync = 0; syncAppBadge(); loadWeather(); loadNews(); loadMusic(); loadMovies(); }
   });
   // Picks dark or pale text, whichever reads better against BOTH ends of the
   // sky gradient (WCAG contrast), instead of assuming day = dark, night = pale.
@@ -7987,39 +5762,24 @@ const RAW = String.raw`<!doctype html>
     if (!w || !w.theme) {
       el.style.background = "";
       document.body.classList.remove("weather-active");
-      ["sky-dawn", "sky-day", "sky-dusk", "sky-night"].forEach(function (c) { document.body.classList.remove(c); });
       document.body.style.removeProperty("--weather-tint");
       return;
     }
     var sky = w.theme.sky;
     var glow = w.theme.glow;
-    // Sunrise and sunset (from WeatherKit's sunrise/sunset times for that
-    // city) put the glow on the horizon at the bottom; day and night keep
-    // it as a soft light from above.
-    var phase = w.phase || (w.isDay ? "day" : "night");
-    // A light sky gets a navy wash so white text stays readable on it
-    // (w.theme.scrim, worked out per sky in weather.ts and checked by QA).
-    var sc = Number(w.theme.scrim) || 0;
-    var scrimLayer = sc > 0 ? "linear-gradient(rgba(10,16,42," + sc + "), rgba(10,16,42," + sc + ")), " : "";
-    if (phase === "dawn" || phase === "dusk") {
-      el.style.background = scrimLayer +
-        "radial-gradient(ellipse 120% 45% at 50% 108%, " + glow + "CC, transparent 70%), " +
-        "linear-gradient(180deg, " + sky[0] + " 0%, " + sky[1] + " 62%, " + glow + " 100%)";
-    } else {
-      el.style.background = scrimLayer +
-        "radial-gradient(ellipse 140% 70% at 50% -10%, " + glow + "59, transparent 65%), " +
-        "linear-gradient(180deg, " + sky[0] + " 0%, " + sky[1] + " 100%)";
-    }
-    ["sky-dawn", "sky-day", "sky-dusk", "sky-night"].forEach(function (c) { document.body.classList.remove(c); });
-    document.body.classList.add("sky-" + phase);
+    // Full page height (not just a fading sliver near the top) and a
+    // stronger glow, so it reads clearly as "the sky changed" — see the
+    // comment on #weather-sky for why this used to be too subtle.
+    el.style.background =
+      "radial-gradient(ellipse 140% 70% at 50% -10%, " + glow + "59, transparent 65%), " +
+      "linear-gradient(180deg, " + sky[0] + " 0%, " + sky[1] + " 100%)";
     document.body.classList.add("weather-active");
     document.body.style.setProperty("--weather-tint", glow);
     // Night themes' sky gradient is near-black (see weather.ts's THEMES),
     // so text pinned to dark ink (the daytime default) goes nearly
     // invisible against it — switch to a pale ink instead whenever it's
     // nighttime at the OTHER person's location (the sky shown here).
-    // The live-sky look puts dark glass behind text, so text is always white.
-    document.body.style.setProperty("--weather-ink", "#FFFFFF");
+    document.body.style.setProperty("--weather-ink", inkForSky(sky));
   }
 
   async function poll() {
@@ -8031,7 +5791,7 @@ const RAW = String.raw`<!doctype html>
       state = next;
       var active = document.activeElement;
       var busy = active && (active.tagName === "TEXTAREA" || active.tagName === "INPUT");
-      if (!busy) renderApp(); else renderWaiting = true;
+      if (!busy) renderApp();
       syncAppBadge();
     } catch (e) {
       online = false;
@@ -8099,7 +5859,6 @@ self.addEventListener("push", function (event) {
   work.push(self.registration.showNotification(title, {
     body: body,
     tag: tag,
-    data: { url: typeof data.url === "string" && data.url.charAt(0) === "/" ? data.url : "" },
     icon: "/apple-touch-icon.png",
     badge: "/favicon.png"
   }));
@@ -8107,16 +5866,12 @@ self.addEventListener("push", function (event) {
 });
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
-  var target = (event.notification.data && event.notification.data.url) || "";
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (clientList) {
       for (var i = 0; i < clientList.length; i++) {
-        if ("focus" in clientList[i]) {
-          if (target && "navigate" in clientList[i]) clientList[i].navigate(target);
-          return clientList[i].focus();
-        }
+        if ("focus" in clientList[i]) return clientList[i].focus();
       }
-      if (self.clients.openWindow) return self.clients.openWindow(target || "/");
+      if (self.clients.openWindow) return self.clients.openWindow("/");
     })
   );
 });
@@ -8177,7 +5932,7 @@ export function buildNewRoomPage(): string {
     <button class="main" id="openRoom" type="button">Join</button>
     <p class="err" id="roomMsg"></p>
   </div>
-  <p class="foot"><a href="/recover">Find my room</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/support">Support</a><span id="nrSupport" style="display:none"> · <a href="https://donate.stripe.com/6oU9ATf6B0SZbcTgr22VG00" target="_blank" rel="noopener">☕ Support Nearune</a></span><script>(function(){try{var c=window.Capacitor,n=!!(c&&c.isNativePlatform&&c.isNativePlatform()),u=navigator.userAgent||"",w=/AppleWebKit/.test(u)&&!/Safari|Android/.test(u)||/iPad|Macintosh/.test(u)&&navigator.maxTouchPoints>1;if(!n&&!w){var s=document.getElementById("nrSupport");if(s)s.style.display="";}}catch(e){}})();</script></p>
+  <p class="foot"><a href="/recover">Find my room</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/support">Support</a><span id="nrSupport" style="display:none"> · <a href="https://donate.stripe.com/6oU9ATf6B0SZbcTgr22VG00" target="_blank" rel="noopener">☕ Support Nearune</a></span><script>(function(){try{var c=window.Capacitor,n=!!(c&&c.isNativePlatform&&c.isNativePlatform()),u=navigator.userAgent||"",w=/iPhone|iPad|iPod/.test(u)&&!/Safari/.test(u);if(!n&&!w){var s=document.getElementById("nrSupport");if(s)s.style.display="";}}catch(e){}})();</script></p>
 </div>
 <script>
 function routeFromText(v) {
@@ -8226,19 +5981,6 @@ document.getElementById("go").addEventListener("click", function () {
   if (typedName && !window.confirm("Your room name will be " + typedName + " and it cannot be changed later. If that name is already taken, two numbers will be added to the end of it. Create this room?")) return;
   btn.disabled = true;
   btn.textContent = "Creating…";
-  // No name typed: if this phone already started a room nobody has signed up
-  // in yet, go back to that one instead of making another empty room.
-  var pendingId = "";
-  try { var pr = JSON.parse(localStorage.getItem("nearunePendingRoom") || "null"); if (pr && pr.id && Date.now() - pr.at < 14 * 86400000) pendingId = pr.id; } catch (e) {}
-  var reuse = (!typedName && pendingId)
-    ? fetch("/r/" + encodeURIComponent(pendingId) + "/api/state").then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
-        if (!st || st.closed) return "";
-        var ppl = Object.keys(st.people || {}).filter(function (k) { return st.people[k] && st.people[k].name; });
-        return ppl.length === 0 ? pendingId : "";
-      }).catch(function () { return ""; })
-    : Promise.resolve("");
-  reuse.then(function (rid) {
-  if (rid) { location.href = "/r/" + rid; return; }
   fetch("/api/create-room", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: (document.getElementById("roomName").value || "").trim() }) })
     .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
     .then(function (res) {
@@ -8250,7 +5992,6 @@ document.getElementById("go").addEventListener("click", function () {
             fetch("/api/journey", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ device: nd, step: "room_created", platform: np }) }).catch(function () {});
           }
         } catch (e) {}
-        try { localStorage.setItem("nearunePendingRoom", JSON.stringify({ id: res.data.roomId, at: Date.now() })); } catch (e) {}
         location.href = "/r/" + res.data.roomId; return;
       }
       var msg = res.data && res.data.error === "registrations_paused"
@@ -8269,7 +6010,6 @@ document.getElementById("go").addEventListener("click", function () {
       btn.textContent = "Create room";
       document.getElementById("msg").textContent = "Something went wrong — try again.";
     });
-  });
 });
 </script>
 </body>
@@ -8366,7 +6106,7 @@ function legalPageShell(title, bodyHtml) {
     ${bodyHtml}
     <a class="back" href="/new" onclick="if (history.length > 1) { history.back(); return false; }">&larr; Back</a>
   </div>
-  <p class="foot-nav"><a href="/privacy">Privacy</a> &nbsp;·&nbsp; <a href="/terms">Terms</a> &nbsp;·&nbsp; <a href="/support">Support</a><span id="nrSupport" style="display:none"> &nbsp;·&nbsp; <a href="https://donate.stripe.com/6oU9ATf6B0SZbcTgr22VG00" target="_blank" rel="noopener">☕ Support Nearune</a></span><script>(function(){try{var c=window.Capacitor,n=!!(c&&c.isNativePlatform&&c.isNativePlatform()),u=navigator.userAgent||"",w=/AppleWebKit/.test(u)&&!/Safari|Android/.test(u)||/iPad|Macintosh/.test(u)&&navigator.maxTouchPoints>1;if(!n&&!w){var s=document.getElementById("nrSupport");if(s)s.style.display="";}}catch(e){}})();</script></p>
+  <p class="foot-nav"><a href="/privacy">Privacy</a> &nbsp;·&nbsp; <a href="/terms">Terms</a> &nbsp;·&nbsp; <a href="/support">Support</a><span id="nrSupport" style="display:none"> &nbsp;·&nbsp; <a href="https://donate.stripe.com/6oU9ATf6B0SZbcTgr22VG00" target="_blank" rel="noopener">☕ Support Nearune</a></span><script>(function(){try{var c=window.Capacitor,n=!!(c&&c.isNativePlatform&&c.isNativePlatform()),u=navigator.userAgent||"",w=/iPhone|iPad|iPod/.test(u)&&!/Safari/.test(u);if(!n&&!w){var s=document.getElementById("nrSupport");if(s)s.style.display="";}}catch(e){}})();</script></p>
 </div>
 </body>
 </html>`;
@@ -8376,7 +6116,7 @@ export function buildPrivacyPage() {
   return legalPageShell(
     "Privacy Policy",
     `<h1>Privacy Policy</h1>
-    <p class="updated">Last updated November 23, 2026</p>
+    <p class="updated">Last updated November 2026</p>
     <p>Nearune is a small, private ritual for two people to share a daily question — built by one person for close-to-home use, now open for anyone to use. This page explains, plainly, what data we collect and what we do with it.</p>
 
     <h2>How access works</h2>
@@ -8400,11 +6140,6 @@ export function buildPrivacyPage() {
 
     <h2>Where data lives</h2>
     <p>Room data and uploaded photos are stored in a cloud object-storage bucket. Outgoing emails (confirmations, invites, recovery links) are sent through a transactional email provider (Resend or SendGrid) — the email content passes through that provider but isn't retained by us beyond what's needed to send it. Location text you enter is sent to a free geocoding service (Open-Meteo) solely to resolve a timezone and language default; it isn't stored by us beyond the fields above.</p>
-    <p>To save you typing, the sign-up form suggests your city from your internet connection: your IP address is sent to a lookup service (ipapi.co), which returns an approximate city. When you sign up, and from time to time when you open Nearune, that approximate location is also compared with your city, to help us spot fake sign-ups and notice when you are traveling. We keep only the latest approximate city and its distance from your city on your profile, visible only to the Nearune team and never to the other person in your room. Your IP address itself is never saved, and you can change or clear the city on the sign-up form before you continue. We never use your phone's location unless you tap "Use my current location". If you do, the position, rounded to about a kilometer, is sent to OpenStreetMap's lookup service to find the city name, and only the city name is kept.</p>
-    <h2>The people you invite</h2>
-    <p>We never ask for details about the person you invite. If you text an invite, the phone number you type opens a message on your own phone and is never sent to us. If you email an invite, the address is used only to send that one email through our email provider and is not saved by us. The invite itself is a private link that stops working after 3 days. When the person you invite joins, they enter their own name, city and language.</p>
-    <h2>Make a friend</h2>
-    <p>If you choose Make a friend (for people 18 and older), we hold your first name, city and language in a waiting list until you're matched with another person who chose it. You're removed from the list as soon as you're matched, or after 30 days if no match comes. You and your match share a room like any other: each of you sees the other's first name, city, local time and weather, and your answers to the daily question. You can report or block your match and leave the room at any time.</p>
 
     <h2>Other services that process your data</h2>
     <p>To provide specific features, text or data you enter is sent to these services. We use them only for the feature named, not for advertising.</p>
@@ -8416,17 +6151,15 @@ export function buildPrivacyPage() {
       <li><strong>Popular songs and movies (Deezer and Apple charts):</strong> only the country is used.</li>
       <li><strong>Safety screening and place recognition (Anthropic, maker of Claude):</strong> photos and comments you share, and puzzle pictures with their questions and answers, are sent to Anthropic's API to be checked automatically for inappropriate content before they are saved. A puzzle picture with no location may also be sent to suggest where it was taken. Anthropic processes this to return a result; we don't use it for advertising.</li>
       <li><strong>Hosting (Railway):</strong> the service runs on Railway's cloud infrastructure, where room data is stored.</li>
-      <li><strong>Notifications (Apple Push Notification service on iPhone, Google Firebase Cloud Messaging on Android):</strong> a device token is used to deliver reminders and room updates if you turn them on.</li>
-      <li><strong>City suggestion (ipapi.co):</strong> your IP address is used to suggest your city on the sign-up form and to compare it with your city, as described above. Only the latest approximate city and distance are kept, never the IP address.</li>
+      <li><strong>Notifications (Apple Push Notification service):</strong> a device token is used to deliver reminders if you turn them on.</li>
       <li><strong>Website analytics (Google Analytics):</strong> only on our download pages (nearune.ai/get and nearune.ai/military), Google Analytics records the visit, device and browser type, approximate location, and the link that brought you there, so we can see which ads and searches help people find Nearune. It isn't used inside rooms or the app, and never sees your answers, photos or voice.</li>
-      <li><strong>Ad measurement (Meta):</strong> the Nearune app (iPhone and Android) uses Meta's software kit to tell Meta that Nearune was installed and opened (and when an in-app tip is made), along with basic device details such as phone model and iOS version, so we can see which of our ads lead to installs. It doesn't use your phone's advertising ID, and it never sends your name, email, answers, photos or voice.</li>
     </ul>
 
     <h2>Reporting and blocking</h2>
     <p>Each person in a room can report their partner's photo, answer or comment, and can block their partner to hide that content from their own screen. Reports are logged for the app's owner to review.</p>
 
     <h2>What we don't do</h2>
-    <p>We don't show ads in Nearune or sell your data. The only outside measurement in the app is the install and app-open count described above for Meta. We don't read your answers except as needed to operate or debug the service.</p>
+    <p>We don't show ads in Nearune, put ad trackers or analytics inside rooms or the app, or sell or share your data with third parties for marketing. We don't read your answers except as needed to operate or debug the service.</p>
 
     <h2>Deleting your data</h2>
     <p>Either person in a room can permanently delete that room's data at any time from within the app ("Delete my data"). This removes the room's answers, photos, and puzzle state, and removes both people's entries from the recovery index. Deletion is immediate and can't be undone.</p>

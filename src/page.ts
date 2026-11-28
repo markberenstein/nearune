@@ -325,6 +325,8 @@ const RAW = String.raw`<!doctype html>
   .comment-send { background: var(--accent-ink); color: #fff; border: none; border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; flex: none; }
   .comment-send:disabled, .comment-form input:disabled { opacity: 0.55; }
 
+  .celebrate-banner { margin: 0 0 12px; font-size: 1rem; box-shadow: 0 6px 18px rgba(120,60,30,0.10); background: #FFF1E4; }
+  .streak-card { padding: 12px 18px !important; }
   .shout-box { flex-basis: 100%; display: flex; align-items: center; gap: 10px; background: rgba(168,82,42,0.08); border: 1px solid rgba(168,82,42,0.25); border-radius: 12px; padding: 10px 12px; font-size: 0.92rem; }
   .shout-box span { flex: 1; }
   .shout-go { background: #A8522A; color: #FFF8F1; border: 0; border-radius: 999px; padding: 7px 14px; font: inherit; font-weight: 700; cursor: pointer; }
@@ -5541,10 +5543,15 @@ const RAW = String.raw`<!doctype html>
       } else {
         addPart(app, "voiceNew", voiceNewBanner);
         addPart(app, "holiday", holidayCard);
+        // Milestone celebration sits right above today's question, where
+        // people already are when they finish answering (Mark, Nov 28).
+        addPart(app, "celebrate", celebrateBanner);
         addPart(app, "question", questionCard);
+        // Streak right under today's answers (the reward for answering),
+        // then tomorrow's vote as the next step (Mark, Nov 28).
+        addPart(app, "streak", streakCard);
         addPart(app, "voiceNudge", voiceNudgeBlock);
         addPart(app, "qvote", questionVoteCard);
-        addPart(app, "streak", streakCard);
         addPart(app, "journal", journalSection);
       }
       // Moved below the Today/Puzzle content (and "Look back at past days" on
@@ -7221,7 +7228,7 @@ const RAW = String.raw`<!doctype html>
     try { if (localStorage.getItem(k)) return null; } catch (e) {}
     funnelPing("shout_shown");
     var box = h("div", { class: "shout-box" });
-    box.appendChild(h("span", { text: m === 1 ? t("Your first day together! Want to tell people about Nearune?") : t("{n} days in a row! Want to give Nearune a shout-out?").split("{n}").join(String(m)) }));
+    box.appendChild(h("span", { text: "\uD83C\uDF89 " + (m === 1 ? t("Your first day together! Want to tell people about Nearune?") : t("{n} days in a row! Want to give Nearune a shout-out?").split("{n}").join(String(m))) }));
     var go = h("button", { type: "button", class: "shout-go", text: t("Share") });
     go.addEventListener("click", function () { try { localStorage.setItem(k, "shared"); } catch (e) {} shareNearune("milestone", m); renderApp(); });
     var no = h("button", { type: "button", class: "shout-x", "aria-label": t("Close"), text: "\u00D7" });
@@ -7275,6 +7282,12 @@ const RAW = String.raw`<!doctype html>
       })();
     } catch (e) {}
   }
+  function celebrateBanner() {
+    if (!state || !state.answers) return null;
+    var b = shoutMilestone(streakInfo());
+    if (b) b.className = "shout-box celebrate-banner";
+    return b;
+  }
   function streakCard() {
     var info = streakInfo();
     var dots = h("div", { class: "streak-dots" });
@@ -7286,12 +7299,11 @@ const RAW = String.raw`<!doctype html>
       info.count > 0 ? document.createTextNode(" " + t("in a row.")) : null
     ]);
     var shareLink = null;
-    var shout = shoutMilestone(info);
-    if (info.count > 0 && !shout) {
+    if (info.count > 0) {
       shareLink = h("button", { type: "button", class: "shout-link", text: "\uD83D\uDCE3 " + t("Share Nearune") });
       shareLink.addEventListener("click", function () { shareNearune("streak", info.count); });
     }
-    return h("div", { class: "streak-card" }, [text, dots, voiceBadges(), shout, shareLink]);
+    return h("div", { class: "streak-card" }, [text, dots, voiceBadges(), shareLink]);
   }
 
   function journalSection() {

@@ -7227,7 +7227,53 @@ const RAW = String.raw`<!doctype html>
     var no = h("button", { type: "button", class: "shout-x", "aria-label": t("Close"), text: "\u00D7" });
     no.addEventListener("click", function () { try { localStorage.setItem(k, "dismissed"); } catch (e) {} renderApp(); });
     box.appendChild(go); box.appendChild(no);
+    // A little confetti the first time each milestone shows (once per room
+    // and milestone on this device; skipped for reduced motion).
+    // Fires when the card actually scrolls into view, not on page load.
+    var ck = "nearuneConfetti:" + (ROOM || "main") + ":" + m;
+    var seen = false;
+    try { seen = !!localStorage.getItem(ck); } catch (e) { seen = true; }
+    if (!seen && window.IntersectionObserver) {
+      var io = new IntersectionObserver(function (ents) {
+        ents.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          io.disconnect();
+          try { if (localStorage.getItem(ck)) return; localStorage.setItem(ck, "1"); } catch (e) { return; }
+          setTimeout(function () { confettiBurst(box); }, 150);
+        });
+      }, { threshold: 0.6 });
+      setTimeout(function () { io.observe(box); }, 0);
+    }
     return box;
+  }
+  function confettiBurst(anchor) {
+    try {
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      var r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0 };
+      var cv = document.createElement("canvas");
+      var dpr = window.devicePixelRatio || 1;
+      cv.width = window.innerWidth * dpr; cv.height = window.innerHeight * dpr;
+      cv.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:200;";
+      document.body.appendChild(cv);
+      var ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
+      var colors = ["#A8522A", "#E8A87C", "#F4C95D", "#7C8F63", "#6FA8DC", "#D96C8A"];
+      var ox = r.left + r.width / 2, oy = r.top + r.height / 2, parts = [];
+      for (var i = 0; i < 90; i++) {
+        var a = Math.random() * Math.PI * 2, sp = 4 + Math.random() * 7;
+        parts.push({ x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 6, w: 6 + Math.random() * 6, h: 4 + Math.random() * 4, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: colors[i % colors.length] });
+      }
+      var start = Date.now();
+      (function frame() {
+        var tt = Date.now() - start;
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        parts.forEach(function (p) {
+          p.vy += 0.28; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+          ctx.save(); ctx.globalAlpha = Math.max(0, 1 - tt / 1800); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+          ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+        });
+        if (tt < 1800) requestAnimationFrame(frame); else cv.remove();
+      })();
+    } catch (e) {}
   }
   function streakCard() {
     var info = streakInfo();
@@ -7240,11 +7286,12 @@ const RAW = String.raw`<!doctype html>
       info.count > 0 ? document.createTextNode(" " + t("in a row.")) : null
     ]);
     var shareLink = null;
-    if (info.count > 0) {
+    var shout = shoutMilestone(info);
+    if (info.count > 0 && !shout) {
       shareLink = h("button", { type: "button", class: "shout-link", text: "\uD83D\uDCE3 " + t("Share Nearune") });
       shareLink.addEventListener("click", function () { shareNearune("streak", info.count); });
     }
-    return h("div", { class: "streak-card" }, [text, dots, voiceBadges(), shoutMilestone(info), shareLink]);
+    return h("div", { class: "streak-card" }, [text, dots, voiceBadges(), shout, shareLink]);
   }
 
   function journalSection() {

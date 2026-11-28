@@ -54,7 +54,7 @@ type LandingDay = Record<string, { v: number; t: number; p?: number }>; // "page
 // and the Original room included): roomId ("" = Original) -> day -> kind -> count.
 export const ROOM_USE_KINDS = ["answer", "voice_played", "voice_recorded", "puzzle_uploaded", "nhie_vote"] as const;
 export type RoomUseKind = (typeof ROOM_USE_KINDS)[number];
-type Data = { devices: Record<string, Device>; landing?: Record<string, LandingDay>; rooms?: Record<string, Record<string, Partial<Record<RoomUseKind, number>>>> };
+type Data = { devices: Record<string, Device>; landing?: Record<string, LandingDay>; rooms?: Record<string, Record<string, Partial<Record<RoomUseKind, number>>>>; slack?: Record<string, Record<string, number>>; slackSummaryDay?: string };
 
 const FILE = "funnel.json";
 const MAX_DEVICES = 20000;
@@ -107,14 +107,18 @@ export function isFunnelStep(step: unknown): step is string {
   return typeof step === "string" && STEP_KEYS.has(step);
 }
 
-export async function recordFunnel(device: string, step: string, plat: "app" | "web", existing: boolean): Promise<void> {
+// Returns true the first time a new phone (not an existing user) uses the
+// app: the closest Nearune can see to "downloaded the app".
+export async function recordFunnel(device: string, step: string, plat: "app" | "web", existing: boolean): Promise<boolean> {
   const d = await load();
   const now = Date.now();
   let dev = d.devices[device];
+  let firstApp = false;
   if (!dev) {
     dev = d.devices[device] = { first: now, plat, steps: {}, days: [], ...(existing ? { existing: true } : {}) };
     prune(d);
-  }
+    firstApp = plat === "app" && !existing;
+  } else if (plat === "app" && dev.plat !== "app" && !dev.existing) firstApp = true;
   if (plat === "app") dev.plat = "app"; // a phone that ever used the app counts as app
   if (!dev.steps[step]) dev.steps[step] = now;
   if (!dev.ls) dev.ls = {};
@@ -127,6 +131,7 @@ export async function recordFunnel(device: string, step: string, plat: "app" | "
     }
   }
   dirty = true;
+  return firstApp;
 }
 
 export async function recordTime(device: string, seconds: number, plat: "app" | "web"): Promise<void> {
@@ -318,4 +323,25 @@ export async function funnelReport(days: number, fresh = false): Promise<FunnelR
     retention: { nextDay, nextDayOf, week, weekOf },
     recent,
   };
+}
+
+// Daily counts behind the Slack funnel channels (Pacific day -> step -> n),
+// for the morning summary. Kept 14 days.
+export async function bumpSlackCount(day: string, step: string): Promise<void> {
+  const d = await load();
+  if (!d.slack) d.slack = {};
+  if (!d.slack[day]) d.slack[day] = {};
+  d.slack[day][step] = (d.slack[day][step] || 0) + 1;
+  const days = Object.keys(d.slack).sort();
+  while (days.length > 14) delete d.slack[days.shift()!];
+  dirty = true;
+}
+export async function slackCounts(day: string): Promise<Record<string, number>> {
+  const d = await load();
+  return (d.slack && d.slack[day]) || {};
+}
+export async function slackSummaryDone(day: string, mark = false): Promise<boolean> {
+  const d = await load();
+  if (mark) { d.slackSummaryDay = day; dirty = true; }
+  return d.slackSummaryDay === day;
 }

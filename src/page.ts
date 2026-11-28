@@ -7233,7 +7233,12 @@ const RAW = String.raw`<!doctype html>
     var n = sharePanelOpen.n, kind = shareKind(n);
     var msg = shareMessage(n), link = "https://nearune.ai/share?k=" + kind;
     var close = function () { sharePanelOpen = null; renderApp(); };
-    var done = function (how) { funnelPing("shout_done"); funnelPing("shout_" + how); };
+    var done = function (how) {
+      funnelPing("shout_done");
+      // Every share reaches the team's #nearune-shout-outs Slack channel (not
+      // just the first), with the card, so Mark can look for the post.
+      try { fetch(RP + "/api/funnel", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "shout_" + how, card: kind, who: viewerKey || "" }), keepalive: true }).catch(function () {}); } catch (e) {}
+    };
     var iosApp = isNativeApp() && /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
     var openOut = function (u) {
       try { var B = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser; if (isNativeApp() && B && B.open) { B.open({ url: u }); return; } } catch (e) {}
@@ -7253,7 +7258,8 @@ const RAW = String.raw`<!doctype html>
       done("fb"); close();
     });
     var ig = btn(IG, "Instagram", function () {
-      copyQuiet(msg + "\n" + "nearune.ai/share");
+      // @getnearune in the caption: Instagram tells us about the post, so we can thank them.
+      copyQuiet(msg + "\n" + "nearune.ai/share @getnearune");
       var imgUrl = "/share-cards/" + kind + ".png";
       fetch(imgUrl).then(function (r) { return r.blob(); }).then(function (blob) {
         var file = new File([blob], "nearune.png", { type: "image/png" });
@@ -8693,8 +8699,9 @@ export function buildPrivacyPage() {
       <li><strong>Hosting (Railway):</strong> the service runs on Railway's cloud infrastructure, where room data is stored.</li>
       <li><strong>Notifications (Apple Push Notification service on iPhone, Google Firebase Cloud Messaging on Android):</strong> a device token is used to deliver reminders and room updates if you turn them on.</li>
       <li><strong>City suggestion (ipapi.co):</strong> your IP address is used to suggest your city on the sign-up form and to compare it with your city, as described above. Only the latest approximate city and distance are kept, never the IP address.</li>
+      <li><strong>Team notifications (Slack):</strong> when someone signs up, sends an invite, joins a room or shares Nearune, a short note with their first name, city and room code is posted to our private team workspace, so we can follow how Nearune is doing and thank people who share it. Answers, photos, voice and contact details are never included.</li>
       <li><strong>Website analytics (Google Analytics):</strong> only on our download pages (nearune.ai/get and nearune.ai/military), Google Analytics records the visit, device and browser type, approximate location, and the link that brought you there, so we can see which ads and searches help people find Nearune. It isn't used inside rooms or the app, and never sees your answers, photos or voice.</li>
-      <li><strong>Ad measurement (Meta):</strong> the Nearune app (iPhone and Android) uses Meta's software kit to tell Meta that Nearune was installed and opened (and when an in-app tip is made), along with basic device details such as phone model and iOS version, so we can see which of our ads lead to installs. It doesn't use your phone's advertising ID, and it never sends your name, email, answers, photos or voice.</li>
+      <li><strong>Ad measurement (Meta):</strong> the Nearune app (iPhone and Android) uses Meta's software kit to tell Meta that Nearune was installed and opened (and when an in-app tip is made or an invite is sent; never who it was sent to), along with basic device details such as phone model and iOS version, so we can see which of our ads lead to installs. It doesn't use your phone's advertising ID, and it never sends your name, email, answers, photos or voice.</li>
     </ul>
 
     <h2>Reporting and blocking</h2>

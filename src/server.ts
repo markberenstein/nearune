@@ -1772,7 +1772,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
           const nm = pp ? String(pp.name || "Someone") + (pp.location ? " (" + pp.location + ")" : "") : "Someone";
           const CARD_LABEL: Record<string, string> = { first: "first day", d3: "3 days", d7: "7 days", d30: "30 days", d100: "100 days", streak: "streak", matched: "Make a friend match", generic: "general" };
           const where = step === "shout_fb" ? "Facebook" : step === "shout_ig" ? "Instagram" : "a text or other app";
-          const tip = step === "shout_ig" ? " Look for a post tagging @getnearune." : step === "shout_fb" ? " Watch the Nearune page for a share." : "";
+          const tip = step === "shout_ig" ? " Look for a story tagging @getnearune." : step === "shout_fb" ? " Watch the Nearune page for a share." : "";
           slackFunnel("SHOUT", ":mega: *Shout-out:* " + nm + " tapped Share to " + where + (card ? " (" + CARD_LABEL[card] + " card)" : "") + " · room " + roomId + (cur.origin === "friend" ? " (Make a friend)" : "") + " · " + nowPT() + "." + tip);
         }
       }

@@ -331,6 +331,11 @@ const RAW = String.raw`<!doctype html>
   .share-row { display: flex; justify-content: center; gap: 12px; margin: 4px 0 8px; }
   .share-opt { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 1px solid rgba(127,127,127,0.25); border-radius: 14px; padding: 12px 10px; min-width: 84px; font: inherit; font-size: 0.85rem; color: inherit; cursor: pointer; }
   .share-ic { display: block; line-height: 0; }
+  .share-prev.small { max-width: 150px; }
+  .share-card .picker-btn { display: block; width: 100%; margin-top: 8px; }
+  .share-card .share-go { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .share-steps { text-align: left; margin: 4px 0 14px; padding-left: 22px; font-size: 0.92rem; line-height: 1.45; }
+  .share-steps li { margin-bottom: 6px; }
   .share-note { font-size: 0.78rem; opacity: 0.65; margin: 4px 0 10px; }
   .celebrate-banner { margin: 0 0 12px; font-size: 1rem; box-shadow: 0 6px 18px rgba(120,60,30,0.10); background: #FFF1E4; }
   .streak-card { padding: 12px 18px !important; }
@@ -7257,20 +7262,51 @@ const RAW = String.raw`<!doctype html>
       openOut("https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(link));
       done("fb"); close();
     });
+    // Instagram (Mark, Nov 28): Stories, where a Link sticker makes the link
+    // tappable (posts can't have links). The card is fetched ahead so the share
+    // still counts as the person's tap.
+    var igFile = null;
+    var igPrep = function () {
+      if (igFile) return;
+      fetch("/share-cards/" + kind + ".png").then(function (r) { return r.blob(); }).then(function (blob) {
+        igFile = new File([blob], "nearune.png", { type: "image/png" });
+      }).catch(function () {});
+    };
     var ig = btn(IG, "Instagram", function () {
-      // @getnearune in the caption: Instagram tells us about the post, so we can thank them.
-      copyQuiet(msg + "\n" + "nearune.ai/share @getnearune");
-      var imgUrl = "/share-cards/" + kind + ".png";
-      fetch(imgUrl).then(function (r) { return r.blob(); }).then(function (blob) {
-        var file = new File([blob], "nearune.png", { type: "image/png" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          return navigator.share({ files: [file] }).then(function () { done("ig"); }, function () {});
-        }
-        openOut(location.origin + imgUrl);
-        alertToast(t("Save the picture and post it on Instagram. Your message is copied, so paste it as the caption."));
-        done("ig");
-      }).catch(function () {}).then(close);
+      igPrep();
+      sharePanelOpen.ig = true;
+      renderApp();
     });
+    if (sharePanelOpen.ig) {
+      igPrep();
+      var igGo = h("button", { type: "button", class: "picker-btn share-go", text: t("Open Instagram") });
+      igGo.addEventListener("click", function () {
+        copyQuiet(link);
+        if (igFile && navigator.canShare && navigator.canShare({ files: [igFile] })) {
+          navigator.share({ files: [igFile] }).then(function () { done("ig"); }, function () {});
+        } else {
+          openOut(location.origin + "/share-cards/" + kind + ".png");
+          alertToast(t("Save the picture, then add it to your Instagram story."));
+          done("ig");
+        }
+        close();
+      });
+      var steps = h("ol", { class: "share-steps" }, [
+        h("li", { text: t("Tap Open Instagram, then pick Your story.") }),
+        h("li", { text: t("Tap the sticker icon, choose Link, and paste. The link is already copied.") }),
+        h("li", { text: t("Add @getnearune so we can say thanks.") }),
+      ]);
+      var back = h("button", { type: "button", class: "picker-btn", text: t("Back") });
+      back.addEventListener("click", function () { sharePanelOpen.ig = false; renderApp(); });
+      var igCard = h("div", { class: "picker-card share-card" }, [
+        h("h2", { text: t("Share to your Instagram story") }),
+        h("img", { src: "/share-cards/" + kind + ".png", alt: "", class: "share-prev small" }),
+        steps, igGo, back,
+      ]);
+      var ovI = h("div", { class: "picker-overlay", style: "z-index:60;" }, [igCard]);
+      ovI.addEventListener("click", function (e) { if (e.target === ovI) close(); });
+      return ovI;
+    }
     var more = btn(MORE, t("More"), function () {
       var full = msg + "\n" + link;
       var NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NearuneShare;

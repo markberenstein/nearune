@@ -721,6 +721,10 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       if (fb2 && (fb2.step === "lp_view" || fb2.step === "lp_tap" || fb2.step === "lp_play")) {
         const lpPage = fb2.page === "military" ? "military" : fb2.page === "get" ? "get" : fb2.page === "get (new)" ? "get (new)" : "";
         const lpSrc = typeof fb2.source === "string" ? fb2.source.toLowerCase().replace(/[^a-z0-9 ._()-]/g, "").slice(0, 40) || "direct" : "direct";
+        if (lpPage && (await isCrawlerVisit(req, clientIp(req, server)))) {
+          console.log("[landing-crawler] skipped " + fb2.step + " /" + lpPage + " from " + lpSrc);
+          return json({ ok: true });
+        }
         if (lpPage) await recordLanding(lpPage, lpSrc, fb2.step === "lp_view" ? "view" : fb2.step === "lp_play" ? "play" : "tap");
         if (lpPage && (fb2.step === "lp_tap" || fb2.step === "lp_play")) {
           const uaT = req.headers.get("user-agent") || "";
@@ -3519,7 +3523,17 @@ function roomSignedUp(roomId: string): void {
 }
 
 // ---- Approximate city from the internet connection ----------------------
-const ipCityCache = new Map<string, { at: number; label: string; lat?: number; lon?: number }>();
+const ipCityCache = new Map<string, { at: number; label: string; lat?: number; lon?: number; org?: string }>();
+// Meta's own computers (Facebook/Instagram link previews and safety checks)
+// open nearune.ai links whenever one is posted. They come from Meta's network
+// (AS32934) or announce themselves as crawlers; landing stats skip them.
+async function isCrawlerVisit(req: Request, ip: string): Promise<boolean> {
+  const ua = req.headers.get("user-agent") || "";
+  if (/facebookexternalhit|facebot|meta-external|facebookcatalog|bot\b|crawler|spider|headless|preview|scan/i.test(ua)) return true;
+  await approxCity(ip).catch(() => "");
+  const org = (ipCityCache.get(ip) || {}).org || "";
+  return /AS32934|facebook|meta platforms/i.test(org);
+}
 async function approxCity(ip: string): Promise<string> {
   if (!ip || ip === "unknown" || /^(127\.|10\.|192\.168\.|::1)/.test(ip)) return "";
   const hit = ipCityCache.get(ip);
@@ -3536,8 +3550,9 @@ async function approxCity(ip: string): Promise<string> {
       if (city && !d.error) {
         label = d.country_code === "US" && d.region_code ? city + ", " + d.region_code : city + (d.country_name ? ", " + d.country_name : "");
       }
+      const org = String(d.asn || "") + " " + String(d.org || "");
       if (!d.error && typeof d.latitude === "number" && typeof d.longitude === "number") {
-        ipCityCache.set(ip, { at: Date.now(), label, lat: d.latitude, lon: d.longitude });
+        ipCityCache.set(ip, { at: Date.now(), label, lat: d.latitude, lon: d.longitude, org });
         return label;
       }
     }

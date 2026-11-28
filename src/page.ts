@@ -7259,8 +7259,17 @@ const RAW = String.raw`<!doctype html>
     var MORE = '<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="12" fill="#8A7A6D"/><circle cx="7" cy="12" r="1.6" fill="#fff"/><circle cx="12" cy="12" r="1.6" fill="#fff"/><circle cx="17" cy="12" r="1.6" fill="#fff"/></svg>';
     var fb = btn(FB, "Facebook", function () {
       copyQuiet(msg);
-      openOut("https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(link));
-      done("fb"); close();
+      // Phones (Mark, Nov 28): the phone's own share menu with just the link,
+      // so they pick the Facebook app (already logged in) and get the card
+      // preview. Facebook's web share page made most people log in first.
+      var phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+      if (phone && navigator.share) {
+        navigator.share({ url: link }).then(function () { done("fb"); }, function () {});
+      } else {
+        openOut("https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(link));
+        done("fb");
+      }
+      close();
     });
     // Instagram (Mark, Nov 28): Stories, where a Link sticker makes the link
     // tappable (posts can't have links). The card is fetched ahead so the share

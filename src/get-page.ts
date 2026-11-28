@@ -386,6 +386,8 @@ footer{margin:40px 0 0;font-size:13px;color:var(--muted);text-align:center}
     if (!seen) send("lp_view");
     var badges = document.querySelectorAll("a.badge");
     for (var i = 0; i < badges.length; i++) badges[i].addEventListener("click", function () { send("lp_tap"); });
+    var play = document.querySelectorAll("a.badge2");
+    for (var j = 0; j < play.length; j++) play[j].addEventListener("click", function () { send("lp_play"); });
   } catch (e) {}
 })();
 </script>

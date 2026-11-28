@@ -325,6 +325,8 @@ const RAW = String.raw`<!doctype html>
   .comment-send { background: var(--accent-ink); color: #fff; border: none; border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; flex: none; }
   .comment-send:disabled, .comment-form input:disabled { opacity: 0.55; }
 
+  .celebrate-banner { margin: 0 0 12px; font-size: 1rem; box-shadow: 0 6px 18px rgba(120,60,30,0.10); background: #FFF1E4; }
+  .streak-card { padding: 12px 18px !important; }
   .shout-box { flex-basis: 100%; display: flex; align-items: center; gap: 10px; background: rgba(168,82,42,0.08); border: 1px solid rgba(168,82,42,0.25); border-radius: 12px; padding: 10px 12px; font-size: 0.92rem; }
   .shout-box span { flex: 1; }
   .shout-go { background: #A8522A; color: #FFF8F1; border: 0; border-radius: 999px; padding: 7px 14px; font: inherit; font-weight: 700; cursor: pointer; }
@@ -5541,10 +5543,15 @@ const RAW = String.raw`<!doctype html>
       } else {
         addPart(app, "voiceNew", voiceNewBanner);
         addPart(app, "holiday", holidayCard);
+        // Milestone celebration sits right above today's question, where
+        // people already are when they finish answering (Mark, Nov 28).
+        addPart(app, "celebrate", celebrateBanner);
         addPart(app, "question", questionCard);
+        // Streak right under today's answers (the reward for answering),
+        // then tomorrow's vote as the next step (Mark, Nov 28).
+        addPart(app, "streak", streakCard);
         addPart(app, "voiceNudge", voiceNudgeBlock);
         addPart(app, "qvote", questionVoteCard);
-        addPart(app, "streak", streakCard);
         addPart(app, "journal", journalSection);
       }
       // Moved below the Today/Puzzle content (and "Look back at past days" on
@@ -7192,9 +7199,7 @@ const RAW = String.raw`<!doctype html>
   function shareNearune(where, n) {
     funnelPing("shout_tap");
     var url = "https://nearune.ai/share";
-    var msg = n >= 3
-      ? t("We've answered one question a day together for {n} days in a row on Nearune.").split("{n}").join(String(n))
-      : t("I'm answering one question a day with someone on Nearune. Two people, one question, each in their own language.");
+    var msg = shareMessage(n);
     var full = msg + "\n" + url;
     var done = function () { funnelPing("shout_done"); };
     var iosApp = isNativeApp() && /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
@@ -7203,6 +7208,30 @@ const RAW = String.raw`<!doctype html>
     if (navigator.share) { navigator.share({ text: full }).then(done, function () {}); return; }
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(full).then(function () { done(); alertToast(t("Copied! Paste it anywhere to share.")); }, function () {}); return; }
     window.prompt(t("Copy this to share:"), full);
+  }
+  // The shout-out text follows the room (Mark, Nov 28): first day, streak
+  // size, a Make a friend match, different languages or time zones. Never
+  // answers, names or cities.
+  function shareMessage(n) {
+    var nn = function (str) { return t(str).split("{n}").join(String(n)); };
+    var main;
+    if (state && state.origin === "friend" && n >= 2) main = nn("Got matched with someone new on Nearune, and we've answered together for {n} days.");
+    else if (n >= 7) main = nn("{n} days in a row of one question a day on Nearune. Small habit, big difference.");
+    else if (n >= 3) main = nn("We've answered one question a day together for {n} days in a row on Nearune.");
+    else if (n >= 1) main = t("Just answered our first question together on Nearune.");
+    else return t("I'm answering one question a day with someone on Nearune. Two people, one question, each in their own language.");
+    var extra = "";
+    try {
+      var pm = state.people && state.people.mark, pn = state.people && state.people.nikita;
+      var la = pm && (pm.language || "English"), lb = pn && (pn.language || "English");
+      if (la && lb && String(la).toLowerCase() !== String(lb).toLowerCase()) extra = t("We answer in different languages, and Nearune lets us hear each other in our own.");
+      else if (pm && pn && pm.tz && pn.tz) {
+        var oa = tzOffsetMin(pm.tz, new Date()), ob = tzOffsetMin(pn.tz, new Date());
+        var hrs = oa == null || ob == null ? 0 : Math.round(Math.abs(oa - ob) / 60);
+        if (hrs >= 3) extra = t("Our days start {h} hours apart, and we still answer the same question.").split("{h}").join(String(hrs));
+      }
+    } catch (e) {}
+    return extra ? main + " " + extra : main;
   }
   function alertToast(msg) {
     try {
@@ -7215,19 +7244,71 @@ const RAW = String.raw`<!doctype html>
   function shoutMilestone(info) {
     var n = info.count;
     var first = n === 1 && journalEntries().length === 1;
-    var m = first ? 1 : n === 3 || n === 7 ? n : 0;
+    var m = first ? 1 : n === 3 || n === 7 || n === 30 || n === 100 ? n : 0;
     if (!m) return null;
     var k = "nearuneShout:" + (ROOM || "main") + ":" + m;
     try { if (localStorage.getItem(k)) return null; } catch (e) {}
     funnelPing("shout_shown");
     var box = h("div", { class: "shout-box" });
-    box.appendChild(h("span", { text: m === 1 ? t("Your first day together! Want to tell people about Nearune?") : t("{n} days in a row! Want to give Nearune a shout-out?").split("{n}").join(String(m)) }));
+    box.appendChild(h("span", { text: "\uD83C\uDF89 " + (m === 1 ? t("Your first day together! Want to tell people about Nearune?") : t("{n} days in a row! Want to give Nearune a shout-out?").split("{n}").join(String(m))) }));
     var go = h("button", { type: "button", class: "shout-go", text: t("Share") });
     go.addEventListener("click", function () { try { localStorage.setItem(k, "shared"); } catch (e) {} shareNearune("milestone", m); renderApp(); });
     var no = h("button", { type: "button", class: "shout-x", "aria-label": t("Close"), text: "\u00D7" });
     no.addEventListener("click", function () { try { localStorage.setItem(k, "dismissed"); } catch (e) {} renderApp(); });
     box.appendChild(go); box.appendChild(no);
+    // A little confetti the first time each milestone shows (once per room
+    // and milestone on this device; skipped for reduced motion).
+    // Fires when the card actually scrolls into view, not on page load.
+    var ck = "nearuneConfetti:" + (ROOM || "main") + ":" + m;
+    var seen = false;
+    try { seen = !!localStorage.getItem(ck); } catch (e) { seen = true; }
+    if (!seen && window.IntersectionObserver) {
+      var io = new IntersectionObserver(function (ents) {
+        ents.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          io.disconnect();
+          try { if (localStorage.getItem(ck)) return; localStorage.setItem(ck, "1"); } catch (e) { return; }
+          setTimeout(function () { confettiBurst(box); }, 150);
+        });
+      }, { threshold: 0.6 });
+      setTimeout(function () { io.observe(box); }, 0);
+    }
     return box;
+  }
+  function confettiBurst(anchor) {
+    try {
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      var r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0 };
+      var cv = document.createElement("canvas");
+      var dpr = window.devicePixelRatio || 1;
+      cv.width = window.innerWidth * dpr; cv.height = window.innerHeight * dpr;
+      cv.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:200;";
+      document.body.appendChild(cv);
+      var ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
+      var colors = ["#A8522A", "#E8A87C", "#F4C95D", "#7C8F63", "#6FA8DC", "#D96C8A"];
+      var ox = r.left + r.width / 2, oy = r.top + r.height / 2, parts = [];
+      for (var i = 0; i < 90; i++) {
+        var a = Math.random() * Math.PI * 2, sp = 4 + Math.random() * 7;
+        parts.push({ x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 6, w: 6 + Math.random() * 6, h: 4 + Math.random() * 4, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: colors[i % colors.length] });
+      }
+      var start = Date.now();
+      (function frame() {
+        var tt = Date.now() - start;
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        parts.forEach(function (p) {
+          p.vy += 0.28; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+          ctx.save(); ctx.globalAlpha = Math.max(0, 1 - tt / 1800); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+          ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+        });
+        if (tt < 1800) requestAnimationFrame(frame); else cv.remove();
+      })();
+    } catch (e) {}
+  }
+  function celebrateBanner() {
+    if (!state || !state.answers) return null;
+    var b = shoutMilestone(streakInfo());
+    if (b) b.className = "shout-box celebrate-banner";
+    return b;
   }
   function streakCard() {
     var info = streakInfo();
@@ -7244,7 +7325,7 @@ const RAW = String.raw`<!doctype html>
       shareLink = h("button", { type: "button", class: "shout-link", text: "\uD83D\uDCE3 " + t("Share Nearune") });
       shareLink.addEventListener("click", function () { shareNearune("streak", info.count); });
     }
-    return h("div", { class: "streak-card" }, [text, dots, voiceBadges(), shoutMilestone(info), shareLink]);
+    return h("div", { class: "streak-card" }, [text, dots, voiceBadges(), shareLink]);
   }
 
   function journalSection() {

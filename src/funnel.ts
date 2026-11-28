@@ -54,7 +54,7 @@ type LandingDay = Record<string, { v: number; t: number; p?: number }>; // "page
 // and the Original room included): roomId ("" = Original) -> day -> kind -> count.
 export const ROOM_USE_KINDS = ["answer", "voice_played", "voice_recorded", "puzzle_uploaded", "nhie_vote"] as const;
 export type RoomUseKind = (typeof ROOM_USE_KINDS)[number];
-type Data = { devices: Record<string, Device>; landing?: Record<string, LandingDay>; rooms?: Record<string, Record<string, Partial<Record<RoomUseKind, number>>>>; slack?: Record<string, Record<string, number>>; slackSummaryDay?: string };
+type Data = { devices: Record<string, Device>; landing?: Record<string, LandingDay>; rooms?: Record<string, Record<string, Partial<Record<RoomUseKind, number>>>>; slack?: Record<string, Record<string, number>>; slackSummaryDay?: string; flags?: Record<string, string> };
 
 const FILE = "funnel.json";
 const MAX_DEVICES = 20000;
@@ -339,6 +339,14 @@ export async function bumpSlackCount(day: string, step: string): Promise<void> {
 export async function slackCounts(day: string): Promise<Record<string, number>> {
   const d = await load();
   return (d.slack && d.slack[day]) || {};
+}
+// One-time flags (e.g. the 12 invite joins goal alert), kept with the funnel data.
+export async function onceFlag(name: string, mark = false): Promise<boolean> {
+  const d = await load();
+  if (!d.flags) d.flags = {};
+  const had = !!d.flags[name];
+  if (mark && !had) { d.flags[name] = new Date().toISOString(); dirty = true; }
+  return had;
 }
 export async function slackSummaryDone(day: string, mark = false): Promise<boolean> {
   const d = await load();

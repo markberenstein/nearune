@@ -56,7 +56,7 @@ import { buildGetPage } from "./get-page";
 import { buildInvitePage, INVITE_STRINGS } from "./invite-page";
 import { buildHomePage } from "./home-page";
 import { friendJoin, friendStatus, friendCancel, friendBlock, friendSetPush, friendRequeue, friendSeenRoom, friendRoomNotify, friendCancelRoom, type FriendProfile } from "./friend";
-import { recordFunnel, recordLanding, recordTime, recordRoomUse, isValidFunnelDevice, isFunnelStep, bumpSlackCount, slackCounts, slackSummaryDone } from "./funnel";
+import { recordFunnel, recordLanding, recordTime, recordRoomUse, isValidFunnelDevice, isFunnelStep, bumpSlackCount, slackCounts, slackSummaryDone, onceFlag } from "./funnel";
 import { startQaSchedule, lastQaReport, runQa, roomQaOnce } from "./qa";
 const tzBackfillAt = new Map<string, number>();
 import { sendPush, pushConfigured, vapidPublicKey, anyPushConfigured, setBadgeResolver } from "./push";
@@ -256,7 +256,16 @@ function notifyInviteEvent(room: string, step: string, st: any, extra: string): 
   const text = what + ". Room " + room + (waited ? ", " + waited + " after the invite was sent" : "") + ".";
   console.log("[invite-event] room=" + room + " step=" + step + (extra ? " " + JSON.stringify(extra) : ""));
   if (step === "opened") slackFunnel("OPENED", text + " · " + nowPT());
-  if (step === "joined") slackFunnel("JOINED", text + " · " + nowPT());
+  if (step === "joined") {
+    inviteJoinCount().then((n) => {
+      slackFunnel("JOINED", text + " Invite joins since the fix: " + n + " of " + INVITE_GOAL + " · " + nowPT());
+      if (n >= INVITE_GOAL) onceFlag("inviteGoal" + INVITE_GOAL).then((had) => {
+        if (had) return;
+        onceFlag("inviteGoal" + INVITE_GOAL, true).catch(() => {});
+        slackFunnel("SUMMARY", ":trophy: *Goal reached:* " + n + " people have joined from an invite since the fix (Nov 26). Time for the marketing blitz. · " + nowPT());
+      }).catch(() => {});
+    }).catch(() => slackFunnel("JOINED", text + " · " + nowPT()));
+  }
   const hook = Bun.env.SLACK_WEBHOOK_URL;
   if (!hook) return;
   fetch(hook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) })
@@ -3517,6 +3526,23 @@ setInterval(numberRooms, 60 * 60 * 1000);
 // for the daily cap and the "N new rooms today" Slack note.
 // Morning summary for #nearune-daily-summary: yesterday's count for every
 // step, plus how many rooms came back on day 2 and day 7.
+// Marketing blitz goal (Mark, Nov 28): 12 people who joined a room from an
+// invite, counting rooms created since the tracking fix (Nov 26, 7:56 PM PT).
+// Make a friend matches and test/reviewer rooms don't count.
+const INVITE_GOAL = 12;
+const INVITE_GOAL_SINCE = Date.parse("2026-11-27T03:56:00Z");
+async function inviteJoinCount(): Promise<number> {
+  let n = 0;
+  for (const id of await listRoomIds()) {
+    let st: any; try { st = await loadState(id); } catch { continue; }
+    if (!st || st.origin === "friend" || !st.createdAt || Date.parse(st.createdAt) < INVITE_GOAL_SINCE) continue;
+    const ps = (["mark", "nikita"] as const).map((k) => st.people && st.people[k]).filter((p: any) => p && p.confirmed);
+    if (ps.length < 2) continue;
+    if (ps.some((p: any) => /^(test|reviewer)\b/i.test(String(p.name || "").trim()))) continue;
+    n++;
+  }
+  return n;
+}
 async function slackDailySummary(): Promise<void> {
   try {
     if (!Bun.env.SLACK_SUMMARY_WEBHOOK_URL) return;
@@ -3553,6 +3579,7 @@ async function slackDailySummary(): Promise<void> {
       "Matched (Get matched): " + n("MATCHED"),
       "Came back on day 2: " + (d2 ? d2Back + " of " + d2 + " rooms" : "no rooms to check"),
       "Came back on day 7: " + (d7 ? d7Back + " of " + d7 + " rooms" : "no rooms to check"),
+      ":dart: Invite joins since the fix: " + (await inviteJoinCount()) + " of " + INVITE_GOAL + " (marketing blitz goal)",
     ];
     slackFunnel("SUMMARY", lines.join("\n"));
   } catch (err) {

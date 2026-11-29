@@ -35,7 +35,6 @@ export const INVITE_STRINGS = [
   "No password, no phone number, and it's free. Your answers are shared only with {0}. Leave anytime.",
   "No password, no phone number, and it's free. Your answers are shared only with the person who invited you. Leave anytime.",
   "Privacy",
-  "Made in San Francisco, California",
 ];
 type Tr = Record<string, string>;
 function T(tr: Tr | undefined, en: string, who?: string): string {
@@ -153,7 +152,7 @@ body{margin:0;background:var(--cream);color:var(--ink);font-family:'Manrope',sys
     <a class="badge" href="${esc(appStoreUrl)}" aria-label="Download Nearune on the App Store"><img src="/app-store-badge.png" alt="Download on the App Store"></a>
     <a class="badge2" href="https://play.google.com/store/apps/details?id=com.nearune.app" aria-label="Get Nearune on Google Play"><img src="/google-play-badge.svg" alt="Get it on Google Play"></a>
   </div>
-  <div class="foot"><a href="/privacy">${esc(T(tr, "Privacy"))}</a> &middot; ${esc(T(tr, "Made in San Francisco, California"))}</div>
+  <div class="foot"><a href="/privacy">${esc(T(tr, "Privacy"))}</a></div>
 </main>
 <script>
 try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) location.replace(${JSON.stringify(opts.dest).replace(/</g, "\\u003c")}); } catch (e) {}

@@ -1743,8 +1743,12 @@ const RAW = String.raw`<!doctype html>
       : awaitingPartner
       ? t("Turn these on and we'll let you know the moment they accept your invite — plus a daily nudge whenever today's question is ready.")
       : t("Nearune can let you know when today's question is ready, so neither of you misses a day.");
+    // Just joined from someone's invite (Mark, Nov 29): still ask right away
+    // (we need it to reach them), but make it about the person, not the app.
+    var joinedFirst = !awaitingPartner && state && state.origin !== "friend" && viewerKey ? String((state.people && state.people[otherKeyOf(viewerKey)] && state.people[otherKeyOf(viewerKey)].name) || "").split(" ")[0] : "";
+    if (joinedFirst) body = tTemplate("We'll let you know when {name} answers and when tomorrow's question is ready.", { name: joinedFirst });
     var card = h("div", { class: "picker-card" }, [
-      h("h2", { text: t("Want a daily reminder?") }),
+      h("h2", { text: joinedFirst ? tTemplate("Know when {name} answers?", { name: joinedFirst }) : t("Want a daily reminder?") }),
       h("p", { text: body })
     ]);
     if (pushError) card.appendChild(h("p", { class: "puzzle-guess-note", text: pushError }));
@@ -5628,11 +5632,7 @@ const RAW = String.raw`<!doctype html>
       // isPushPromptDismissed() is set the first time this is answered,
       // either way, so it never shows again to THIS person; the persistent
       // pushToggleRow link further down stays as the ongoing way back in.
-      // Someone who just joined from an invite (Mark, Nov 29): don't ask for
-      // notifications the moment they arrive, before they've seen anything.
-      // Ask after their first answer, when a daily reminder makes sense.
-      var invitedNoAnswerYet = otherConfirmedYet && state.origin !== "friend" && !Object.keys(state.answers || {}).some(function (d) { var x = state.answers[d]; return x && x[viewerKey] && x[viewerKey].text; });
-      if (pushSupported() && pushState === "off" && !isPushPromptDismissed() && !invitedNoAnswerYet) {
+      if (pushSupported() && pushState === "off" && !isPushPromptDismissed()) {
         app.appendChild(pushPromptDialog(!otherConfirmedYet)); return;
       }
 

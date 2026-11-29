@@ -3484,6 +3484,36 @@ async function sendOneReminder(): Promise<void> {
   } catch (e) { console.error("[one-reminder] failed", e); }
 }
 setTimeout(sendOneReminder, 90 * 1000);
+// Second one (Mark approved, Nov 29): Monday Nov 30 from 10am Lisbon, in
+// Portuguese, about the easier invite page. It takes the place of the
+// scheduled day-2 reminder (so they don't get two that day); the last-day
+// one still goes.
+const ONE_REMINDER2_FILE = "alert-kindlantern68-2026-11-30.json";
+async function sendOneReminder2(): Promise<void> {
+  try {
+    if (Date.now() < Date.parse("2026-11-30T10:00:00Z")) return;
+    if (await readSideFile(ONE_REMINDER2_FILE)) return;
+    const rid = "kindlantern68";
+    const st: any = await loadState(rid);
+    const pending = st && !st.closed && st.pendingInvite ? (["mark", "nikita"] as PersonKey[]).find((k) => st.pendingInvite[k] && st.pendingInvite[k].token && inviteLive(st.pendingInvite[k]) && !(st.people && st.people[k] && st.people[k].confirmed)) : undefined;
+    if (!pending) { await writeSideFile(ONE_REMINDER2_FILE, JSON.stringify({ at: new Date().toISOString(), result: "skipped: friend joined or invite expired" })); console.log("[one-reminder2] skipped"); return; }
+    const inviter: PersonKey = pending === "mark" ? "nikita" : "mark";
+    const me = st.people && st.people[inviter];
+    const h = localHour(me && me.tz);
+    if (h < 9 || h >= 21) return;
+    const sub: any = st.pushSubs && st.pushSubs[inviter];
+    let result = "no notifications on";
+    if (sub) {
+      const res = await sendPush(sub, { title: "O seu convite ficou ainda mais fácil de aceitar", body: "O seu amigo pode entrar diretamente no browser, sem descarregar nada. Lembre-o de tocar no link.", tag: "invite-nudge", url: "/r/" + rid + "/?resend=1", badge: 1, lang: "en" } as any);
+      result = res.ok ? "push sent" : "push failed";
+      const tok = st.pendingInvite[pending].token;
+      if (res.ok) await saveState(rid, (s: any) => { if (s.inviteNudgeToken === tok && (s.inviteNudgeCount || 0) < 2) s.inviteNudgeCount = 2; });
+    }
+    await writeSideFile(ONE_REMINDER2_FILE, JSON.stringify({ at: new Date().toISOString(), result }));
+    console.log("[one-reminder2] room " + rid + " " + result);
+  } catch (e) { console.error("[one-reminder2] failed", e); }
+}
+setInterval(sendOneReminder2, 15 * 60 * 1000);
 setInterval(sendOneReminder, 30 * 60 * 1000);
 setTimeout(sendResendAlert, 2 * 60 * 1000);
 setInterval(sendResendAlert, 60 * 60 * 1000);

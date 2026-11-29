@@ -1,3 +1,4 @@
+import { uiTranslateBatch } from "./ui-translate";
 // Nearune — Bun HTTP server. Room-scoped: "/" is the original room (same
 // as the single-file version always was), "/r/<roomId>" is any other room,
 // and "/new" lets anyone spin up a fresh private room for themselves.
@@ -526,18 +527,22 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         // Plain language code ("fr", not "fr-ma") so every visitor shares the
         // same cached translations; Chinese and Portuguese keep their variant.
         iLang = base0 === "zh" || base0 === "pt" ? iLang : base0;
-        const base = "";
-        // Wait at most ~2.5s; anything not back by then stays in English.
+        // Portuguese from a phone in Portugal reads European Portuguese.
+        if (iLang === "pt") {
+          const place = await Promise.race([approxCity(clientIp(req, server)).catch(() => ""), new Promise<string>((r) => setTimeout(() => r(""), 1200))]);
+          if (/Portugal$/i.test(place)) iLang = "pt-PT";
+        }
+        if (iLang === "pt-pt") iLang = "pt-PT";
+        if (iLang === "pt-br") iLang = "pt";
+        // App wording via Claude with the glossary (kept for good, so it's
+        // instant after the first visitor). Wait at most ~4s; anything not
+        // back by then stays in English. Lines that lost the name slot are
+        // never used (uiTranslateBatch hands back English for those).
         await Promise.race([
-          Promise.all(want.map(async (en) => {
-            try {
-              const r = await resolveTranslation(en, iLang, base);
-              const out = (r && r.translated) || "";
-              // Keep the inviter's name slot; drop a translation that lost it.
-              if (out && (!en.includes("{0}") || out.includes("{0}"))) iTr[en] = out;
-            } catch {}
-          })),
-          new Promise((r) => setTimeout(r, 2500)),
+          uiTranslateBatch(want, iLang).then((outs) => {
+            want.forEach((en, i) => { const out = outs[i]; if (out && out !== en && (!en.includes("{0}") || out.includes("{0}"))) iTr[en] = out; });
+          }).catch(() => {}),
+          new Promise((r) => setTimeout(r, 4000)),
         ]);
       }
       console.log("[invite-page] room=" + sRoom + " lang=" + iLang + " translated=" + Object.keys(iTr).length);
@@ -2184,6 +2189,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         const invitedHandle = s.pendingInvite && s.pendingInvite[who!] && s.pendingInvite[who!]!.instagram;
         s.people[who!] = { name, location, language, tz: tz || undefined, confirmed: true, ...(invitedHandle ? { instagram: invitedHandle } : {}) };
         if (s.pendingInvite) delete s.pendingInvite[who!];
+        (s as any).joinedByInvite = new Date().toISOString();
       });
       console.log("[invite-accepted] room=" + (roomId || "main") + " who=" + who);
       try { notifyInviteEvent(roomId || "main", "joined", { ...state, pendingInvite: { [who!]: { token } } }, name); } catch {}
@@ -2878,6 +2884,12 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const altRaw = typeof body?.alt === "string" ? body.alt : "";
       const alt = langCodeRe.test(altRaw) ? altRaw : "";
       const texts: string[] = Array.isArray(body?.texts) ? body.texts.slice(0, 50).map((x: unknown) => (typeof x === "string" ? x.slice(0, 4000) : "")) : [];
+      // App wording (buttons, labels): Claude with a glossary, kept for good.
+      if (body?.ui === true && target !== "en" && !alt.startsWith("gib") && target !== "gib" && target !== "tlh") {
+        const tr = await uiTranslateBatch(texts, target);
+        console.log("[translate-batch] ui target=" + target + " n=" + texts.length + " ok=" + tr.filter(Boolean).length);
+        return json({ translated: tr });
+      }
       const out: string[] = new Array(texts.length).fill("");
       let next = 0, ok = 0;
       const worker = async () => {
@@ -3574,14 +3586,21 @@ const INVITE_GOAL = 12;
 const INVITE_GOAL_SINCE = Date.parse("2026-11-27T03:56:00Z");
 async function inviteJoinCount(): Promise<number> {
   let n = 0;
+  const ids: string[] = [];
   for (const id of await listRoomIds()) {
     let st: any; try { st = await loadState(id); } catch { continue; }
     if (!st || st.origin === "friend" || !st.createdAt || Date.parse(st.createdAt) < INVITE_GOAL_SINCE) continue;
     const ps = (["mark", "nikita"] as const).map((k) => st.people && st.people[k]).filter((p: any) => p && p.confirmed);
     if (ps.length < 2) continue;
     if (ps.some((p: any) => /^(test|reviewer)\b/i.test(String(p.name || "").trim()))) continue;
+    // Only rooms where the second person really came in through an invite
+    // (marked on join from now on; earlier rooms: the inviter made an invite).
+    const f = st.funnel || {};
+    if (!st.joinedByInvite && !(f.invite_link_made || f.invite_shared || f.invite_sent)) continue;
     n++;
+    ids.push(id);
   }
+  console.log("[invite-goal] " + n + " of " + INVITE_GOAL + ": " + ids.join(", "));
   return n;
 }
 async function slackDailySummary(): Promise<void> {

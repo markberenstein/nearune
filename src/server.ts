@@ -8,6 +8,7 @@ import { screenText } from "./moderation";
 import { startStatsSchedule, refreshStats } from "./stats";
 import { isPerson, type PersonKey, type State } from "./types";
 import {
+  observeStates,
   loadState,
   saveState,
   createRoom,
@@ -60,7 +61,7 @@ import { friendJoin, friendStatus, friendCancel, friendBlock, friendSetPush, fri
 import { recordFunnel, recordLanding, recordTime, recordRoomUse, isValidFunnelDevice, isFunnelStep, bumpSlackCount, slackCounts, slackSummaryDone, onceFlag } from "./funnel";
 import { startQaSchedule, lastQaReport, runQa, roomQaOnce } from "./qa";
 const tzBackfillAt = new Map<string, number>();
-import { sendPush, pushConfigured, vapidPublicKey, anyPushConfigured, setBadgeResolver } from "./push";
+import { sendPush, pushConfigured, vapidPublicKey, anyPushConfigured, setBadgeResolver, rememberPushLang } from "./push";
 // Deferred invites: network -> invite destination for 48 hours (see
 // /api/deferred-invite). Saved so an app update doesn't drop them; the
 // network address itself is never stored, only a one-way hash of it.
@@ -208,6 +209,17 @@ function slackPost(text: string, tag: string): void {
 }
 const resendSlackSent = new Set<string>();
 const shoutSlackSent = new Set<string>();
+// Notifications go out in each person's own language: match every push
+// subscription to its person's language as rooms load and save.
+observeStates((st: any) => {
+  const subs = st && st.pushSubs; if (!subs) return;
+  for (const k of Object.keys(subs)) {
+    const p = st.people && st.people[k];
+    let code = p && p.language ? langCodeForName(String(p.language)) : null;
+    if (code === "pt" && /Portugal$/i.test(String((p && p.location) || ""))) code = "pt-PT";
+    rememberPushLang(subs[k], code);
+  }
+});
 // Make a friend rooms start limited (no photos, puzzle or links) until both
 // people choose Become friends.
 const FRIENDS_AFTER_DAYS = 3;

@@ -48,11 +48,97 @@ function checkSecret(url: URL): boolean {
   return !!ADMIN_SECRET && url.searchParams.get("secret") === ADMIN_SECRET;
 }
 
+// Rooms and Analytics both need a summary of every room. Reading them one at a
+// time from storage made each tab click take about half a minute, so they are
+// read several at a time, and the result is reused for 30 seconds (any change
+// made from this site clears it right away).
+let summaryCache: { at: number; list: AdminRoomSummary[] } | null = null;
+let summaryLoading: Promise<AdminRoomSummary[]> | null = null;
+async function loadRoomSummaries(): Promise<AdminRoomSummary[]> {
+  if (summaryCache && Date.now() - summaryCache.at < 30_000) return summaryCache.list;
+  if (summaryLoading) return summaryLoading;
+  summaryLoading = (async () => {
+    const ids = await listRoomIds();
+    const out: (AdminRoomSummary | null)[] = new Array(ids.length).fill(null);
+    let next = 0;
+    async function worker() {
+      while (next < ids.length) {
+        const i = next++;
+        const id = ids[i];
+        try {
+          out[i] = await summarizeRoom(id);
+        } catch (err) {
+          console.error("[admin] failed to load room " + id, err);
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: 8 }, () => worker()));
+    const list = out.filter((r): r is AdminRoomSummary => !!r);
+    summaryCache = { at: Date.now(), list };
+    return list;
+  })().finally(() => { summaryLoading = null; });
+  return summaryLoading;
+}
+async function summarizeRoom(id: string): Promise<AdminRoomSummary> {
+  dropCachedState(id);
+  const state = await loadState(id);
+  const people = await Promise.all((["mark", "nikita"] as PersonKey[])
+    .filter((k) => !!state.people?.[k])
+    .map(async (k) => ({ who: k as string, name: state.people![k]!.name, confirmed: state.people![k]!.confirmed, location: await adminPlaceLabel(state.people![k]!.location || ""), tz: state.people![k]!.tz || "", seenFrom: (state.people![k] as any).seenFrom || null, homeSeenAt: (state.people![k] as any).homeSeenAt || null })));
+  const answerKeys = Object.keys(state.answers).sort();
+  const lastActive = answerKeys.length > 0 ? answerKeys[answerKeys.length - 1] : null;
+  const pushCount = (["mark", "nikita"] as PersonKey[]).filter((k) => !!state.pushSubs?.[k]).length;
+  const sAny: any = state;
+  const nhieHist = (sAny.nhie && Array.isArray(sAny.nhie.history)) ? sAny.nhie.history : [];
+  const nhieRounds = nhieHist.filter((r: any) => r && r.votes && r.votes.mark && r.votes.nikita).length
+    + (sAny.nhie && sAny.nhie.votes && sAny.nhie.votes.mark && sAny.nhie.votes.nikita ? 1 : 0);
+  const features = {
+    voice: (["mark", "nikita"] as PersonKey[]).filter((k) => !!(state.people?.[k] as any)?.voiceId).length,
+    puzzlePhotos: Math.max(Number(sAny.puzzleQueueTotal) || 0, (sAny.puzzleCurrentId ? 1 : 0) + (Number(sAny.puzzleSolvedCount) || 0)),
+    puzzleSolved: Number(sAny.puzzleSolvedCount) || 0,
+    nhieRounds,
+    photos: (["mark", "nikita"] as PersonKey[]).filter((k) => !!(state.people?.[k] as any)?.photoAt).length,
+  };
+  return ({
+    roomId: id,
+    roomName: state.roomName || undefined,
+    roomNo: (state as any).roomNo || undefined,
+    createdAt: state.createdAt || null,
+    people,
+    via: state.createdVia || null,
+    lastActive,
+    daysAnswered: answerKeys.length,
+    bothDays: answerKeys.filter((d) => { const a: any = state.answers[d]; return !!(a && a.mark && a.mark.text && a.nikita && a.nikita.text); }).length,
+    pushCount,
+    features,
+    friend: state.origin === "friend",
+    reported: !!state.reported,
+    closed: !!state.closed,
+    flagged: (state.flags || []).length,
+    adminJoin: state.origin === "friend" && state.friendDevices?.mark === "admin" && !state.closed && !state.people?.mark && state.pendingInvite?.mark?.token
+      ? "/j/" + id + "/" + state.pendingInvite.mark.token : undefined,
+    invite: (() => {
+      const fn: any = (state as any).funnel || {};
+      const sentTimes = [fn.invite_shared, fn.invite_emailed].filter((t) => typeof t === "string" && isFinite(Date.parse(t))).sort();
+      const conf = (["mark", "nikita"] as PersonKey[]).filter((k) => state.people?.[k]?.confirmed);
+      const joins = conf.map((k) => (state.people![k] as any).joinedAt).filter((t: any) => typeof t === "string" && isFinite(Date.parse(t))).sort();
+      const bothJoined = conf.length === 2;
+      const via = Object.keys(fn).filter((k) => k.startsWith("invite_via_")).map((k) => k.slice(11)).join(", ") || null;
+      const reach = fn.reach_yes ? "yes" : fn.reach_unsure ? "unsure" : fn.reach_notsent ? "notsent" : null;
+      return { sentAt: sentTimes[0] || null, acceptedAt: bothJoined && joins.length ? joins[joins.length - 1] : null, bothJoined, via, reach };
+    })(),
+    remindable: (["mark", "nikita"] as PersonKey[])
+      .filter((k) => state.people?.[k] && state.people[k]!.emailVerified === false && !!state.pendingConfirm?.[k]?.email)
+      .map((k) => ({ who: k, name: state.people![k]!.name, reminders: state.pendingConfirm![k]!.reminders || 0, remindedAt: state.pendingConfirm![k]!.remindedAt || null })),
+  });
+}
+
 Bun.serve({
   port: PORT,
   idleTimeout: 200,
   async fetch(req) {
     const url = new URL(req.url);
+    if (req.method !== "GET") summaryCache = null;
 
     if (req.method === "GET" && url.pathname === "/healthz") {
       return new Response("ok");
@@ -112,65 +198,7 @@ Bun.serve({
 
     if (req.method === "GET" && (url.pathname === "/rooms" || url.pathname === "/analytics")) {
       if (!checkSecret(url)) return new Response("Not found", { status: 404 });
-      const ids = await listRoomIds();
-      const summaries: AdminRoomSummary[] = [];
-      for (const id of ids) {
-        try {
-          dropCachedState(id);
-          const state = await loadState(id);
-          const people = await Promise.all((["mark", "nikita"] as PersonKey[])
-            .filter((k) => !!state.people?.[k])
-            .map(async (k) => ({ who: k as string, name: state.people![k]!.name, confirmed: state.people![k]!.confirmed, location: await adminPlaceLabel(state.people![k]!.location || ""), tz: state.people![k]!.tz || "", seenFrom: (state.people![k] as any).seenFrom || null, homeSeenAt: (state.people![k] as any).homeSeenAt || null })));
-          const answerKeys = Object.keys(state.answers).sort();
-          const lastActive = answerKeys.length > 0 ? answerKeys[answerKeys.length - 1] : null;
-          const pushCount = (["mark", "nikita"] as PersonKey[]).filter((k) => !!state.pushSubs?.[k]).length;
-          const sAny: any = state;
-          const nhieHist = (sAny.nhie && Array.isArray(sAny.nhie.history)) ? sAny.nhie.history : [];
-          const nhieRounds = nhieHist.filter((r: any) => r && r.votes && r.votes.mark && r.votes.nikita).length
-            + (sAny.nhie && sAny.nhie.votes && sAny.nhie.votes.mark && sAny.nhie.votes.nikita ? 1 : 0);
-          const features = {
-            voice: (["mark", "nikita"] as PersonKey[]).filter((k) => !!(state.people?.[k] as any)?.voiceId).length,
-            puzzlePhotos: Math.max(Number(sAny.puzzleQueueTotal) || 0, (sAny.puzzleCurrentId ? 1 : 0) + (Number(sAny.puzzleSolvedCount) || 0)),
-            puzzleSolved: Number(sAny.puzzleSolvedCount) || 0,
-            nhieRounds,
-            photos: (["mark", "nikita"] as PersonKey[]).filter((k) => !!(state.people?.[k] as any)?.photoAt).length,
-          };
-          summaries.push({
-            roomId: id,
-            roomName: state.roomName || undefined,
-            roomNo: (state as any).roomNo || undefined,
-            createdAt: state.createdAt || null,
-            people,
-            via: state.createdVia || null,
-            lastActive,
-            daysAnswered: answerKeys.length,
-            bothDays: answerKeys.filter((d) => { const a: any = state.answers[d]; return !!(a && a.mark && a.mark.text && a.nikita && a.nikita.text); }).length,
-            pushCount,
-            features,
-            friend: state.origin === "friend",
-            reported: !!state.reported,
-            closed: !!state.closed,
-            flagged: (state.flags || []).length,
-            adminJoin: state.origin === "friend" && state.friendDevices?.mark === "admin" && !state.closed && !state.people?.mark && state.pendingInvite?.mark?.token
-              ? "/j/" + id + "/" + state.pendingInvite.mark.token : undefined,
-            invite: (() => {
-              const fn: any = (state as any).funnel || {};
-              const sentTimes = [fn.invite_shared, fn.invite_emailed].filter((t) => typeof t === "string" && isFinite(Date.parse(t))).sort();
-              const conf = (["mark", "nikita"] as PersonKey[]).filter((k) => state.people?.[k]?.confirmed);
-              const joins = conf.map((k) => (state.people![k] as any).joinedAt).filter((t: any) => typeof t === "string" && isFinite(Date.parse(t))).sort();
-              const bothJoined = conf.length === 2;
-              const via = Object.keys(fn).filter((k) => k.startsWith("invite_via_")).map((k) => k.slice(11)).join(", ") || null;
-              const reach = fn.reach_yes ? "yes" : fn.reach_unsure ? "unsure" : fn.reach_notsent ? "notsent" : null;
-              return { sentAt: sentTimes[0] || null, acceptedAt: bothJoined && joins.length ? joins[joins.length - 1] : null, bothJoined, via, reach };
-            })(),
-            remindable: (["mark", "nikita"] as PersonKey[])
-              .filter((k) => state.people?.[k] && state.people[k]!.emailVerified === false && !!state.pendingConfirm?.[k]?.email)
-              .map((k) => ({ who: k, name: state.people![k]!.name, reminders: state.pendingConfirm![k]!.reminders || 0, remindedAt: state.pendingConfirm![k]!.remindedAt || null })),
-          });
-        } catch (err) {
-          console.error("[admin] failed to load room " + id, err);
-        }
-      }
+      const summaries: AdminRoomSummary[] = (await loadRoomSummaries()).slice();
       summaries.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
       if (url.pathname === "/analytics") {
         const fdays = [7, 30, 90].includes(Number(url.searchParams.get("fdays"))) ? Number(url.searchParams.get("fdays")) : 7;

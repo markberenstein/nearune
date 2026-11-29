@@ -3423,6 +3423,36 @@ async function sendResendAlert(): Promise<void> {
     console.error("[resend-alert] failed", e);
   }
 }
+// One extra reminder (Mark approved, Nov 29): room kindlantern68's friend in
+// Portugal opened the invite and reached the join form but didn't finish.
+// One push to the inviter, in Portuguese, once (side file), 9am-9pm their
+// time, only while the friend still hasn't joined and the invite is live.
+const ONE_REMINDER_FILE = "alert-kindlantern68-2026-11-29.json";
+async function sendOneReminder(): Promise<void> {
+  try {
+    if (await readSideFile(ONE_REMINDER_FILE)) return;
+    const rid = "kindlantern68";
+    const st: any = await loadState(rid);
+    if (!st || st.closed || !st.pendingInvite) { await writeSideFile(ONE_REMINDER_FILE, JSON.stringify({ at: new Date().toISOString(), result: "skipped: no pending invite" })); return; }
+    const pending = (["mark", "nikita"] as PersonKey[]).find((k) => st.pendingInvite[k] && st.pendingInvite[k].token && inviteLive(st.pendingInvite[k]) && !(st.people && st.people[k] && st.people[k].confirmed));
+    if (!pending) { await writeSideFile(ONE_REMINDER_FILE, JSON.stringify({ at: new Date().toISOString(), result: "skipped: friend joined or invite expired" })); return; }
+    const inviter: PersonKey = pending === "mark" ? "nikita" : "mark";
+    const me = st.people && st.people[inviter];
+    const h = localHour(me && me.tz);
+    if (h < 9 || h >= 21) return;
+    const sub: any = st.pushSubs && st.pushSubs[inviter];
+    let result = "no notifications on";
+    if (sub) {
+      // Already Portuguese (written for this person): lang "en" skips re-translation.
+      const res = await sendPush(sub, { title: "O seu convite ainda está à espera", body: "Envie uma mensagem ao seu amigo a pedir para tocar no link do convite. Entrar demora menos de um minuto.", tag: "invite-nudge", url: "/r/" + rid + "/?resend=1", badge: 1, lang: "en" } as any);
+      result = res.ok ? "push sent" : "push failed";
+    }
+    await writeSideFile(ONE_REMINDER_FILE, JSON.stringify({ at: new Date().toISOString(), result }));
+    console.log("[one-reminder] room " + rid + " " + result);
+  } catch (e) { console.error("[one-reminder] failed", e); }
+}
+setTimeout(sendOneReminder, 90 * 1000);
+setInterval(sendOneReminder, 30 * 60 * 1000);
 setTimeout(sendResendAlert, 2 * 60 * 1000);
 setInterval(sendResendAlert, 60 * 60 * 1000);
 setTimeout(sweepFriendNoShows, 3 * 60 * 1000);

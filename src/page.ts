@@ -325,6 +325,11 @@ const RAW = String.raw`<!doctype html>
   .comment-send { background: var(--accent-ink); color: #fff; border: none; border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; flex: none; }
   .comment-send:disabled, .comment-form input:disabled { opacity: 0.55; }
 
+  .friend-ask-t { font-weight: 800; font-size: 1.05rem; margin: 0 0 6px; }
+  .friend-ask-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .friend-ask-row .picker-btn { flex: 1; }
+  .friend-ask-row .picker-btn.friend-yes { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .friend-ask-inline { margin: 4px 0 10px; }
   .share-card { text-align: center; }
   .share-prev { width: 100%; max-width: 260px; border-radius: 16px; margin: 6px auto 10px; display: block; box-shadow: 0 6px 18px rgba(120,60,30,0.15); }
   .share-msg { font-size: 0.92rem; opacity: 0.8; margin: 0 0 12px; }
@@ -3454,7 +3459,7 @@ const RAW = String.raw`<!doctype html>
     // No picture in play (none loaded yet, or the last one is finished with
     // nothing queued): a red "+" so someone adds photos.
     var noPhoto = !!state && (!state.puzzleCurrentId || ((state.puzzleSolved || unlocked >= PUZZLE_TOTAL) && puzzleQueueRemaining() === 0));
-    if (!(state && state.origin === "friend")) tabs.push(mk("puzzle", "🧩", "Puzzle", noPhoto ? "1" : unlocked + "/" + PUZZLE_TOTAL));
+    if (!friendLimited()) tabs.push(mk("puzzle", "🧩", "Puzzle", noPhoto ? "1" : unlocked + "/" + PUZZLE_TOTAL));
     // Red "1" on the tab when your partner has answered this round and you
     // haven't yet. No push notification; just the dot in the app.
     var nh = state && state.nhie;
@@ -5224,6 +5229,62 @@ const RAW = String.raw`<!doctype html>
   function friendFeaturesNote() {
     return h("p", { class: "puzzle-guess-note", style: "margin: 0 0 8px;", text: t("Rooms with someone you know also have the photo puzzle, photo and video sharing, and shared links.") });
   }
+  // Become friends (Mark, Nov 28): after 3 days of both answering, either
+  // person can ask; when the other says yes, photos, the photo puzzle and
+  // links turn on for both. Until then the room stays limited.
+  var FRIENDS_AFTER_DAYS = 3;
+  function friendLimited() { return !!(state && state.origin === "friend" && !state.friendsAt); }
+  function daysBothAnswered() {
+    var a = (state && state.answers) || {}, n = 0;
+    Object.keys(a).forEach(function (d) { var x = a[d]; if (x && x.mark && x.mark.text && x.nikita && x.nikita.text) n++; });
+    return n;
+  }
+  var friendBusy = false;
+  function sayFriends(yes) {
+    if (friendBusy) return;
+    friendBusy = true;
+    api("/api/become-friends", { who: viewerKey, yes: yes })
+      .then(function () { friendBusy = false; renderApp(); })
+      .catch(function () { friendBusy = false; try { window.alert(t("Couldn't do that. Please try again.")); } catch (e) {} });
+  }
+  function friendAskDismissKey() { return "nearuneFriendAsk:" + (ROOM || "main"); }
+  // top: the card above today's question (only when there's something to do).
+  function becomeFriendsBlock(top) {
+    if (!state || state.origin !== "friend" || state.friendsAt || state.closed || state.friendWaiting || !viewerKey || !isConfirmedKey(viewerKey)) return null;
+    var other = otherKeyOf(viewerKey), name = personName(other), n = daysBothAnswered();
+    var req = state.friendRequest;
+    var box = h("div", { class: top ? "card friend-ask" : "friend-ask-inline" });
+    var row = h("div", { class: "friend-ask-row" });
+    function b(text, cls, fn) { var x = h("button", { type: "button", class: cls, text: text }); x.addEventListener("click", fn); return x; }
+    if (req && req.by === other) {
+      box.appendChild(h("p", { class: "friend-ask-t", text: "\uD83E\uDD1D " + tTemplate("{name} wants to become friends", { name: name }) }));
+      box.appendChild(h("p", { class: "puzzle-guess-note", style: "margin:0 0 10px;", text: t("Saying yes turns on photos, the photo puzzle and shared links for both of you. You can still report or leave at any time.") }));
+      row.appendChild(b(t("Become friends"), "picker-btn friend-yes", function () { sayFriends(true); }));
+      row.appendChild(b(t("Not now"), "picker-btn", function () { sayFriends(false); }));
+      box.appendChild(row);
+      return box;
+    }
+    if (req && req.by === viewerKey) {
+      if (top) return null;
+      box.appendChild(h("p", { class: "puzzle-guess-note", style: "margin:0 0 6px;", text: tTemplate("You asked {name} to become friends. Waiting for them to say yes.", { name: name }) }));
+      row.appendChild(b(t("Cancel request"), "switch-link", function () { sayFriends(false); }));
+      box.appendChild(row);
+      return box;
+    }
+    if (n < FRIENDS_AFTER_DAYS) {
+      if (top) return null;
+      box.appendChild(h("p", { class: "puzzle-guess-note", style: "margin:0 0 8px;", text: tTemplate("After {n} days of answering together, you can become friends and turn on photos, the photo puzzle and links.", { n: String(FRIENDS_AFTER_DAYS) }) + " (" + Math.min(n, FRIENDS_AFTER_DAYS) + "/" + FRIENDS_AFTER_DAYS + ")" }));
+      return box;
+    }
+    if (top) { try { if (localStorage.getItem(friendAskDismissKey())) return null; } catch (e) {} }
+    box.appendChild(h("p", { class: "friend-ask-t", text: "\uD83E\uDD1D " + tTemplate("Become friends with {name}?", { name: name }) }));
+    box.appendChild(h("p", { class: "puzzle-guess-note", style: "margin:0 0 10px;", text: tTemplate("You've answered together for {n} days. If you both say yes, photos, the photo puzzle and shared links turn on.", { n: String(n) }) }));
+    row.appendChild(b(t("Ask to become friends"), "picker-btn friend-yes", function () { sayFriends(true); }));
+    if (top) row.appendChild(b(t("Not now"), "picker-btn", function () { try { localStorage.setItem(friendAskDismissKey(), "1"); } catch (e) {} renderApp(); }));
+    box.appendChild(row);
+    return box;
+  }
+  function friendAskCard() { return becomeFriendsBlock(true); }
   function friendBanner() {
     if (!state || state.origin !== "friend" || !viewerKey) return null;
     var box = h("div", { class: "card" });
@@ -5235,8 +5296,13 @@ const RAW = String.raw`<!doctype html>
       box.appendChild(h("div", { class: "switch-row" }, [stop]));
       return box;
     }
-    box.appendChild(h("p", { class: "puzzle-guess-note", style: "margin: 0 0 8px;", text: t("You met this person through Make a friend. Be kind and keep personal details private. Photo sharing is off in this room.") }));
-    box.appendChild(friendFeaturesNote());
+    if (state.friendsAt) {
+      box.appendChild(h("p", { class: "puzzle-guess-note", style: "margin: 0 0 8px;", text: tTemplate("You and {name} are friends on Nearune. Photos, the photo puzzle and links are on. Keep being kind, and share personal details only when you're comfortable.", { name: personName(otherKeyOf(viewerKey)) }) }));
+    } else {
+      box.appendChild(h("p", { class: "puzzle-guess-note", style: "margin: 0 0 8px;", text: t("You met this person through Make a friend. Be kind and keep personal details private. Photo sharing is off in this room.") }));
+      var bf = becomeFriendsBlock(false);
+      if (bf) box.appendChild(bf);
+    }
     var row = h("div", { class: "switch-row" });
     // Fixed colors: this row sits in a light card, so the night-sky light link
     // color would make these safety links nearly invisible.
@@ -5538,7 +5604,7 @@ const RAW = String.raw`<!doctype html>
     // Today tab was getting cluttered), with nothing else alongside them.
     // Today and Puzzle stay focused on the question/journal and the puzzle
     // itself, respectively.
-    if (activeTab === "puzzle" && state && state.origin === "friend") activeTab = "today";
+    if (activeTab === "puzzle" && friendLimited()) activeTab = "today";
     if (activeTab === "local") {
       addPart(app, "news", newsLineBlock);
       addPart(app, "music", musicLineBlock);
@@ -5558,6 +5624,7 @@ const RAW = String.raw`<!doctype html>
         // Milestone celebration sits right above today's question, where
         // people already are when they finish answering (Mark, Nov 28).
         addPart(app, "celebrate", celebrateBanner);
+        addPart(app, "friendAsk", friendAskCard);
         addPart(app, "question", questionCard);
         // Streak right under today's answers (the reward for answering),
         // then tomorrow's vote as the next step (Mark, Nov 28).
@@ -6758,7 +6825,7 @@ const RAW = String.raw`<!doctype html>
   }
   function linkCardBlock() {
     if (!viewerKey) return null;
-    if (state && state.origin === "friend") return null;
+    if (friendLimited()) return null;
     var key = viewerKey, otherKey = otherKeyOf(key), partnerName = personName(otherKey);
     var mine = state.people && state.people[key];
     var theirs = state.people && state.people[otherKey];
@@ -6820,8 +6887,8 @@ const RAW = String.raw`<!doctype html>
   }
   function photoCardBlock() {
     if (!viewerKey) return null;
-    // Photo sharing is turned off in "Make a friend" rooms (strangers).
-    if (state && state.origin === "friend") return null;
+    // Photo sharing is off in "Make a friend" rooms until both choose Become friends.
+    if (friendLimited()) return null;
     var key = viewerKey;
     var otherKey = otherKeyOf(key);
     var partnerName = personName(otherKey);

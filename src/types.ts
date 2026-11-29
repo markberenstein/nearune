@@ -217,6 +217,11 @@ export type State = {
   // them in it, so they can answer today's question while we look. True
   // until their match joins (or the admin picks it up).
   friendWaiting?: boolean;
+  // Make a friend -> Become friends (Mark, Nov 28): after 3 days of both
+  // answering, either person can ask; when the other says yes, friendsAt is
+  // set and photos, the photo puzzle and links turn on.
+  friendRequest?: { by: PersonKey; at: string };
+  friendsAt?: string;
   reported?: boolean;
   // Text that tripped the vulgar/NSFW screen (server-only; admin sees the count).
   flags?: { at: string; who: string; kind: string; word: string; excerpt: string }[];

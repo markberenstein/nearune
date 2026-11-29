@@ -207,6 +207,13 @@ function slackPost(text: string, tag: string): void {
 }
 const resendSlackSent = new Set<string>();
 const shoutSlackSent = new Set<string>();
+// Make a friend rooms start limited (no photos, puzzle or links) until both
+// people choose Become friends.
+const FRIENDS_AFTER_DAYS = 3;
+function friendLimited(st: any): boolean { return !!st && st.origin === "friend" && !st.friendsAt; }
+function daysBothAnswered(st: any): number {
+  return Object.values((st && st.answers) || {}).filter((a: any) => a && a.mark && a.mark.text && a.nikita && a.nikita.text).length;
+}
 // Mark's funnel channels (Nov 27): one Slack incoming webhook each, set as
 // Railway variables. A missing variable just skips that channel.
 //   SLACK_LANDING_WEBHOOK_URL  -> #nearune-1-landing-view
@@ -1457,6 +1464,40 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
 
     // Leave a "Make a friend" room, optionally reporting the other person.
     // Ends the room for both, and those two devices are never paired again.
+    // Make a friend -> Become friends. {who, yes}: yes asks (or accepts when
+    // the other person already asked); no cancels or declines.
+    if (req.method === "POST" && restPath === "/api/become-friends") {
+      const body = await readJson(req);
+      const who = body && body.who;
+      if (!isPerson(who)) return json({ error: "invalid" }, { status: 400 });
+      const cur = await loadState(roomId);
+      if (cur.origin !== "friend" || cur.closed || cur.friendWaiting) return json({ error: "not_allowed" }, { status: 400 });
+      if (cur.friendsAt) return json(forClient(cur));
+      const other: PersonKey = who === "mark" ? "nikita" : "mark";
+      if (body.yes !== true) {
+        const st0 = await saveState(roomId, (s) => { delete s.friendRequest; });
+        console.log("[become-friends] room=" + roomId + " " + who + " said not now / cancelled");
+        return json(forClient(st0));
+      }
+      if (daysBothAnswered(cur) < FRIENDS_AFTER_DAYS) return json({ error: "too_soon" }, { status: 409 });
+      const accepting = !!(cur.friendRequest && cur.friendRequest.by === other);
+      const st = await saveState(roomId, (s) => {
+        if (accepting) { s.friendsAt = new Date().toISOString(); delete s.friendRequest; }
+        else s.friendRequest = { by: who, at: new Date().toISOString() };
+      });
+      const me = String((st.people && st.people[who] && st.people[who]!.name) || "Your match");
+      const them = String((st.people && st.people[other] && st.people[other]!.name) || "your match");
+      console.log("[become-friends] room=" + roomId + " " + who + (accepting ? " accepted, now friends" : " asked"));
+      if (accepting) slackFunnel("MATCHED", ":handshake: *Became friends:* " + me + " and " + them + " · room " + roomId + " · " + nowPT());
+      const sub = st.pushSubs && st.pushSubs[other];
+      if (anyPushConfigured && sub) {
+        sendPush(sub, accepting
+          ? { title: "You and " + me + " are friends on Nearune \uD83E\uDD1D", body: "Photos, the photo puzzle and links are on now.", tag: "became-friends", url: "/r/" + roomId + "/" }
+          : { title: me + " wants to become friends \uD83E\uDD1D", body: "Say yes to share photos, the photo puzzle and links.", tag: "friend-request", url: "/r/" + roomId + "/" } as any).catch(() => {});
+      }
+      return json(forClient(st));
+    }
+
     if (req.method === "POST" && restPath === "/api/leave-friend") {
       const body = await readJson(req);
       if (!body) return json({ error: "bad_json" }, { status: 400 });
@@ -2176,7 +2217,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
 
     // The photo puzzle is off in "Make a friend" rooms (strangers).
     if (req.method === "POST" && restPath.startsWith("/api/puzzle-")) {
-      if ((await loadState(roomId)).origin === "friend") return json({ error: "puzzle_disabled" }, { status: 403 });
+      if (friendLimited(await loadState(roomId))) return json({ error: "puzzle_disabled" }, { status: 403 });
     }
 
     if (req.method === "POST" && restPath === "/api/puzzle-batch") {
@@ -2443,7 +2484,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
     // and /api/puzzle-batch above.
     // Photo sharing is off in "Make a friend" rooms (strangers).
     if (req.method === "POST" && (restPath === "/api/photo-upload" || restPath === "/api/photo-caption" || restPath === "/api/video-upload")) {
-      if ((await loadState(roomId)).origin === "friend") return json({ error: "photos_disabled" }, { status: 403 });
+      if (friendLimited(await loadState(roomId))) return json({ error: "photos_disabled" }, { status: 403 });
     }
 
     if (req.method === "POST" && restPath === "/api/photo-upload") {
@@ -2605,7 +2646,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         });
         return json(forClient(st));
       }
-      if ((await loadState(roomId)).origin === "friend") return json({ error: "links_disabled" }, { status: 403 });
+      if (friendLimited(await loadState(roomId))) return json({ error: "links_disabled" }, { status: 403 });
       if (!rateLimit("link-share:" + roomId, 30, HOUR)) return json({ error: "rate_limited" }, { status: 429 });
       let raw = typeof body.url === "string" ? body.url.trim() : "";
       if (raw && !/^[a-z][a-z0-9+.-]*:/i.test(raw)) raw = "https://" + raw;
@@ -3383,7 +3424,7 @@ function ownTodos(st: State, me: PersonKey): number {
   if (!(a && a[me] && a[me]!.text)) n++;
   const votes = (st.nhie && st.nhie.votes) || {};
   if (votes[other] && !votes[me]) n++;
-  if (st.origin !== "friend" && !st.puzzleCurrentId) n++;
+  if (!friendLimited(st) && !st.puzzleCurrentId) n++;
   return n;
 }
 let badgeScan: { at: number; byToken: Map<string, number> } | null = null;

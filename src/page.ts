@@ -2027,23 +2027,24 @@ const RAW = String.raw`<!doctype html>
     }, 300);
   }
 
-  function scheduleTranslate(text, target, alt) {
+  function scheduleTranslate(text, target, alt, ui) {
     if (!target) return;
     var key = target + "|" + (alt || "") + "::" + text;
     if (translationCache.hasOwnProperty(key) || translationPending[key]) return;
     translationPending[key] = true;
+    if (ui) uiTrKeys[key] = true;
     // Batched: every string a screen needs goes in one request (per language)
     // instead of dozens. Dozens of slow separate calls used up the phone's
     // few connections and held up taps like "Save my answer".
-    trQueue.push({ key: key, text: text, target: target, alt: alt || "" });
+    trQueue.push({ key: key, text: text, target: target, alt: alt || "", ui: !!uiTrKeys[key] });
     if (!trFlushTimer) trFlushTimer = setTimeout(flushTranslateQueue, 60);
   }
-  var trQueue = [], trFlushTimer = null;
+  var trQueue = [], trFlushTimer = null, uiTrKeys = {};
   function flushTranslateQueue() {
     trFlushTimer = null;
     var items = trQueue; trQueue = [];
     var groups = {};
-    items.forEach(function (it) { var g = it.target + "|" + it.alt; (groups[g] = groups[g] || []).push(it); });
+    items.forEach(function (it) { var g = it.target + "|" + it.alt + "|" + (it.ui ? 1 : 0); (groups[g] = groups[g] || []).push(it); });
     Object.keys(groups).forEach(function (g) {
       var list = groups[g];
       for (var i = 0; i < list.length; i += 40) sendTranslateBatch(list.slice(i, i + 40));
@@ -2052,7 +2053,7 @@ const RAW = String.raw`<!doctype html>
   function sendTranslateBatch(list) {
     fetch(RP + "/api/translate-batch", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ target: list[0].target, alt: list[0].alt, texts: list.map(function (it) { return it.text; }) })
+      body: JSON.stringify({ target: list[0].target, alt: list[0].alt, ui: !!list[0].ui, texts: list.map(function (it) { return it.text; }) })
     })
       .then(function (res) { if (!res.ok) throw new Error("bad status"); return res.json(); })
       .then(function (data) {
@@ -2567,14 +2568,27 @@ const RAW = String.raw`<!doctype html>
     var meP = viewerKey && state && state.people && state.people[viewerKey];
     return meP && meP.uiLang ? meP.uiLang : "own";
   }
+  // App wording in Portuguese: European Portuguese for people in Portugal.
+  function uiVariant(code) {
+    if (code !== "pt") return code;
+    try {
+      var tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || "";
+      if (/^(Europe\/Lisbon|Atlantic\/Madeira|Atlantic\/Azores)$/.test(tz)) return "pt-PT";
+      var list = navigator.languages || [navigator.language || ""];
+      for (var i = 0; i < list.length; i++) if (/^pt-pt$/i.test(String(list[i]))) return "pt-PT";
+      var meP = viewerKey && state && state.people && state.people[viewerKey];
+      if (meP && /Portugal$/i.test(String(meP.location || ""))) return "pt-PT";
+    } catch (e) {}
+    return code;
+  }
   function t(text) {
     if (!text) return text;
-    var lang = myUiLang();
+    var lang = uiVariant(myUiLang());
     if (!lang) return text;
     var mode = myUiMode();
     if (mode === "en") return text;
     var key = lang + "|en::" + text;
-    scheduleTranslate(text, lang, "en");
+    scheduleTranslate(text, lang, "en", true);
     var val = translationCache[key];
     if (mode === "both") return val && val !== text ? val + " (" + text + ")" : text;
     return val || text;

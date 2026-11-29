@@ -3514,6 +3514,83 @@ async function sendOneReminder2(): Promise<void> {
   } catch (e) { console.error("[one-reminder2] failed", e); }
 }
 setInterval(sendOneReminder2, 15 * 60 * 1000);
+
+// One-time re-engagement (Mark approved, Nov 29): one alert per person with
+// notifications on, in their own language (sendPush translates), between
+// 9am and 9pm their time, within 48 hours. The list is fixed on the first
+// run; a side file makes sure no one gets it twice. Skips test rooms, closed
+// rooms, kindlantern68 (its own reminder is scheduled) and anyone who got
+// an invite reminder in the last 24 hours.
+//   paired: both in, nobody has answered yet
+//   lapsed: answered before, nothing in the last 3 days
+//   waiting: invite sent or never sent, nobody joined -> Make a friend
+const REENGAGE2_FILE = "alert-reengage-2026-11-29.json";
+type Re2 = { rid: string; who: PersonKey; kind: "paired" | "lapsed" | "waiting" };
+async function reengageAll(): Promise<void> {
+  try {
+    let rec: { start: number; targets: Re2[]; done: Record<string, string> } | null = null;
+    try { rec = JSON.parse((await readSideFile(REENGAGE2_FILE)) || "null"); } catch { rec = null; }
+    const now = Date.now();
+    const DAY = 24 * 60 * 60 * 1000;
+    const isTest = (st: any) => ["mark", "nikita"].some((k) => st.people && st.people[k] && /^(test|reviewer)\b/i.test(String(st.people[k].name || "").trim()));
+    if (!rec) {
+      const targets: Re2[] = [];
+      // One alert per phone, even when someone has several rooms.
+      const seenSub = new Set<string>();
+      const subId = (x: any) => x ? String(x.token || x.endpoint || "") : "";
+      for (const id of await listRoomIds()) {
+        let st: any; try { st = await loadState(id); } catch { continue; }
+        if (!st || st.closed || id === "kindlantern68" || isTest(st) || st.friendWaiting) continue;
+        const ppl = st.people || {};
+        const both = ppl.mark && ppl.mark.confirmed && ppl.nikita && ppl.nikita.confirmed;
+        const days = Object.keys(st.answers || {}).filter((d) => { const a = st.answers[d]; return a && ((a.mark && a.mark.text) || (a.nikita && a.nikita.text)); }).sort();
+        for (const k of ["mark", "nikita"] as PersonKey[]) {
+          if (!(ppl[k] && ppl[k].confirmed) || !(st.pushSubs && st.pushSubs[k])) continue;
+          const sk = subId(st.pushSubs[k]);
+          if (!sk || seenSub.has(sk)) continue;
+          seenSub.add(sk);
+          if (both && days.length === 0) targets.push({ rid: id, who: k, kind: "paired" });
+          else if (both && days.length && Date.parse(days[days.length - 1] + "T12:00:00Z") < now - 3 * DAY) targets.push({ rid: id, who: k, kind: "lapsed" });
+          else if (!both && st.origin !== "friend") targets.push({ rid: id, who: k, kind: "waiting" });
+        }
+      }
+      rec = { start: now, targets, done: {} };
+      const c = (x: string) => targets.filter((t) => t.kind === x).length;
+      console.log("[reengage2] " + targets.length + " people: paired " + c("paired") + ", lapsed " + c("lapsed") + ", waiting " + c("waiting"));
+    }
+    if (now - rec.start > 2 * DAY) return;
+    for (const t of rec.targets) {
+      const key = t.rid + ":" + t.who;
+      if (rec.done[key]) continue;
+      let st: any; try { st = await loadState(t.rid); } catch { rec.done[key] = "gone"; continue; }
+      if (!st || st.closed) { rec.done[key] = "closed"; continue; }
+      const me = st.people && st.people[t.who];
+      const other: PersonKey = t.who === "mark" ? "nikita" : "mark";
+      const op = st.people && st.people[other];
+      // Things changed since the list was made: skip rather than send something stale.
+      if (t.kind === "waiting" && op && op.confirmed) { rec.done[key] = "partner joined"; continue; }
+      if (t.kind === "paired" && Object.keys(st.answers || {}).length) { rec.done[key] = "answered"; continue; }
+      if (st.inviteNudgeAt && now - Date.parse(st.inviteNudgeAt) < DAY) continue;
+      const h = localHour(me && me.tz);
+      if (h < 9 || h >= 21) continue;
+      const sub: any = st.pushSubs && st.pushSubs[t.who];
+      if (!sub) { rec.done[key] = "notifications off"; continue; }
+      const on = String((op && op.name) || "").split(" ")[0] || "Your partner";
+      const msg = t.kind === "paired"
+        ? { title: on + " is in your room", body: "Answer today's question and see each other's answers.", url: "/r/" + t.rid + "/" }
+        : t.kind === "lapsed"
+        ? { title: on + " would love to hear from you", body: "Today's question is waiting for you two. It takes a minute.", url: "/r/" + t.rid + "/" }
+        : { title: "No one to invite right now?", body: "Get matched with someone new while you wait. One question a day, answered together.", url: "/home?friend=1" };
+      const res = await sendPush(sub, { ...msg, tag: "reengage", badge: 1 } as any);
+      rec.done[key] = res.ok ? "sent" : "failed";
+      if (res.gone) await saveState(t.rid, (s) => { if (s.pushSubs) delete s.pushSubs[t.who]; });
+      console.log("[reengage2] " + t.kind + " room " + t.rid + " " + rec.done[key]);
+    }
+    await writeSideFile(REENGAGE2_FILE, JSON.stringify(rec));
+  } catch (e) { console.error("[reengage2] failed", e); }
+}
+setTimeout(reengageAll, 4 * 60 * 1000);
+setInterval(reengageAll, 30 * 60 * 1000);
 setInterval(sendOneReminder, 30 * 60 * 1000);
 setTimeout(sendResendAlert, 2 * 60 * 1000);
 setInterval(sendResendAlert, 60 * 60 * 1000);

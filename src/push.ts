@@ -9,6 +9,7 @@ import webpush from "web-push";
 import jwt from "jsonwebtoken";
 import http2 from "node:http2";
 import type { PushSubscriptionRecord } from "./types";
+import { uiTranslateBatch } from "./ui-translate";
 
 const VAPID_PUBLIC_KEY = Bun.env.VAPID_PUBLIC_KEY || "";
 const VAPID_PRIVATE_KEY = Bun.env.VAPID_PRIVATE_KEY || "";
@@ -104,7 +105,42 @@ export type PushPayload = {
   // sendWebPush treats a silent payload as a no-op — callers should only
   // route silent pushes to APNs subscriptions in the first place.
   silent?: boolean;
+  // Recipient's language code; normally looked up from their subscription.
+  lang?: string;
 };
+
+// Notifications in the reader's own language (Mark, Nov 29): every push is
+// translated with the same translator and saved wording as the app. Each
+// subscription is matched to its person's language whenever a room loads or
+// saves (rememberPushLangs), so no call site has to pass it.
+const pushLangBySub = new Map<string, string>();
+function subKey(sub: any): string {
+  if (!sub) return "";
+  if (sub.kind === "apns" || sub.kind === "fcm") return sub.kind + ":" + String(sub.token || "");
+  return "web:" + String(sub.endpoint || "");
+}
+export function rememberPushLang(sub: any, lang: string | null | undefined): void {
+  const k = subKey(sub);
+  if (!k || k.endsWith(":")) return;
+  if (lang && lang !== "en") pushLangBySub.set(k, lang); else pushLangBySub.delete(k);
+}
+async function localize(sub: any, payload: PushPayload): Promise<PushPayload> {
+  if (payload.silent || !(payload.title || payload.body)) return payload;
+  const lang = payload.lang || pushLangBySub.get(subKey(sub));
+  if (!lang || lang === "en") return payload;
+  try {
+    const src = [payload.title || "", payload.body || ""];
+    const out = await Promise.race([
+      uiTranslateBatch(src.filter(Boolean), lang),
+      new Promise<string[]>((r) => setTimeout(() => r([]), 6000)),
+    ]);
+    if (!out.length) return payload;
+    let i = 0;
+    const title = payload.title ? out[i++] || payload.title : payload.title;
+    const body = payload.body ? out[i++] || payload.body : payload.body;
+    return { ...payload, title, body };
+  } catch { return payload; }
+}
 
 async function sendWebPush(sub: any, payload: PushPayload): Promise<{ ok: boolean; gone: boolean }> {
   if (!pushConfigured) return { ok: false, gone: false };
@@ -314,6 +350,7 @@ export async function sendPush(
   sub: PushSubscriptionRecord,
   payload: PushPayload
 ): Promise<{ ok: boolean; gone: boolean }> {
+  payload = await localize(sub, payload);
   if (sub.kind === "apns") return sendApnsPush(sub.token, payload);
   if (sub.kind === "fcm") return sendFcmPush(sub.token, payload);
   return sendWebPush(sub, payload);

@@ -141,6 +141,12 @@ export function dropCachedState(roomId: string): void {
   caches.delete(canonRoom(roomId));
 }
 
+// Called with each room as it loads or saves (server.ts uses it to match push
+// subscriptions to each person's language).
+let stateObserver: ((s: State) => void) | null = null;
+export function observeStates(fn: (s: State) => void): void { stateObserver = fn; }
+function observe(s: State) { try { if (stateObserver) stateObserver(s); } catch {} }
+
 export async function loadState(roomId: string): Promise<State> {
   roomId = canonRoom(roomId);
   const cached = caches.get(roomId);
@@ -156,6 +162,7 @@ export async function loadState(roomId: string): Promise<State> {
     state = defaultState();
   }
   caches.set(roomId, state);
+  observe(state);
   return state;
 }
 
@@ -181,6 +188,7 @@ export async function saveState(roomId: string, mutate: (state: State) => void):
     mutate(state);
     trimHistory(state);
     caches.set(roomId, state);
+    observe(state);
     await writeRaw(roomId, JSON.stringify(state));
   };
   const prevChain = writeChains.get(roomId) || Promise.resolve();

@@ -1,3 +1,4 @@
+import { renderInviteCard, cardCanDraw } from "./og-invite";
 import { uiTranslateBatch } from "./ui-translate";
 // Nearune — Bun HTTP server. Room-scoped: "/" is the original room (same
 // as the single-file version always was), "/r/<roomId>" is any other room,
@@ -483,6 +484,35 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
 
     // Short invite links: /j/<room>/<token> redirects to the full
     // /r/<room>/?invite=<who>&token=<token> form the app already understands.
+    // Personal link preview picture for an invite: the inviter's first name
+    // and the question (in the invite's language). Falls back to the general
+    // picture when there's no question or the script can't be drawn.
+    const ogInv = url.pathname.match(/^\/og\/invite\/([a-zA-Z0-9]{1,40})\/([a-zA-Z0-9-]{6,64})\.png$/);
+    if (req.method === "GET" && ogInv) {
+      const fallback = () => Response.redirect(publicOrigin + "/share-cards/invite-og.png", 302);
+      try {
+        const st: any = await loadState(ogInv[1]);
+        let pk: PersonKey | null = null;
+        for (const k of ["mark", "nikita"] as const) if (st.pendingInvite && st.pendingInvite[k] && st.pendingInvite[k].token === ogInv[2]) pk = k;
+        const inv = pk ? st.pendingInvite[pk] : null;
+        const other = pk === "mark" ? "nikita" : "mark";
+        const p = st.people && st.people[other];
+        if (!inv || !inv.q || !p || !p.confirmed) return fallback();
+        const first = String(p.name || "").split(" ")[0];
+        const lRaw = url.searchParams.get("l") || "en";
+        const lang = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(lRaw) ? lRaw : "en";
+        let strs = ["{0} sent you a question", String(inv.q), "One question a day, just for you two"];
+        if (lang !== "en") {
+          const tr = await Promise.race([uiTranslateBatch(strs, lang), new Promise<string[]>((r) => setTimeout(() => r([]), 5000))]);
+          if (tr.length === 3 && tr.every(Boolean)) strs = tr;
+        }
+        const heading = strs[0].split("{0}").join(first);
+        if (![heading, strs[1], strs[2]].every(cardCanDraw)) return fallback();
+        const png = await renderInviteCard(heading, strs[1], strs[2]);
+        if (!png) return fallback();
+        return new Response(png, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
+      } catch { return fallback(); }
+    }
     const shortInvite = url.pathname.match(/^\/j\/([a-zA-Z0-9]{1,40})\/([a-zA-Z0-9-]{6,64})\/?$/);
     if (req.method === "GET" && shortInvite) {
       const [, sRoom, sToken] = shortInvite;
@@ -558,7 +588,9 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         ]);
       }
       console.log("[invite-page] room=" + sRoom + " lang=" + iLang + " translated=" + Object.keys(iTr).length);
-      return new Response(buildInvitePage({ origin: publicOrigin, inviter: sInviter, roomId: sRoom, dest, preview, tr: iTr, lang: Object.keys(iTr).length ? iLang : "en" }), {
+      const ogLang = Object.keys(iTr).length ? iLang : "en";
+      const ogImage = preview && sWho ? publicOrigin + "/og/invite/" + sRoom + "/" + sToken + ".png" + (ogLang !== "en" ? "?l=" + encodeURIComponent(ogLang) : "") : "";
+      return new Response(buildInvitePage({ origin: publicOrigin, inviter: sInviter, roomId: sRoom, dest, preview, tr: iTr, lang: ogLang, ogImage }), {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
       });
     }

@@ -30,6 +30,12 @@ export const INVITE_STRINGS = [
   "Join right here, no download needed. You can get the app later.",
   "Prefer the app?",
   "Room code",
+  "{0} sent you a question",
+  "One question a day, just for you two",
+  "No password, no phone number, and it's free. Your answers are shared only with {0}. Leave anytime.",
+  "No password, no phone number, and it's free. Your answers are shared only with the person who invited you. Leave anytime.",
+  "Privacy",
+  "Made in San Francisco, California",
 ];
 type Tr = Record<string, string>;
 function T(tr: Tr | undefined, en: string, who?: string): string {
@@ -59,7 +65,7 @@ function previewBlock(p: InvitePreview, who: string, tr?: Tr): string {
   </div>`;
 }
 
-export function buildInvitePage(opts: { origin: string; inviter: string; roomId: string; dest: string; preview?: InvitePreview | null; tr?: Tr; lang?: string }): string {
+export function buildInvitePage(opts: { origin: string; inviter: string; roomId: string; dest: string; preview?: InvitePreview | null; tr?: Tr; lang?: string; ogImage?: string }): string {
   const tr = opts.tr;
   const appStoreUrl = Bun.env.APP_STORE_URL || DEFAULT_APP_STORE_URL;
   // Plain name; every place it's used escapes it.
@@ -83,7 +89,7 @@ export function buildInvitePage(opts: { origin: string; inviter: string; roomId:
 <meta property="og:description" content="${desc}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nearune">
-<meta property="og:image" content="${esc(opts.origin)}/share-cards/invite-og.png">
+<meta property="og:image" content="${esc(opts.ogImage || opts.origin + "/share-cards/invite-og.png")}">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -120,24 +126,34 @@ body{margin:0;background:var(--cream);color:var(--ink);font-family:'Manrope',sys
 .accept{display:block;width:100%;background:var(--rust);color:#fff;text-decoration:none;font-weight:800;font-size:1.15rem;padding:16px;border-radius:999px;box-shadow:0 8px 20px rgba(168,82,42,.3)}
 .acc-note{color:var(--muted);font-size:.85rem;margin:10px 0 0}
 .badge img,.badge2 img{height:40px!important}
+.brand{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;color:var(--rust);font-size:1rem;margin:0 0 14px}
+.brand img{width:28px;height:28px;border-radius:8px}
+.who{font-size:1.6rem;font-weight:800;letter-spacing:-.02em;margin:0 0 6px;line-height:1.2}
+.safe{background:var(--cream);border:1px solid var(--line);border-radius:14px;padding:10px 12px;color:var(--muted);font-size:.85rem;line-height:1.4;margin:14px 0 0;text-align:left}
+.foot{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:.8rem}
+.foot a{color:var(--muted)}
 .code{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:.8rem}
 .code b{display:block;color:var(--ink);font-size:1.15rem;margin-top:2px;word-break:break-all}
 </style>
 </head>
 <body>
 <main class="card">
-  <img class="logo" src="/apple-touch-icon.png" alt="Nearune">
-  <h1 class="name">Nearune</h1>
-  <p class="sub">${esc(opts.inviter ? T(tr, "{0} invited you", who) : T(tr, "Someone invited you"))}</p>
+  <!-- Trust (Mark, Nov 29): the friend comes first, Nearune second. A small
+       brand line, then who invited them, today's question, and plain answers
+       to "is this safe?" right under the button. No room code here. -->
+  <div class="brand"><img src="/apple-touch-icon.png" alt="">Nearune</div>
+  <h1 class="who">${esc(opts.inviter ? T(tr, "{0} invited you", who) : T(tr, "Someone invited you"))}</h1>
+  <p class="sub">${esc(T(tr, "One question a day, just for the two of you. Answer it, then see each other's answers."))}</p>
   ${opts.preview ? previewBlock(opts.preview, who, tr) : ""}
   <a class="accept" id="acceptBtn" href="${dest}" data-web="1">${esc(T(tr, "Accept invite"))}</a>
   <p class="acc-note" id="accNote">${esc(T(tr, "Join right here, no download needed. You can get the app later."))}</p>
+  <p class="safe">&#x1F512; ${esc(opts.inviter ? T(tr, "No password, no phone number, and it's free. Your answers are shared only with {0}. Leave anytime.", who) : T(tr, "No password, no phone number, and it's free. Your answers are shared only with the person who invited you. Leave anytime."))}</p>
   <p class="get" style="margin-top:18px">${esc(T(tr, "Prefer the app?"))}</p>
   <div class="badges">
     <a class="badge" href="${esc(appStoreUrl)}" aria-label="Download Nearune on the App Store"><img src="/app-store-badge.png" alt="Download on the App Store"></a>
     <a class="badge2" href="https://play.google.com/store/apps/details?id=com.nearune.app" aria-label="Get Nearune on Google Play"><img src="/google-play-badge.svg" alt="Get it on Google Play"></a>
   </div>
-  ${opts.roomId ? '<div class="code">' + esc(T(tr, "Room code")) + "<b>" + esc(opts.roomId) + "</b></div>" : ""}
+  <div class="foot"><a href="/privacy">${esc(T(tr, "Privacy"))}</a> &middot; ${esc(T(tr, "Made in San Francisco, California"))}</div>
 </main>
 <script>
 try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) location.replace(${JSON.stringify(opts.dest).replace(/</g, "\\u003c")}); } catch (e) {}

@@ -3924,6 +3924,8 @@ const RAW = String.raw`<!doctype html>
       form.appendChild(h("div", { class: "reg-label", style: "display:flex;align-items:center;justify-content:space-between;gap:8px;" }, [
         h("span", {}, [h("span", { text: "\uD83D\uDCCD " }), lastCityChipEl, acceptDraft.language ? h("span", { text: " \u00B7 " + t(acceptDraft.language) }) : null]), change
       ]));
+      // Say why we show their city, so it doesn't feel like we're tracking them.
+      form.appendChild(h("p", { class: "puzzle-guess-note", style: "margin:-2px 0 10px;font-size:0.82rem;", text: invFirst ? tTemplate("Your city only shows {name} your local time and weather.", { name: invFirst }) : t("Your city only shows your local time and weather.") }));
       form.appendChild(makeLocNote());
       form.appendChild(makeLocChoices());
     }
@@ -4143,11 +4145,12 @@ const RAW = String.raw`<!doctype html>
   // Logo + name (and a way back to the rooms screen) above the sign-up card.
   function regShell(card) {
     var top = h("div", { class: "reg-top" }, [
-      h("a", { class: "reg-back", href: "/home", text: "\u2039 " + t("Rooms") }),
+      // Someone opening an invite has no rooms yet: no "‹ Rooms" link.
+      inviteParams ? null : h("a", { class: "reg-back", href: "/home", text: "\u2039 " + t("Rooms") }),
       h("img", { src: "/apple-touch-icon.png", alt: "" }),
       h("div", { class: "reg-name", text: "Nearune" })
     ]);
-    var lv = leaveRoomButton();
+    var lv = inviteParams ? null : leaveRoomButton();
     return h("div", {}, [top, card, lv ? h("div", { class: "switch-row", style: "justify-content:center;margin-top:10px;" }, [lv]) : null]);
   }
 
@@ -4539,9 +4542,14 @@ const RAW = String.raw`<!doctype html>
     });
     return box;
   }
+  // The inviter's own words at the top of the invite (Mark, Nov 29): a line
+  // in their voice is the strongest sign it's really them, not spam.
+  function myInviteLineKey() { return "nearuneInviteLine:" + (ROOM || "main"); }
+  function myInviteLine() { try { return String(localStorage.getItem(myInviteLineKey()) || "").trim(); } catch (e) { return ""; } }
   function inviteMessage(url) {
     var q = todaysQuestionText();
-    return (resendOpen ? tInvite(FOLLOWUP_LINES[resendN] || FOLLOWUP_LINES[0]) + "\n\n" : "") +
+    var own = myInviteLine();
+    return (own ? own + "\n\n" : "") + (resendOpen ? tInvite(FOLLOWUP_LINES[resendN] || FOLLOWUP_LINES[0]) + "\n\n" : "") +
       tInvite(thanksgivingNow() ? "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers." : INVITE_OPENER) +
       (q ? "\n\n" + tInvite("Today's question:") + " \u201c" + tInvite(q) + "\u201d" : "") +
       "\n\n" + tInvite(INVITE_LINK_LINE) + " " + url;
@@ -5025,6 +5033,14 @@ const RAW = String.raw`<!doctype html>
     if (!chosen && inviteStepNeedsWho) kids.push(h("p", { class: "puzzle-guess-note", style: "color:#B3361F;text-align:center;margin-top:8px;", text: t("Pick who it's for first. It sets your daily questions.") }));
     kids.push(stepHead(2, t("Send the invite from Nearune")));
     if (chosen) kids.push(inviteLangRow());
+    if (chosen) {
+      var ownIn = h("input", { type: "text", maxlength: "140", placeholder: t("Add a line in your own words (optional)") });
+      ownIn.value = myInviteLine();
+      ownIn.style.cssText = "width:100%;box-sizing:border-box;margin-top:10px;padding:12px 14px;border:1px solid #D9B99B;border-radius:14px;background:#F6E6D6;color:#1F1A17;font:inherit;font-size:1rem;";
+      ownIn.addEventListener("input", function () { try { localStorage.setItem(myInviteLineKey(), ownIn.value.slice(0, 140)); } catch (e) {} });
+      kids.push(ownIn);
+      kids.push(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin:4px 0 0;font-size:0.82rem;", text: t("Like \"It's me! Try this with me.\" Your own words show it's really you.") }));
+    }
     var dsStep = chosen && lastInviteUrl ? directSendRow(lastInviteUrl) : null;
     if (dsStep) kids.push(dsStep);
     main.style.marginTop = "10px";
@@ -5612,7 +5628,11 @@ const RAW = String.raw`<!doctype html>
       // isPushPromptDismissed() is set the first time this is answered,
       // either way, so it never shows again to THIS person; the persistent
       // pushToggleRow link further down stays as the ongoing way back in.
-      if (pushSupported() && pushState === "off" && !isPushPromptDismissed()) {
+      // Someone who just joined from an invite (Mark, Nov 29): don't ask for
+      // notifications the moment they arrive, before they've seen anything.
+      // Ask after their first answer, when a daily reminder makes sense.
+      var invitedNoAnswerYet = otherConfirmedYet && state.origin !== "friend" && !Object.keys(state.answers || {}).some(function (d) { var x = state.answers[d]; return x && x[viewerKey] && x[viewerKey].text; });
+      if (pushSupported() && pushState === "off" && !isPushPromptDismissed() && !invitedNoAnswerYet) {
         app.appendChild(pushPromptDialog(!otherConfirmedYet)); return;
       }
 

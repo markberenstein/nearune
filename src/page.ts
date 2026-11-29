@@ -2607,7 +2607,11 @@ const RAW = String.raw`<!doctype html>
     // The daily question and Never Have I Ever line read in the partner's
     // voice: a 🔊 shows even when both people share a language (the phone's
     // voice until the partner records one).
-    return translateBlock(text, otherUiLang(), "en", authorKey, !!authorKey);
+    // Questions are Nearune's own wording: same translator (and same saved
+    // translation) as the invite form, so they read the same before and after joining.
+    var ql = uiVariant(otherUiLang());
+    if (ql) uiTrKeys[ql + "|en::" + text] = true;
+    return translateBlock(text, ql, "en", authorKey, !!authorKey);
   }
   function tTemplate(template, vars) {
     // Translation services translate the WORDS inside {name}-style tokens
@@ -3845,7 +3849,8 @@ const RAW = String.raw`<!doctype html>
     ];
     if (q) kids.push(h("div", { class: "mud-q" }, [
       h("span", { class: "mud-lbl", text: t("Today's question") }),
-      h("p", { text: q }),
+      // The question in their language too (same translation they'll see in the room).
+      h("p", { text: t(q) }),
       h("div", { class: "mud-lock", text: "\uD83D\uDD12 " + (answered ? tTemplate("{name} already answered. Join to see it.", { name: first }) : tTemplate("Answer it, then see {name}'s answer.", { name: first })) })
     ]));
     if (mudClockTimer) clearInterval(mudClockTimer);

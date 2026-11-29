@@ -10,8 +10,8 @@ import { recordClaude } from "./usage";
 import { translateViaGoogle } from "./translate";
 
 const FILE = "ui-translations.json";
-// Bump to retranslate everything (v2, Nov 29: one consistent "you" per language).
-const VER = "v2|";
+// Bump to retranslate everything (v2: one consistent "you" per language; v3: "You" label).
+const VER = "v3|";
 const MODEL = "claude-haiku-4-5-20251001";
 let cache: Record<string, string> | null = null;
 let loading: Promise<Record<string, string>> | null = null;
@@ -56,6 +56,7 @@ const SYSTEM =
   "Spanish: sala/Salas; French: salon; German: Raum; Italian: stanza condivisa → use \"stanza\".\n" +
   "- Short labels and buttons are commands or labels: \"Change\" is the verb on a button (Portuguese \"Alterar\", Spanish \"Cambiar\"), " +
   "\"Join\" is the verb, \"Not now\" is a polite dismissal.\n" +
+  "- A line that is only \"You\" is a label naming the reader (it sits above their own clock): use the plain subject pronoun in the same form of address (Portuguese \"Você\", Spanish \"Tú\", French \"Vous\"), never a reflexive form like \"Si\".\n" +
   "- Keep \"Nearune\" and emoji unchanged. Keep the line's ending punctuation style. Use gender-neutral wording where the language allows.\n" +
   "- Address the reader the same way in every line (the form named with the target language, or else the one form apps in that language usually use). Never mix formal and informal 'you'.\n" +
   "Reply with ONLY a JSON array of strings, the same length and order as the input array.";

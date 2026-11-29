@@ -83,8 +83,12 @@ export function buildInvitePage(opts: { origin: string; inviter: string; roomId:
 <meta property="og:description" content="${desc}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nearune">
-<meta property="og:image" content="${esc(opts.origin)}/apple-touch-icon.png">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="${esc(opts.origin)}/share-cards/invite-og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Nearune">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">

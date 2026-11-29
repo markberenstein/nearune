@@ -871,7 +871,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const cm = /^\/c\/([a-z0-9-]{1,30})$/.exec(sp);
       // Shout-out cards (Mark, Nov 28): /share-cards/<kind>.png (square, for
       // Instagram) and <kind>-og.png (Facebook link preview).
-      const card = /^\/share-cards\/(first|d3|d7|d30|d100|streak|matched|generic)(-og)?\.png$/.exec(sp);
+      const card = /^\/share-cards\/(first|d3|d7|d30|d100|streak|matched|generic|invite)(-og)?\.png$/.exec(sp);
       if (req.method === "GET" && card) {
         const f = Bun.file(import.meta.dir + "/share-cards/" + card[1] + (card[2] || "") + ".png");
         if (!(await f.exists())) return new Response("Not found", { status: 404 });

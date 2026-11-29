@@ -4418,7 +4418,12 @@ const RAW = String.raw`<!doctype html>
     "Today's question made me think of you. Want to answer it with me?",
     "Last nudge, I promise! My invite link stops working soon. I'd really love to do this with you."
   ];
-  var INVITE_MSG_STRINGS = ["I'd love for us to stay closer. Nearune gives us one question a day, and we see each other's answers.", "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers.", "Today's question:", "Join me here:"].concat(FOLLOWUP_LINES);
+  // The invite reads as a note from the person, not an app ad (Mark, Nov 28:
+  // an invite should feel like a chance to stay close, not a favor). No app
+  // name in the text: the link preview card under it already shows Nearune.
+  var INVITE_OPENER = "I'd love to hear from you more. I saved us a spot where we each answer one question a day and see each other's answers.";
+  var INVITE_LINK_LINE = "Here's your spot:";
+  var INVITE_MSG_STRINGS = [INVITE_OPENER, "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers.", "Today's question:", INVITE_LINK_LINE].concat(FOLLOWUP_LINES);
   function myLanguageName() {
     var me = state && state.people && state.people[viewerKey];
     return (me && me.language && LANG_NAME_TO_CODE[String(me.language).toLowerCase()] && !/^(gib|tlh)$/.test(LANG_NAME_TO_CODE[String(me.language).toLowerCase()])) ? me.language : "English";
@@ -4518,9 +4523,9 @@ const RAW = String.raw`<!doctype html>
   function inviteMessage(url) {
     var q = todaysQuestionText();
     return (resendOpen ? tInvite(FOLLOWUP_LINES[resendN] || FOLLOWUP_LINES[0]) + "\n\n" : "") +
-      tInvite(thanksgivingNow() ? "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers." : "I'd love for us to stay closer. Nearune gives us one question a day, and we see each other's answers.") +
+      tInvite(thanksgivingNow() ? "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers." : INVITE_OPENER) +
       (q ? "\n\n" + tInvite("Today's question:") + " \u201c" + tInvite(q) + "\u201d" : "") +
-      "\n\n" + tInvite("Join me here:") + " " + url;
+      "\n\n" + tInvite(INVITE_LINK_LINE) + " " + url;
   }
   // Today's question rides along with the invite so the invite page can
   // show it ("Here's today's question"). The server only shows it if it's
@@ -4580,8 +4585,16 @@ const RAW = String.raw`<!doctype html>
     var ua = navigator.userAgent || "";
     return !navigator.share || /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Line\/|MicroMessenger/i.test(ua);
   }
+  // Android: the phone's share sheet lost about half the people who opened it
+  // (Nov 25-28: 12 of 26 closed it without sending), so the WhatsApp and text
+  // buttons show there too, each opening a chat with the invite written in.
+  // The share sheet stays as the next button for every other app.
+  function directSendWanted() {
+    var ua = navigator.userAgent || "";
+    return noShareSheet() || /Android/i.test(ua);
+  }
   function directSendRow(url) {
-    if (!noShareSheet() || !url) return null;
+    if (!directSendWanted() || !url) return null;
     var msg = inviteMessage(url);
     var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
     var wa = h("a", { class: "picker-btn", href: "https://wa.me/?text=" + encodeURIComponent(msg), target: "_blank", rel: "noopener", text: "\uD83D\uDCAC " + t("Send on WhatsApp") });
@@ -4594,7 +4607,12 @@ const RAW = String.raw`<!doctype html>
   function shareLinkButton(url, label, cls) {
     var labelText = label || t("Share invite link");
     if (noShareSheet() && url === lastInviteUrl) labelText = t("Copy your invite");
+    // Android with the WhatsApp/text buttons above: this becomes the quieter
+    // "other apps" button so there's one clear first choice.
+    var underDirect = !noShareSheet() && directSendWanted() && url === lastInviteUrl;
+    if (underDirect) { labelText = t("More ways to send"); cls = "picker-btn"; }
     var btn = h("button", { class: cls || "switch-link", text: labelText });
+    if (underDirect) btn.style.cssText = "display:block;width:100%;box-sizing:border-box;";
     btn.addEventListener("click", function () {
       nrTrack("invite_sent"); markInviteShared();
       if (navigator.share) {

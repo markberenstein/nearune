@@ -54,8 +54,22 @@ function checkSecret(url: URL): boolean {
 // made from this site clears it right away).
 let summaryCache: { at: number; list: AdminRoomSummary[] } | null = null;
 let summaryLoading: Promise<AdminRoomSummary[]> | null = null;
+// Stale-while-revalidate: an older list is shown at once while a fresh one loads
+// in the background, and the list is also loaded ahead of time (when the site
+// starts and whenever the Home tab opens) so switching tabs never waits.
 async function loadRoomSummaries(): Promise<AdminRoomSummary[]> {
-  if (summaryCache && Date.now() - summaryCache.at < 30_000) return summaryCache.list;
+  if (summaryCache) {
+    if (Date.now() - summaryCache.at >= 30_000 && !summaryLoading) void refreshRoomSummaries().catch(() => {});
+    return summaryCache.list;
+  }
+  return refreshRoomSummaries();
+}
+function warmRoomSummaries(): void {
+  if (summaryLoading) return;
+  if (summaryCache && Date.now() - summaryCache.at < 30_000) return;
+  void refreshRoomSummaries().catch(() => {});
+}
+async function refreshRoomSummaries(): Promise<AdminRoomSummary[]> {
   if (summaryLoading) return summaryLoading;
   summaryLoading = (async () => {
     const ids = await listRoomIds();
@@ -139,6 +153,7 @@ Bun.serve({
   async fetch(req) {
     const url = new URL(req.url);
     if (req.method !== "GET") summaryCache = null;
+    if (req.method === "GET" && url.pathname === "/" && checkSecret(url)) warmRoomSummaries();
 
     if (req.method === "GET" && url.pathname === "/healthz") {
       return new Response("ok");
@@ -424,3 +439,6 @@ Bun.serve({
 });
 
 console.log("[nearune-admin] listening on :" + PORT);
+
+// Load the room list once at startup so the first Rooms click is fast.
+setTimeout(() => warmRoomSummaries(), 3000);

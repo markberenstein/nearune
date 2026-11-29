@@ -3764,6 +3764,7 @@ setInterval(numberRooms, 60 * 60 * 1000);
 // invite, counting rooms created since the tracking fix (Nov 26, 7:56 PM PT).
 // Make a friend matches and test/reviewer rooms don't count.
 const INVITE_GOAL = 12;
+const NOT_REAL_ROOMS = new Set<string>(["speedydaisy24"]);
 const INVITE_GOAL_SINCE = Date.parse("2026-11-27T03:56:00Z");
 async function inviteJoinCount(): Promise<number> {
   let n = 0;
@@ -3774,6 +3775,9 @@ async function inviteJoinCount(): Promise<number> {
     const ps = (["mark", "nikita"] as const).map((k) => st.people && st.people[k]).filter((p: any) => p && p.confirmed);
     if (ps.length < 2) continue;
     if (ps.some((p: any) => /^(test|reviewer)\b/i.test(String(p.name || "").trim()))) continue;
+    // Not real people: speedydaisy24 is Google Play's app reviewer ("Alex",
+    // Mountain View), who joined their own invite on the same phone.
+    if (NOT_REAL_ROOMS.has(id)) continue;
     // Only rooms where the second person really came in through an invite
     // (marked on join from now on; earlier rooms: the inviter made an invite).
     const f = st.funnel || {};

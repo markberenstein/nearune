@@ -10,6 +10,8 @@ import { recordClaude } from "./usage";
 import { translateViaGoogle } from "./translate";
 
 const FILE = "ui-translations.json";
+// Bump to retranslate everything (v2, Nov 29: one consistent "you" per language).
+const VER = "v2|";
 const MODEL = "claude-haiku-4-5-20251001";
 let cache: Record<string, string> | null = null;
 let loading: Promise<Record<string, string>> | null = null;
@@ -31,10 +33,12 @@ setInterval(() => {
 }, 30000);
 
 const LANG_NAMES: Record<string, string> = {
-  "pt-PT": "European Portuguese (Portugal: use Portuguese-from-Portugal spelling and wording, not Brazilian)",
-  pt: "Brazilian Portuguese", "pt-BR": "Brazilian Portuguese",
-  es: "Spanish (neutral, understood in Spain and Latin America)", fr: "French", de: "German", it: "Italian",
-  hi: "Hindi", ar: "Arabic", zh: "Simplified Chinese", "zh-CN": "Simplified Chinese", "zh-TW": "Traditional Chinese",
+  "pt-PT": "European Portuguese (Portugal spelling and wording, not Brazilian). Address the reader as 'você' with third-person verbs and 'o seu/a sua' every time (Adicione, Prefere, Responda), never 'tu' forms",
+  pt: "Brazilian Portuguese. Address the reader as 'você' every time", "pt-BR": "Brazilian Portuguese. Address the reader as 'você' every time",
+  es: "Spanish (neutral, understood in Spain and Latin America). Address the reader as 'tú' every time",
+  fr: "French. Address the reader as 'vous' every time", de: "German. Address the reader as 'du' every time",
+  it: "Italian. Address the reader as 'tu' every time", hi: "Hindi. Address the reader as 'आप' every time",
+  ar: "Arabic", zh: "Simplified Chinese", "zh-CN": "Simplified Chinese", "zh-TW": "Traditional Chinese",
   ja: "Japanese", ko: "Korean", ru: "Russian", tr: "Turkish", nl: "Dutch", pl: "Polish", uk: "Ukrainian",
   vi: "Vietnamese", th: "Thai", id: "Indonesian", tl: "Filipino (Tagalog)", fa: "Persian (Farsi)", he: "Hebrew",
   bn: "Bengali", ur: "Urdu", ta: "Tamil", te: "Telugu", mr: "Marathi", gu: "Gujarati", pa: "Punjabi",
@@ -53,7 +57,7 @@ const SYSTEM =
   "- Short labels and buttons are commands or labels: \"Change\" is the verb on a button (Portuguese \"Alterar\", Spanish \"Cambiar\"), " +
   "\"Join\" is the verb, \"Not now\" is a polite dismissal.\n" +
   "- Keep \"Nearune\" and emoji unchanged. Keep the line's ending punctuation style. Use gender-neutral wording where the language allows.\n" +
-  "- Address the reader the friendly way apps in that language usually do.\n" +
+  "- Address the reader the same way in every line (the form named with the target language, or else the one form apps in that language usually use). Never mix formal and informal 'you'.\n" +
   "Reply with ONLY a JSON array of strings, the same length and order as the input array.";
 
 function tokens(s: string): string { return (s.match(/\{\d+\}/g) || []).sort().join(","); }
@@ -88,7 +92,7 @@ async function viaClaude(texts: string[], target: string): Promise<(string | nul
 // itself when a translation came back without its {0} slots.
 export async function uiTranslateBatch(texts: string[], target: string): Promise<string[]> {
   const c = await load();
-  const out: string[] = texts.map((s) => c[target + "::" + s] || "");
+  const out: string[] = texts.map((s) => c[VER + target + "::" + s] || "");
   const todo: number[] = [];
   texts.forEach((s, i) => { if (!out[i] && s.trim()) todo.push(i); });
   if (!todo.length) return out;
@@ -97,7 +101,7 @@ export async function uiTranslateBatch(texts: string[], target: string): Promise
     const i = todo[j], src = texts[i];
     let tr = fromClaude ? fromClaude[j] : null;
     if (tr && !tokensOk(src, tr)) { console.log("[ui-translate] " + target + " dropped a name slot, retrying: " + JSON.stringify(src)); tr = null; }
-    if (tr) { out[i] = tr; c[target + "::" + src] = tr; dirty = true; continue; }
+    if (tr) { out[i] = tr; c[VER + target + "::" + src] = tr; dirty = true; continue; }
     // Claude unavailable or slot dropped: Google, kept only if the slots survive.
     try {
       const g = (await translateViaGoogle(src, target)).t;

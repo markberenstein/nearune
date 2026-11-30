@@ -189,7 +189,7 @@ export type State = {
   // their own screen. reports is a server-side log for the app owner and is
   // never sent to browsers (see forClient).
   blocked?: Partial<Record<PersonKey, boolean>>;
-  reports?: { by: PersonKey; about: PersonKey; kind: string; note?: string; at: string }[];
+  reports?: { by: PersonKey; about: PersonKey; kind: string; reason?: string; note?: string; at: string }[];
   // "Never Have I Ever" tab: one shared phrase per round. votes holds each
   // person's answer ("never" = never have I, "have" = I have) and is hidden
   // from the client until both have answered (see forClient). recent keeps

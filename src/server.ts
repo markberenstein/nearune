@@ -33,7 +33,7 @@ import {
 } from "./storage";
 import { resolveTranslation, translateEmailStrings, langCodeForName } from "./translate";
 import { cloneVoice, deleteVoice, synthesizeSpeech, parseVoiceSample, defaultVoiceId } from "./voice";
-import { aiGuessMatches, moderateContent, guessPlaceFromImage, voiceGenderForName } from "./ai";
+import { aiGuessMatches, moderateContent, moderateContentDetail, guessPlaceFromImage, voiceGenderForName } from "./ai";
 import { regionAbbr } from "./usstates";
 import { resolveTimezoneFromLocation, resolveLocationInfo, isBlockedLocation, isCityLevelLocation, searchPlaces, canonicalPlaceLabel, resolveCountryCode, resolveCoords } from "./geo";
 import { holidaysOn } from "./holidays";
@@ -92,6 +92,15 @@ setInterval(() => { const cut = Date.now() - 48 * 60 * 60 * 1000; let ch = false
 // Vulgar / NSFW screen for text people write. Returns a Response to send back
 // when the text is rejected (friend rooms), otherwise null. Every hit is
 // recorded for the admin page.
+// A blocked photo, puzzle or note (Mark, Nov 30): tell the person what to
+// change, and post a line to #nearune-alert. Never includes the picture or
+// the words themselves.
+const WHY_LABEL: Record<string, string> = { sexual: "too revealing or sexual", minor: "may involve a minor", violence: "violent", selfharm: "self-harm", hate: "hateful", threat: "threatening", drugs: "drugs", weapon: "weapons", other: "against the rules" };
+function blockedResponse(roomId: string, kind: string, d: { part?: string; why?: string }): Response {
+  const why = d.why || "other";
+  slackPost(":octagonal_sign: Blocked a " + (d.part === "text" ? "note" : "picture") + " (" + kind + ") in room " + roomId + ": " + (WHY_LABEL[why] || why) + ".", "content-block");
+  return json({ error: "inappropriate", part: d.part || "image", why }, { status: 422 });
+}
 async function moderate(roomId: string, who: string, kind: string, text: string, confirmed = false): Promise<Response | null> {
   const word = screenText(text);
   if (!word) return null;
@@ -199,7 +208,7 @@ async function alertedRooms(): Promise<Set<string>> {
 // Far-from-their-city flags go to #nearune-alert (Mark, Nov 27) through
 // their own webhook, SLACK_ALERTS_WEBHOOK_URL; until that's set they fall
 // back to the usual channel.
-const ALERT_CHANNEL_TAGS = new Set(["far-signup", "traveling"]);
+const ALERT_CHANNEL_TAGS = new Set(["far-signup", "traveling", "report", "content-block"]);
 function slackPost(text: string, tag: string): void {
   console.log("[" + tag + "] " + text);
   const hook = (ALERT_CHANNEL_TAGS.has(tag) && Bun.env.SLACK_ALERTS_WEBHOOK_URL) || Bun.env.SLACK_WEBHOOK_URL;
@@ -1574,13 +1583,17 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const wasClosed = !!cur.closed;
       const report = body.report === true;
       const about: PersonKey = who === "mark" ? "nikita" : "mark";
-      const note = typeof body.note === "string" ? body.note.slice(0, 300) : undefined;
+      const note = typeof body.note === "string" && body.note.trim() ? body.note.trim().slice(0, 300) : undefined;
+      // Why they reported (Mark, Nov 30): one of a few reasons, picked on the
+      // Report sheet.
+      const REPORT_REASONS: Record<string, string> = { spam: "Spam or scam", abuse: "Rude, hateful or sexual", fake: "Fake profile or lying about who they are", minor: "Seems to be under 18", other: "Something else" };
+      const reason = report && typeof body.reason === "string" && REPORT_REASONS[body.reason] ? body.reason : undefined;
       const state = await saveState(roomId, (s) => {
         s.closed = true;
         if (!s.closedBy) s.closedBy = who;
         if (report) s.reported = true;
         if (!s.reports) s.reports = [];
-        s.reports.push({ by: who, about, kind: report ? "friend-report" : "friend-leave", note, at: new Date().toISOString() });
+        s.reports.push({ by: who, about, kind: report ? "friend-report" : "friend-leave", ...(reason ? { reason } : {}), note, at: new Date().toISOString() });
         if (s.reports.length > 50) s.reports = s.reports.slice(-50);
       });
       await friendBlock(cur.friendDevices && cur.friendDevices.mark, cur.friendDevices && cur.friendDevices.nikita);
@@ -1595,7 +1608,13 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
           console.log("[friend-leave] room=" + roomId + " other person requeued at front");
         }
       }
-      console.log("[friend-leave] room=" + roomId + " by=" + who + " report=" + report + (note ? " note=" + JSON.stringify(note) : ""));
+      console.log("[friend-leave] room=" + roomId + " by=" + who + " report=" + report + (reason ? " reason=" + reason : "") + (note ? " note=" + JSON.stringify(note) : ""));
+      if (report) {
+        const pp: any = cur.people || {};
+        const byName = String((pp[who] && pp[who].name) || "Someone"), aboutName = String((pp[about] && pp[about].name) || "their match");
+        const mins = cur.createdAt ? Math.max(0, Math.round((Date.now() - Date.parse(cur.createdAt)) / 60000)) : -1;
+        slackPost(":triangular_flag_on_post: " + byName + " reported " + aboutName + (pp[about] && pp[about].location ? " (" + pp[about].location + ")" : "") + " in room " + roomId + ": *" + (reason ? REPORT_REASONS[reason] : "no reason given") + "*" + (note ? " \u2014 \"" + note + "\"" : "") + (mins >= 0 ? " \u00b7 " + (mins < 120 ? mins + " min" : Math.round(mins / 60) + " h") + " after the match" : "") + ".", "report");
+      }
       return json(forClient(state));
     }
 
@@ -2314,8 +2333,10 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       if (curQueued || (current.puzzleCurrentId && !curRevealed)) {
         return json({ error: "in_progress" }, { status: 409 });
       }
-      const verdicts = await Promise.all(parsed.map((p) => moderateContent({ image: p.bytes, text: p.question + " " + p.answer })));
-      if (verdicts.indexOf("blocked") >= 0) return json({ error: "inappropriate" }, { status: 422 });
+      const details = await Promise.all(parsed.map((p) => moderateContentDetail({ image: p.bytes, text: p.question + " " + p.answer })));
+      const verdicts = details.map((d) => d.verdict);
+      const bad = details.find((d) => d.verdict === "blocked");
+      if (bad) return blockedResponse(roomId, "puzzle", bad);
       if (verdicts.indexOf("unavailable") >= 0) return json({ error: "moderation_unavailable" }, { status: 503 });
       for (const p of parsed) {
         if (useS3 && s3) {
@@ -2568,8 +2589,9 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       if (bytes.length > 6 * 1024 * 1024) return json({ error: "too_large" }, { status: 400 });
       {
         const capText = typeof body.caption === "string" ? body.caption.trim().slice(0, 200) : "";
-        const verdict = await moderateContent({ image: bytes, text: capText });
-        if (verdict === "blocked") return json({ error: "inappropriate" }, { status: 422 });
+        const md = await moderateContentDetail({ image: bytes, text: capText });
+        const verdict = md.verdict;
+        if (verdict === "blocked") return blockedResponse(roomId, "photo", md);
         if (verdict === "unavailable") return json({ error: "moderation_unavailable" }, { status: 503 });
       }
       if (useS3 && s3) {
@@ -2615,8 +2637,9 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       if (!frames.length) return json({ error: "invalid" }, { status: 400 });
       const capText = String(form.get("caption") || "").trim().slice(0, 200);
       for (let i = 0; i < Math.min(frames.length, 3); i++) {
-        const verdict = await moderateContent({ image: frames[i], text: i === 0 ? capText : "" });
-        if (verdict === "blocked") return json({ error: "inappropriate" }, { status: 422 });
+        const md = await moderateContentDetail({ image: frames[i], text: i === 0 ? capText : "" });
+        const verdict = md.verdict;
+        if (verdict === "blocked") return blockedResponse(roomId, "video", md);
         if (verdict === "unavailable") return json({ error: "moderation_unavailable" }, { status: 503 });
       }
       const vBytes = new Uint8Array(await (video as File).arrayBuffer());

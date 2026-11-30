@@ -64,12 +64,25 @@ export async function aiGuessMatches(guess: string, answer: string): Promise<boo
 // caller refuses the upload rather than letting unchecked content through.
 export type ModerationResult = "ok" | "blocked" | "unavailable";
 
+// Why something was blocked (Mark, Nov 30), so the person gets a clear message
+// and the Nearune team gets a note in Slack. part: what was the problem, the
+// picture or the words; why: one short category.
+export type ModerationDetail = { verdict: ModerationResult; part?: "image" | "text"; why?: string };
+const BLOCK_WHYS = ["sexual", "minor", "violence", "selfharm", "hate", "threat", "drugs", "weapon"];
+export let lastModeration: ModerationDetail = { verdict: "ok" };
+
 export async function moderateContent(opts: { image?: Uint8Array; text?: string }): Promise<ModerationResult> {
+  const d = await moderateContentDetail(opts);
+  lastModeration = d;
+  return d.verdict;
+}
+
+export async function moderateContentDetail(opts: { image?: Uint8Array; text?: string }): Promise<ModerationDetail> {
   const key = Bun.env.ANTHROPIC_API_KEY;
-  if (!key) return "unavailable";
+  if (!key) return { verdict: "unavailable" };
   const text = (opts.text || "").trim();
-  if (!opts.image && !text) return "ok";
-  if (opts.image && opts.image.length > 4 * 1024 * 1024) return "unavailable";
+  if (!opts.image && !text) return { verdict: "ok" };
+  if (opts.image && opts.image.length > 4 * 1024 * 1024) return { verdict: "unavailable" };
   try {
     const content: any[] = [];
     if (opts.image) {
@@ -84,26 +97,36 @@ export async function moderateContent(opts: { image?: Uint8Array; text?: string 
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 5,
+        max_tokens: 12,
+        // Relaxed a little (Mark, Nov 30): adults sharing everyday photos with
+        // someone they chose. Clothed people are fine however the photo is
+        // framed; only nudity, sexual acts or clearly sexual posing is blocked.
         system:
-          "You are a content-safety screen for a private two-person app where people share everyday photos and short notes. " +
-          "Reply BLOCK if the image or text contains: nudity or sexually explicit/suggestive content, " +
-          "any sexualized depiction of a minor, graphic violence or gore, self-harm, hate symbols or hate speech, " +
-          "harassment or threats, illegal drugs being used or sold, or weapons shown in a threatening way. " +
-          "Ordinary photos (people, pets, food, places, swimwear or beach photos that are not sexualized, family snaps) are fine. " +
-          "Reply with exactly one word: OK or BLOCK.",
+          "You are a content-safety screen for a private app where adults share everyday photos, puzzles and short notes with someone they chose. " +
+          "Block only: nudity (exposed genitals, buttocks or female nipples), sexual acts, or a pose or caption that is clearly sexual in intent; " +
+          "anything sexual or revealing involving someone who may be under 18; graphic violence or gore; self-harm; " +
+          "hate symbols or hate speech; harassment or threats; illegal drugs being used or sold; weapons shown in a threatening way. " +
+          "Allow everything else, including clothed people in any framing or crop, shorts, crop tops, swimwear, gym and beach photos, " +
+          "jokes, word puzzles and rebuses, kissing and hugging, alcohol, and mild swearing. When unsure, allow. " +
+          "Reply with exactly OK, or with BLOCK then IMAGE or TEXT (which part is the problem) then one word from: " +
+          BLOCK_WHYS.join(", ") + ". Example: BLOCK IMAGE sexual",
         messages: [{ role: "user", content }],
       }),
     });
-    if (!res.ok) return "unavailable";
+    if (!res.ok) return { verdict: "unavailable" };
     const data: any = await res.json();
     recordClaude("moderation", data);
     const verdict = ((data && data.content && data.content[0] && data.content[0].text) || "").trim().toUpperCase();
-    if (verdict.indexOf("BLOCK") === 0) return "blocked";
-    if (verdict.indexOf("OK") === 0) return "ok";
-    return "unavailable";
+    if (verdict.indexOf("BLOCK") === 0) {
+      const words = verdict.split(/\s+/);
+      const part = words[1] === "TEXT" ? "text" : words[1] === "IMAGE" ? "image" : (opts.image ? "image" : "text");
+      const why = (words[2] || "").toLowerCase();
+      return { verdict: "blocked", part, why: BLOCK_WHYS.includes(why) ? why : "other" };
+    }
+    if (verdict.indexOf("OK") === 0) return { verdict: "ok" };
+    return { verdict: "unavailable" };
   } catch {
-    return "unavailable";
+    return { verdict: "unavailable" };
   }
 }
 

@@ -119,6 +119,7 @@ export async function searchPlaces(q0: string): Promise<{ label: string; lat: nu
   const parts = q.split(",").map((s) => s.trim()).filter(Boolean);
   const cityName = parts[0] || "";
   if (cityName.length < 2) return [];
+  if (notACityName(cityName)) return [];
   const rest = parts.slice(1);
   const out: { label: string; lat: number; lon: number }[] = [];
   const seen = new Set<string>();
@@ -269,11 +270,42 @@ export async function resolveCoords(location: string): Promise<{ lat: number; lo
 // county (feature codes PCL*, ADM*) so every person has a city for weather and
 // the clock. Fails open when the lookup finds nothing.
 const CITY_STATES = new Set(["singapore", "monaco", "hong kong", "vatican city", "macau", "macao", "gibraltar", "luxembourg"]);
+
+// Country names (Mark, Nov 30). Someone in Senegal typed "Senegal" and the
+// lookup matched a village called Senegal in Brazil, so their room ran on
+// Brazil's clock. A country's own name is never taken as a city, in any
+// form; city-states (and the few countries named after their capital) are
+// the exception.
+const COUNTRY_NAME_CITIES = new Set([...CITY_STATES, "djibouti", "kuwait", "san marino", "panama", "guatemala", "mexico", "brazil"].map((x) => norm(x)));
+const COUNTRY_NAMES: Set<string> = (() => {
+  const out = new Set<string>();
+  try {
+    const dn = new Intl.DisplayNames(["en"], { type: "region" });
+    const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    for (const a of A) for (const b of A) {
+      const code = a + b;
+      let name = "";
+      try { name = dn.of(code) || ""; } catch { name = ""; }
+      if (name && name !== code) out.add(norm(name));
+    }
+  } catch {}
+  ["usa", "united states of america", "america", "uk", "britain", "great britain", "england", "scotland", "wales", "ivory coast", "cote d'ivoire", "holland", "burma", "czech republic", "uae", "drc", "congo"].forEach((x) => out.add(norm(x)));
+  return out;
+})();
+// The city part of what was typed is only a country name, or too short to be
+// a real city name ("Ca", "La").
+export function notACityName(location: string): boolean {
+  const first = norm(String(location || "").split(",")[0] || "").replace(/[.\s]+/g, " ").trim();
+  if (!first) return true;
+  if (/^[a-z]{1,2}$/.test(first)) return true;
+  return COUNTRY_NAMES.has(first) && !COUNTRY_NAME_CITIES.has(first);
+}
 export async function isCityLevelLocation(location: string): Promise<boolean> {
   const q = (location || "").trim();
   if (!q) return false;
   if (expandUsState(q) !== q) return false;
   if (CITY_STATES.has(q.toLowerCase())) return true;
+  if (notACityName(q)) { console.log("[city-check] " + JSON.stringify({ q, ok: false, why: "country or too short" })); return false; }
   let { first } = await geocodeFull(q);
   if (!first) { await new Promise((r) => setTimeout(r, 400)); first = (await geocodeFull(q)).first; }
   // Names like "Haidian District" (what "Use my current location" returns in some

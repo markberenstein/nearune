@@ -2919,7 +2919,7 @@ const RAW = String.raw`<!doctype html>
             var msg = result.body && result.body.error === "in_progress"
               ? t("There's already a puzzle in progress — solve it (or ask your partner to) before loading a new one.")
               : (result.body && result.body.error === "inappropriate"
-                ? t("One of those pictures or answers can't be used here. Please choose something else.")
+                ? blockedMsg(result.body, "puzzle")
                 : (result.body && result.body.error === "moderation_unavailable"
                   ? t("Couldn't check those pictures right now — please try again in a minute.")
                   : t("Couldn't load those pictures — try again.")));
@@ -5265,7 +5265,74 @@ const RAW = String.raw`<!doctype html>
     b.addEventListener("click", leaveRoomLocal);
     return b;
   }
+  // Report sheet (Mark, Nov 30): pick a reason, add a note if you like, then
+  // report and leave. The reason goes to the Nearune team only.
+  function reportSheet() {
+    var bg = document.createElement("div");
+    bg.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(20,16,12,0.55);display:flex;align-items:flex-end;justify-content:center;padding:0 0 env(safe-area-inset-bottom,0px)";
+    var sh = document.createElement("div");
+    sh.style.cssText = "width:100%;max-width:520px;max-height:90vh;overflow:auto;background:#FBF7F1;color:#2A211B;border-radius:22px 22px 0 0;padding:20px 18px 18px;box-sizing:border-box;font:inherit";
+    var title = document.createElement("p");
+    title.style.cssText = "margin:0 0 4px;font-weight:800;font-size:1.1rem";
+    title.textContent = t("Report and leave");
+    var sub = document.createElement("p");
+    sub.style.cssText = "margin:0 0 12px;font-size:0.92rem;line-height:1.4;color:#5A4A3E";
+    sub.textContent = t("What happened? Only the Nearune team sees this. The room ends for both of you, and you won't be matched again.");
+    sh.appendChild(title); sh.appendChild(sub);
+    var picked = "";
+    var reasons = [["spam", "Spam or scam"], ["abuse", "Rude, hateful or sexual"], ["fake", "Fake profile or lying about who they are"], ["minor", "Seems to be under 18"], ["other", "Something else"]];
+    var btns = [];
+    reasons.forEach(function (r) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = t(r[1]);
+      b.style.cssText = "display:block;width:100%;text-align:left;margin:0 0 8px;padding:12px 14px;border-radius:14px;border:1.5px solid #E2D6C8;background:#fff;color:#2A211B;font:inherit;font-size:0.98rem;cursor:pointer";
+      b.addEventListener("click", function () {
+        picked = r[0];
+        btns.forEach(function (x) { x.style.borderColor = "#E2D6C8"; x.style.boxShadow = "none"; });
+        b.style.borderColor = "#B3361F"; b.style.boxShadow = "0 0 0 2px rgba(179,54,31,0.2)";
+        go.disabled = false; go.style.opacity = "1";
+      });
+      btns.push(b); sh.appendChild(b);
+    });
+    var note = document.createElement("textarea");
+    note.rows = 2; note.maxLength = 300;
+    note.placeholder = t("Anything else we should know? (optional)");
+    note.style.cssText = "display:block;width:100%;box-sizing:border-box;margin:4px 0 12px;padding:10px 12px;border-radius:12px;border:1.5px solid #E2D6C8;background:#fff;color:#2A211B;font:inherit;font-size:0.95rem;resize:vertical";
+    sh.appendChild(note);
+    var go = document.createElement("button");
+    go.type = "button"; go.disabled = true;
+    go.textContent = t("Report and leave");
+    go.style.cssText = "display:block;width:100%;padding:14px;border:0;border-radius:14px;background:#B3361F;color:#fff;font:inherit;font-weight:700;font-size:1rem;cursor:pointer;opacity:0.45";
+    var cancel = document.createElement("button");
+    cancel.type = "button"; cancel.textContent = t("Cancel");
+    cancel.style.cssText = "display:block;width:100%;margin-top:8px;padding:12px;border:0;background:transparent;color:#5A4A3E;font:inherit;font-size:0.95rem;cursor:pointer";
+    function close() { if (bg.parentNode) bg.parentNode.removeChild(bg); }
+    cancel.addEventListener("click", close);
+    bg.addEventListener("click", function (e) { if (e.target === bg) close(); });
+    go.addEventListener("click", function () {
+      if (!picked || go.disabled) return;
+      go.disabled = true; go.textContent = t("Sending…");
+      fetch(RP + "/api/leave-friend", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, report: true, reason: picked, note: note.value }) })
+        .then(function (r) { if (!r.ok) throw new Error("bad"); return r.json(); })
+        .then(function (d) { close(); state = d; renderApp(); })
+        .catch(function () { go.disabled = false; go.textContent = t("Report and leave"); try { window.alert(t("Couldn't do that. Please try again.")); } catch (e) {} });
+    });
+    sh.appendChild(go); sh.appendChild(cancel);
+    bg.appendChild(sh);
+    document.body.appendChild(bg);
+  }
+  // What to tell someone whose picture or words were blocked (Mark, Nov 30):
+  // which part, and in plain terms why.
+  function blockedMsg(b, kind) {
+    var words = b && b.part === "text";
+    if (words) return kind === "puzzle" ? t("That question or answer can't be used here. Please change it.") : t("That comment can't be shared here. Please change it.");
+    var thing = kind === "video" ? t("That video") : t("That picture");
+    if (b && b.why === "sexual") return thing + " " + t("looks too revealing for Nearune. Try cropping it or choosing another.");
+    return thing + " " + t("can't be shared on Nearune. Please choose another.");
+  }
   function leaveFriend(report) {
+    if (report && state && !state.friendWaiting) { reportSheet(); return; }
     var q = report
       ? t("Report this person and leave? This ends the room for both of you, and you won't be matched again.")
       : t("Leave this room? This ends it for both of you, and you won't be matched again.");
@@ -6614,7 +6681,7 @@ const RAW = String.raw`<!doctype html>
           photoCaptionDraft = null;
           if (!result.ok || result.body.error) {
             photoUploadState.error = result.body && result.body.error === "inappropriate"
-              ? t("That photo or comment can't be shared here. Please choose something else.")
+              ? blockedMsg(result.body, "photo")
               : (result.body && result.body.error === "moderation_unavailable"
                 ? t("Couldn't check that photo right now — please try again in a minute.")
                 : t("Couldn't share that photo — try again."));
@@ -6757,7 +6824,7 @@ const RAW = String.raw`<!doctype html>
         photoCaptionDraft = null;
         if (xhr.status < 200 || xhr.status >= 300 || body.error) {
           photoUploadState.error = body.error === "inappropriate"
-            ? t("That video or comment can't be shared here. Please choose something else.")
+            ? blockedMsg(body, "video")
             : body.error === "too_large"
             ? t("That video is too big. Please share one under a minute long.")
             : body.error === "moderation_unavailable"

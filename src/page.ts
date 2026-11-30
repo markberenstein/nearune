@@ -370,6 +370,8 @@ const RAW = String.raw`<!doctype html>
   .puzzle-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--surface-2); will-change: transform; }
   .puzzle-cell { background-repeat: no-repeat; background-size: 500% 500%; }
   .puzzle-grid.puzzle-grid-10 { grid-template-rows: repeat(2, 1fr); }
+  .puzzle-grid.puzzle-jigsaw { display: block; gap: 0; }
+  .puzzle-jigsaw svg { display: block; width: 100%; height: 100%; }
   .puzzle-cell.locked { background-image: none !important; background: var(--surface-2); display: flex; align-items: center; justify-content: center; }
   .puzzle-cell.locked svg { width: 16px; height: 16px; opacity: 0.28; }
   .puzzle-empty { display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; padding: 20px 10px; color: var(--ink-soft); font-size: 0.88rem; }
@@ -2769,21 +2771,66 @@ const RAW = String.raw`<!doctype html>
     return (state.puzzleQueue ? state.puzzleQueue.length : 0);
   }
 
+  // Jigsaw-shaped pieces (Mark, Nov 30). The picture is drawn as an SVG of
+  // real puzzle pieces: every inside edge has a knob that sticks out of one
+  // piece and into its neighbor, so the pieces fit together exactly. Which
+  // way each knob points is fixed, so a room's puzzle always looks the same.
+  var puzzleSvgSeq = 0;
+  function jigsawPaths(cols, rows, size) {
+    var w = size / cols, hh = size / rows, K = Math.min(w, hh);
+    function sign(a, b, c) { var x = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return (x - Math.floor(x)) < 0.5 ? 1 : -1; }
+    function f(n) { return Math.round(n * 10) / 10; }
+    // One edge from (x0,y0) to (x1,y1); out = +1 knob sticks out of this
+    // piece, -1 knob comes in, 0 flat (the frame).
+    function edge(x0, y0, x1, y1, out) {
+      if (!out) return " L" + f(x1) + " " + f(y1);
+      var L = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+      var dx = (x1 - x0) / L, dy = (y1 - y0) / L, nx = dy, ny = -dx;
+      function p(t, u) { var a = L / 2 + (t - 0.5) * K, b = u * K * out; return f(x0 + dx * a + nx * b) + " " + f(y0 + dy * a + ny * b); }
+      return " L" + p(0.37, 0) +
+        " C" + p(0.42, 0) + " " + p(0.40, 0.12) + " " + p(0.36, 0.17) +
+        " C" + p(0.30, 0.26) + " " + p(0.40, 0.34) + " " + p(0.50, 0.34) +
+        " C" + p(0.60, 0.34) + " " + p(0.70, 0.26) + " " + p(0.64, 0.17) +
+        " C" + p(0.60, 0.12) + " " + p(0.58, 0) + " " + p(0.63, 0) +
+        " L" + f(x1) + " " + f(y1);
+    }
+    var out = [];
+    for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
+      var x0 = c * w, y0 = r * hh, x1 = x0 + w, y1 = y0 + hh;
+      // Horizontal edge below row r at column c: +1 = knob points down.
+      // Vertical edge right of column c at row r: +1 = knob points right.
+      var top = r > 0 ? -sign(r - 1, c, 1) : 0;
+      var right = c < cols - 1 ? sign(r, c, 2) : 0;
+      var bottom = r < rows - 1 ? sign(r, c, 1) : 0;
+      var left = c > 0 ? -sign(r, c - 1, 2) : 0;
+      out.push({
+        d: "M" + f(x0) + " " + f(y0) + edge(x0, y0, x1, y0, top) + edge(x1, y0, x1, y1, right) + edge(x1, y1, x0, y1, bottom) + edge(x0, y1, x0, y0, left) + " Z",
+        cx: x0 + w / 2, cy: y0 + hh / 2
+      });
+    }
+    return out;
+  }
   function puzzleGrid(imgSrc) {
     var unlocked = puzzleUnlockedCount();
-    var grid = h("div", { class: "puzzle-grid" + (PUZZLE_ROWS === 2 ? " puzzle-grid-10" : "") });
+    var S = 500, pieces = jigsawPaths(PUZZLE_COLS, PUZZLE_ROWS, S), id = "pz" + (++puzzleSvgSeq);
+    var esc = function (x) { return String(x).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); };
+    var defs = "", body = "", lines = "";
+    var lock = 26;
     for (var i = 0; i < PUZZLE_TOTAL; i++) {
-      var rank = PUZZLE_ORDER.indexOf(i);
-      var row = Math.floor(i / PUZZLE_COLS), col = i % PUZZLE_COLS;
-      if (rank < unlocked) {
-        var bgX = (col / (PUZZLE_COLS - 1)) * 100;
-        var bgY = (row / (PUZZLE_ROWS - 1)) * 100;
-        grid.appendChild(h("div", { class: "puzzle-cell", style: "background-image:url(" + imgSrc + ");background-position:" + bgX + "% " + bgY + "%;background-size:" + (PUZZLE_COLS * 100) + "% " + (PUZZLE_ROWS * 100) + "%;" }));
+      var pc = pieces[i], open = PUZZLE_ORDER.indexOf(i) < unlocked;
+      if (open) {
+        defs += '<clipPath id="' + id + "c" + i + '"><path d="' + pc.d + '"/></clipPath>';
+        body += '<image href="' + esc(imgSrc) + '" x="0" y="0" width="' + S + '" height="' + S + '" preserveAspectRatio="xMidYMid slice" clip-path="url(#' + id + "c" + i + ')"/>';
       } else {
-        grid.appendChild(h("div", { class: "puzzle-cell locked", html: PUZZLE_LOCK_SVG }));
+        body += '<path d="' + pc.d + '" style="fill:var(--surface-2)"/>' +
+          '<g transform="translate(' + (pc.cx - lock / 2) + " " + (pc.cy - lock / 2) + ") scale(" + (lock / 24) + ')" style="color:var(--ink-soft);opacity:0.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></g>';
       }
+      lines += '<path d="' + pc.d + '"/>';
     }
-    return grid;
+    var svg = '<svg viewBox="0 0 ' + S + " " + S + '" preserveAspectRatio="none" aria-hidden="true"><defs>' + defs + "</defs>" + body +
+      '<g fill="none" stroke="rgba(0,0,0,0.16)" stroke-width="3.2" stroke-linejoin="round">' + lines + "</g>" +
+      '<g fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1.4" stroke-linejoin="round">' + lines + "</g></svg>";
+    return h("div", { class: "puzzle-grid puzzle-jigsaw", html: svg });
   }
 
   function puzzleZoomableGrid(imgSrc) {

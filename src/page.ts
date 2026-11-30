@@ -8682,9 +8682,16 @@ document.getElementById("go").addEventListener("click", function () {
   try { var pr = JSON.parse(localStorage.getItem("nearunePendingRoom") || "null"); if (pr && pr.id && Date.now() - pr.at < 14 * 86400000) pendingId = pr.id; } catch (e) {}
   var reuse = (!typedName && pendingId)
     ? fetch("/r/" + encodeURIComponent(pendingId) + "/api/state").then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
-        if (!st || st.closed) return "";
+        if (!st || st.closed || st.origin === "friend" || st.friendWaiting) return "";
         var ppl = Object.keys(st.people || {}).filter(function (k) { return st.people[k] && st.people[k].name; });
-        return ppl.length === 0 ? pendingId : "";
+        if (ppl.length === 0) return pendingId;
+        // Only this phone's person is in it and no invite was made yet: it's
+        // their own waiting room, so go back to it too (signing up again with
+        // the saved name and city was making a new room every time).
+        var me = ""; try { me = localStorage.getItem("sameSkyViewer:" + pendingId) || ""; } catch (e) {}
+        var invited = false; try { invited = !!localStorage.getItem("nearuneInviteShared:" + pendingId); } catch (e) {}
+        if (st.pendingInvite) for (var k in st.pendingInvite) if (st.pendingInvite[k]) invited = true;
+        return (ppl.length === 1 && ppl[0] === me && !invited) ? pendingId : "";
       }).catch(function () { return ""; })
     : Promise.resolve("");
   reuse.then(function (rid) {

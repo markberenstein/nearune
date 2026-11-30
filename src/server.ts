@@ -844,6 +844,16 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       }
       return json({ ok: true });
     }
+    // The rooms screen sent someone back to their own waiting room instead of
+    // making another one (see createRoomNow in home-page.ts). Log only.
+    if (req.method === "POST" && url.pathname === "/api/room-reused") {
+      if (!rateLimit("room-reused:" + clientIp(req, server), 60, HOUR)) return json({ ok: true });
+      const rb = await readJson(req);
+      const rid = typeof rb?.roomId === "string" && /^[a-z0-9]{1,40}$/.test(rb.roomId) ? rb.roomId : "";
+      const from = rb?.from === "waiting room choice" ? "waiting room choice" : "rooms screen";
+      if (rid && (await roomExists(rid))) console.log("[room-reused] " + rid + " (own waiting room, from " + from + ")");
+      return json({ ok: true });
+    }
     if (req.method === "POST" && url.pathname === "/api/tip-log") {
       if (!rateLimit("tip-log:" + clientIp(req, server), 20, HOUR)) return json({ ok: true });
       const tb = await readJson(req);

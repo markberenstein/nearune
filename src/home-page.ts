@@ -88,6 +88,7 @@ export function buildHomePage(): string {
   .sheet-note { margin:-8px 0 16px; color:var(--ink-soft); font-size:0.9rem; line-height:1.4; }
   .sheet-input { display:block; width:100%; box-sizing:border-box; margin:0 0 10px; padding:13px 14px; border:1px solid var(--line, #E3D6C6); border-radius:14px; background:var(--bg, #fff); color:var(--ink); font:inherit; font-size:1rem; }
   .sheet-err { color:#B3361F; font-size:0.88rem; min-height:1.2em; margin:0 0 8px; }
+  .sheet .tr { display:block; font-size:0.85rem; font-weight:500; opacity:0.85; margin-top:4px; }
 </style>
 </head>
 <body>
@@ -394,27 +395,95 @@ export function buildHomePage(): string {
     } catch (e) {}
     return "";
   }
+  // How a room this phone started stands, for the "one room at a time" check:
+  // "empty" (nobody signed up yet), "mine" (only this phone's person is in it,
+  // no partner, no invite made yet), "invited" (same, but an invite link was
+  // made or shared, so it may be for someone specific), or "" (anything else:
+  // closed, a Make a friend room, a partner is in it, or not ours).
+  function waitingKind(id, st) {
+    if (!st || st.closed || st.origin === "friend" || st.friendWaiting) return "";
+    var ppl = Object.keys(st.people || {}).filter(function (k) { return st.people[k] && st.people[k].name; });
+    if (ppl.length === 0) return "empty";
+    if (ppl.length !== 1 || ppl[0] !== viewerOf(id)) return "";
+    var invited = false;
+    try { invited = !!localStorage.getItem("nearuneInviteShared:" + id); } catch (e) {}
+    if (st.pendingInvite) for (var k in st.pendingInvite) if (st.pendingInvite[k]) invited = true;
+    return invited ? "invited" : "mine";
+  }
+  function roomStateNow(id) {
+    return fetch("/r/" + encodeURIComponent(id) + "/api/state")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; });
+  }
+  // Tapping + again after backing out of a new room (or after "Get matched"
+  // from inside it) used to make a fresh room every time: only rooms nobody
+  // had signed up in were reused, and the saved name and city fill in the
+  // sign-up in two seconds. Now the person's own waiting room comes back:
+  // straight away when no invite was made yet, or with a choice when one was
+  // (they may really want a second room for someone else).
   function createRoomNow(box) {
     if (creating) return;
     creating = true;
     var label = box.querySelector(".big");
+    var before = label ? label.textContent : "";
     if (label) label.textContent = "Creating your room…";
+    // The phone's latest new room first, then its other regular rooms.
+    var ids = [];
     var pending = pendingRoom();
-    var reuse = pending
-      ? fetch("/r/" + encodeURIComponent(pending) + "/api/state")
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (st) {
-            // Still empty: nobody has signed up in it yet.
-            if (!st || st.closed) return "";
-            var ppl = Object.keys(st.people || {}).filter(function (k) { return st.people[k] && st.people[k].name; });
-            return ppl.length === 0 ? pending : "";
-          })
-          .catch(function () { return ""; })
-      : Promise.resolve("");
-    reuse.then(function (id) {
-      if (id) { location.href = "/r/" + id; return; }
+    if (pending) ids.push(pending);
+    rooms.forEach(function (r) { if (r.id && !r.friend && ids.indexOf(r.id) < 0 && ids.length < 4) ids.push(r.id); });
+    Promise.all(ids.map(roomStateNow)).then(function (states) {
+      var reuseId = "", invitedId = "";
+      for (var i = 0; i < ids.length; i++) {
+        var kind = waitingKind(ids[i], states[i]);
+        // An empty room is only ever reused when it's the one this phone just made.
+        if (!reuseId && ((kind === "empty" && ids[i] === pending) || kind === "mine")) reuseId = ids[i];
+        if (!invitedId && kind === "invited") invitedId = ids[i];
+      }
+      if (reuseId) { openOwnRoom(reuseId, "rooms screen"); return; }
+      if (invitedId) {
+        creating = false;
+        if (label) label.textContent = before;
+        waitingRoomSheet(invitedId, box);
+        return;
+      }
       createFreshRoom(label);
     });
+  }
+  function openOwnRoom(id, from) {
+    try { fetch("/api/room-reused", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ roomId: id, from: from }) }).catch(function () {}); } catch (e) {}
+    location.href = "/r/" + id + "/";
+  }
+  // Their waiting room already has an invite out: offer it first, and still
+  // let them start a separate room for a different person.
+  function waitingRoomSheet(id, box) {
+    if (document.querySelector(".sheet-bg")) return;
+    var bg = el("div", { class: "sheet-bg" });
+    var sh = el("div", { class: "sheet" });
+    var head = el("h2", { text: "You already have a room waiting" });
+    sh.appendChild(head);
+    addTranslation(head, "You already have a room waiting");
+    var note = el("p", { class: "sheet-note", text: "Your invite is out and your room is ready for them. Open it, or start a new room for someone else." });
+    sh.appendChild(note);
+    addTranslation(note, "Your invite is out and your room is ready for them. Open it, or start a new room for someone else.");
+    var open = el("button", { class: "btn", type: "button", text: "Open my waiting room" });
+    addTranslation(open, "Open my waiting room");
+    open.addEventListener("click", function () { bg.remove(); openOwnRoom(id, "waiting room choice"); });
+    sh.appendChild(open);
+    var fresh = el("button", { class: "btn ghost", type: "button", text: "Start a new room for someone else" });
+    addTranslation(fresh, "Start a new room for someone else");
+    fresh.addEventListener("click", function () {
+      bg.remove();
+      if (creating) return;
+      creating = true;
+      var lb = box.querySelector(".big");
+      if (lb) lb.textContent = "Creating your room…";
+      createFreshRoom(lb);
+    });
+    sh.appendChild(fresh);
+    bg.addEventListener("click", function (ev) { if (ev.target === bg) bg.remove(); });
+    bg.appendChild(sh);
+    document.body.appendChild(bg);
   }
   function createFreshRoom(label) {
     fetch("/api/create-room", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({}) })

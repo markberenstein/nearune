@@ -369,6 +369,7 @@ const RAW = String.raw`<!doctype html>
   .puzzle-zoom-overlay .puzzle-grid { width: 100vmax; height: 100vmax; }
   .puzzle-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--surface-2); will-change: transform; }
   .puzzle-cell { background-repeat: no-repeat; background-size: 500% 500%; }
+  .puzzle-grid.puzzle-grid-10 { grid-template-rows: repeat(2, 1fr); }
   .puzzle-cell.locked { background-image: none !important; background: var(--surface-2); display: flex; align-items: center; justify-content: center; }
   .puzzle-cell.locked svg { width: 16px; height: 16px; opacity: 0.28; }
   .puzzle-empty { display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; padding: 20px 10px; color: var(--ink-soft); font-size: 0.88rem; }
@@ -1324,6 +1325,15 @@ const RAW = String.raw`<!doctype html>
   var PUZZLE_ROWS = 5;
   var PUZZLE_TOTAL = PUZZLE_COLS * PUZZLE_ROWS;
   var PUZZLE_ORDER = [16, 12, 9, 19, 18, 6, 5, 10, 15, 21, 11, 17, 1, 14, 22, 13, 2, 23, 4, 24, 7, 8, 0, 3, 20];
+  // Make a friend rooms that became friends: a quicker 10-piece puzzle, 5
+  // across and 2 down (Mark, Nov 30). Set from the room each time it draws.
+  function setPuzzleSize() {
+    var small = !!(state && state.origin === "friend");
+    PUZZLE_COLS = 5;
+    PUZZLE_ROWS = small ? 2 : 5;
+    PUZZLE_TOTAL = PUZZLE_COLS * PUZZLE_ROWS;
+    PUZZLE_ORDER = small ? [6, 3, 8, 1, 5, 9, 2, 7, 0, 4] : [16, 12, 9, 19, 18, 6, 5, 10, 15, 21, 11, 17, 1, 14, 22, 13, 2, 23, 4, 24, 7, 8, 0, 3, 20];
+  }
 
   // A room's day rolls over at 6:30am in whichever of its two people's home
   // zones is furthest ahead (Asia/Kolkata until both are known, which is also
@@ -2634,6 +2644,7 @@ const RAW = String.raw`<!doctype html>
   var PUZZLE_LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 
   function puzzleUnlockedCount() {
+    setPuzzleSize();
     // The server computes this authoritatively (same streak-speed-up rules,
     // see util.ts puzzleUnlockedCount) so both devices always agree — this
     // local math only covers state the server hasn't returned yet.
@@ -2760,14 +2771,14 @@ const RAW = String.raw`<!doctype html>
 
   function puzzleGrid(imgSrc) {
     var unlocked = puzzleUnlockedCount();
-    var grid = h("div", { class: "puzzle-grid" });
+    var grid = h("div", { class: "puzzle-grid" + (PUZZLE_ROWS === 2 ? " puzzle-grid-10" : "") });
     for (var i = 0; i < PUZZLE_TOTAL; i++) {
       var rank = PUZZLE_ORDER.indexOf(i);
       var row = Math.floor(i / PUZZLE_COLS), col = i % PUZZLE_COLS;
       if (rank < unlocked) {
         var bgX = (col / (PUZZLE_COLS - 1)) * 100;
         var bgY = (row / (PUZZLE_ROWS - 1)) * 100;
-        grid.appendChild(h("div", { class: "puzzle-cell", style: "background-image:url(" + imgSrc + ");background-position:" + bgX + "% " + bgY + "%;" }));
+        grid.appendChild(h("div", { class: "puzzle-cell", style: "background-image:url(" + imgSrc + ");background-position:" + bgX + "% " + bgY + "%;background-size:" + (PUZZLE_COLS * 100) + "% " + (PUZZLE_ROWS * 100) + "%;" }));
       } else {
         grid.appendChild(h("div", { class: "puzzle-cell locked", html: PUZZLE_LOCK_SVG }));
       }

@@ -295,11 +295,18 @@ export function piecesForStreakLength(streakLen: number): number {
 }
 
 export const PUZZLE_TOTAL = 25;
+// Make a friend rooms that became friends get a quicker 10-piece puzzle
+// (Mark, Nov 30); everyone else keeps 25.
+export const PUZZLE_TOTAL_FRIEND = 10;
+export function puzzleTotal(state: State): number {
+  return state && state.origin === "friend" ? PUZZLE_TOTAL_FRIEND : PUZZLE_TOTAL;
+}
 
 // The authoritative unlocked-piece count for the current puzzle round —
 // computed here (not just on the client) so every device sees the same
 // number straight from the server, including the streak speed-up above.
 export function puzzleUnlockedCount(state: State): number {
+  const PUZZLE_TOTAL = puzzleTotal(state);
   if (state.puzzleSolved) return PUZZLE_TOTAL;
   if (!state.puzzleRoundStartDate) return 0;
   const start = state.puzzleRoundStartDate;
@@ -411,7 +418,7 @@ export function forClient(state: State): State {
     (withFlags as any).people = strippedPeople;
   }
   // The answer is revealed once the puzzle is solved OR every piece is unlocked.
-  if (withFlags.puzzleSolved || puzzleUnlocked >= PUZZLE_TOTAL) return withFlags;
+  if (withFlags.puzzleSolved || puzzleUnlocked >= puzzleTotal(state)) return withFlags;
   const { puzzleAnswer, ...rest } = withFlags;
   return rest as State;
 }

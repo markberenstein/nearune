@@ -42,7 +42,7 @@ import { topLocalStory } from "./localnews";
 import { newRound } from "./nhie";
 import { topSongs, previewClip } from "./music";
 import { topMovies } from "./movies";
-import { PUZZLE_TOTAL, puzzleUnlockedCount, json, isValidEmail, readJson, sendEmail, todayKeyPT, todayKeyFor, guessMatches, advanceQueue, forClient, hashEmail, unansweredCount, isSoloRoom, effectiveLocation, effectiveTz, normalizeInstagramHandle } from "./util";
+import { PUZZLE_TOTAL, puzzleTotal, puzzleUnlockedCount, json, isValidEmail, readJson, sendEmail, todayKeyPT, todayKeyFor, guessMatches, advanceQueue, forClient, hashEmail, unansweredCount, isSoloRoom, effectiveLocation, effectiveTz, normalizeInstagramHandle } from "./util";
 import { APP_STORE_BADGE_B64 } from "./badge";
 import { GOOGLE_PLAY_BADGE_SVG, GOOGLE_PLAY_BADGE_PNG_B64, GOOGLE_PLAY_URL } from "./play-badge";
 import { buildPageHtml, buildNewRoomPage, buildRecoverPage, buildPrivacyPage, buildSupportPage, buildTermsPage, buildChildSafetyPage, buildManifestJson, buildServiceWorkerJs } from "./page";
@@ -2328,7 +2328,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const current = await loadState(roomId);
       // A new batch can be loaded once the current picture is finished (solved
       // or every piece unlocked) and nothing is still queued behind it.
-      const curRevealed = !!current.puzzleCurrentId && (!!current.puzzleSolved || puzzleUnlockedCount(current) >= PUZZLE_TOTAL);
+      const curRevealed = !!current.puzzleCurrentId && (!!current.puzzleSolved || puzzleUnlockedCount(current) >= puzzleTotal(current));
       const curQueued = !!(current.puzzleQueue && current.puzzleQueue.length > 0);
       if (curQueued || (current.puzzleCurrentId && !curRevealed)) {
         return json({ error: "in_progress" }, { status: 409 });
@@ -2896,7 +2896,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
 
       let rejected = false;
       const state = await saveState(roomId, (s) => {
-        if (!s.puzzleAnswer || s.puzzleSolved || puzzleUnlockedCount(s) >= PUZZLE_TOTAL) return;
+        if (!s.puzzleAnswer || s.puzzleSolved || puzzleUnlockedCount(s) >= puzzleTotal(s)) return;
         if (s.puzzleSetBy && who === s.puzzleSetBy) { rejected = true; return; }
         if (s.puzzleLastGuessDate === today) return;
         const finalCorrect = s.puzzleAnswer === peekedAnswer ? correct : guessMatches(trimmed, s.puzzleAnswer);

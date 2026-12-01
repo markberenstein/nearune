@@ -36,7 +36,7 @@ export const INVITE_STRINGS = [
   "No password, no phone number, and it's free. Your answers are shared only with the person who invited you. Leave anytime.",
   "Privacy",
   "This invite from {0} has expired",
-  "Invite links last 7 days. Tap below and we'll let {0} know, so they can send you a fresh one.",
+  "Invite links last 3 days. Tap below and we'll let {0} know, so they can send you a fresh one.",
   "Let {0} know",
   "Done! We let {0} know. Watch for a new link from them.",
   "{0} doesn't have notifications on, so send them a quick message asking for a new link.",
@@ -94,7 +94,7 @@ ${css}
 <main class="card">
   <div class="brand"><img src="/apple-touch-icon.png" alt="">Nearune</div>
   <h1 class="who">${esc(T(tr, "This invite from {0} has expired", who))}</h1>
-  <p class="sub">${esc(T(tr, "Invite links last 7 days. Tap below and we'll let {0} know, so they can send you a fresh one.", who))}</p>
+  <p class="sub">${esc(T(tr, "Invite links last 3 days. Tap below and we'll let {0} know, so they can send you a fresh one.", who))}</p>
   <button class="accept" id="tellBtn" type="button" style="border:0;cursor:pointer;font-family:inherit">${esc(T(tr, "Let {0} know", who))}</button>
   <p class="acc-note" id="tellNote" style="display:none"></p>
   <a class="web" href="/new">${esc(T(tr, "Or start your own room"))}</a>

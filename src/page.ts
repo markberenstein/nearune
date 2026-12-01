@@ -4861,7 +4861,7 @@ const RAW = String.raw`<!doctype html>
       var main = shareLinkButton(lastInviteUrl, headsUpState ? t("Send it again") : t("Send them your invite"), "puzzle-upload-btn reg-cta");
       main.style.marginTop = "12px";
       card.appendChild(main);
-      card.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin-top:6px;", text: t("Your invite link works for 7 days.") }));
+      card.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin-top:6px;", text: t("Your invite link works for 3 days.") }));
       var emailBtn = h("button", { class: "puzzle-choose-btn", type: "button", text: "\u2709\uFE0F " + t("Email or text it") });
       emailBtn.addEventListener("click", function () { showEmailInvite = !showEmailInvite; regError = ""; renderApp(); });
       card.appendChild(h("div", { style: "display:flex;gap:8px;justify-content:center;margin-top:10px;" }, [
@@ -5088,7 +5088,7 @@ const RAW = String.raw`<!doctype html>
     var kids = [
       envelope,
       h("h2", { text: thanksgivingNow() ? t("Who are you thankful for? Send them your room.") : t("Who do you wish you talked to more?") }),
-      h("p", { text: t("Send them your room. Each day you both answer one question and see each other's answers, wherever you are. Your link works for 7 days.") }),
+      h("p", { text: t("Send them your room. Each day you both answer one question and see each other's answers, wherever you are. Your link works for 3 days.") }),
       stepHead(1, t("Pick someone you know to be your Nearune partner")),
       chips
     ];

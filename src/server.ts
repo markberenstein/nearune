@@ -3168,7 +3168,7 @@ ensurePuzzleMigrated("").catch((err) => console.error("[puzzle-migrate] failed",
 // and 9 PM the inviter's time. Not for Make a friend rooms (those close on
 // their own after 24 hours). Checked every 10 minutes. There's also one
 // reminder 1 hour after the invite was sent if they still haven't joined.
-const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days (Mark, Dec 1; was 3)
+const INVITE_TTL_MS = 3 * 24 * 60 * 60 * 1000; // 3 days (Mark kept 3, Dec 1)
 const HOUR_NUDGE_MS = 60 * 60 * 1000;
 function inviteLive(inv: { at: string }): boolean {
   const t = Date.parse(inv.at);
@@ -3185,8 +3185,7 @@ function invitedLabel(rel: string | undefined): string {
   return rel === "significant_other" ? "your partner" : rel === "family" ? "your family member" : rel === "friend" ? "your friend" : "the person you invited";
 }
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
-// Reminders on day 1, day 3, and half a day before the 7-day link expires.
-const INVITE_NUDGE_AFTER = [24 * 60 * 60 * 1000, 72 * 60 * 60 * 1000, 156 * 60 * 60 * 1000];
+const INVITE_NUDGE_AFTER = [24 * 60 * 60 * 1000, 48 * 60 * 60 * 1000, 60 * 60 * 60 * 1000];
 const hrs = (h: number) => h + (h === 1 ? " hour" : " hours");
 const INVITE_NUDGES_SENT: InviteNudge[] = [
   { title: (_h, w) => cap(w) + " hasn't seen today's question yet", body: () => "A quick note from you can help. Tap to send your link again, so you can start answering together." },

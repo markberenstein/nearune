@@ -7966,12 +7966,13 @@ const RAW = String.raw`<!doctype html>
       document.body.appendChild(el); setTimeout(function () { el.remove(); }, 2200);
     } catch (e) {}
   }
-  // Milestones worth a shout-out: the first day you both answered, then 3
-  // and 7 days in a row. Each one is offered once per room on this device.
+  // Milestones worth a shout-out: the first day you both answered, then 2
+  // and 7 days in a row (2, not 3, since Dec 2: day 3 asks "Become friends?"
+  // in Make a friend rooms). Each one is offered once per room on this device.
   function shoutMilestone(info) {
     var n = info.count;
     var first = n === 1 && journalEntries().length === 1;
-    var m = first ? 1 : n === 3 || n === 7 || n === 30 || n === 100 ? n : 0;
+    var m = first ? 1 : n === 2 || n === 7 || n === 30 || n === 100 ? n : 0;
     if (!m) return null;
     var k = "nearuneShout:" + (ROOM || "main") + ":" + m;
     try { if (localStorage.getItem(k)) return null; } catch (e) {}

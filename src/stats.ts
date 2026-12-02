@@ -87,7 +87,7 @@ export async function computeStats(full = true) {
   // (the closest single number to "active users").
   const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
   const voiceIds: { room: number; who: string; id: string }[] = [];
-  const roomList: { n: number; created: string | null; status: string; answeredDays: number; lastAnswer: string | null; furthest: string; funnel: Record<string, string>; people: { name: string; location: string; confirmed: boolean; notify?: boolean }[]; bothWeek?: boolean; remindedAt?: string | null; origin?: string; joinedByInvite?: boolean; fromFriendRoom?: string | null; friendAsked?: boolean; friendsAt?: string | null }[] = [];
+  const roomList: { n: number; created: string | null; status: string; answeredDays: number; lastAnswer: string | null; furthest: string; funnel: Record<string, string>; people: { name: string; location: string; confirmed: boolean; notify?: boolean }[]; bothWeek?: boolean; remindedAt?: string | null; origin?: string; joinedByInvite?: boolean; fromFriendRoom?: string | null; friendAsked?: boolean; friendsAt?: string | null; bothDays?: number }[] = [];
   const locByCountry = new Map<string, string>();
   const newsLocs = new Set<string>();
   const byCity = new Map<string, { city: string; country: string; region?: string; tz?: string; lat: number; lon: number; n: number; people: { name: string; partner: string; partnerLoc: string }[]; wk?: { ok: boolean; ms: number | null } }>();
@@ -152,6 +152,7 @@ export async function computeStats(full = true) {
         fromFriendRoom: st?.fromFriendRoom || null,
         friendAsked: !!(st?.friendRequest || st?.friendsAt),
         friendsAt: st?.friendsAt || null,
+        bothDays: Object.values(st?.answers || {}).filter((day: any) => day && day.mark && day.mark.text && day.nikita && day.nikita.text).length,
       });
     } catch {}
     for (const k of ["mark", "nikita"]) {

@@ -372,10 +372,10 @@ const RAW = String.raw`<!doctype html>
   .puzzle-grid.puzzle-grid-10 { grid-template-rows: repeat(2, 1fr); }
   .puzzle-grid.puzzle-jigsaw { display: block; gap: 0; }
   .depth-today { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: -4px 4px 16px; }
-  .depth-today-label { font-size: 0.85rem; color: var(--muted, #6b5a4e); }
+  .depth-today-label { font-size: 0.85rem; font-weight: 600; color: var(--ink-soft); }
   .depth-today-chips { display: flex; gap: 6px; }
-  .depth-chip { border: 1px solid var(--line, #e5d6c8); background: transparent; color: inherit; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; }
-  .depth-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .depth-chip { border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); background: transparent; color: var(--ink); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+  .depth-chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
   .depth-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.92rem; }
   .depth-ok { background: var(--accent); color: var(--on-accent); border: none; border-radius: 999px; padding: 7px 16px; font: inherit; font-weight: 700; cursor: pointer; }
   .set-note { margin: 6px 14px 10px; font-size: 0.8rem; color: var(--ink-soft); }

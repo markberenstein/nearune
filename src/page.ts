@@ -5747,7 +5747,7 @@ const RAW = String.raw`<!doctype html>
     if (req && req.by === other) {
       box.appendChild(h("p", { class: "friend-ask-t", text: "\uD83E\uDD1D " + tTemplate("{name} wants to become friends", { name: name }) }));
       box.appendChild(h("p", { class: "puzzle-guess-note", style: "margin:0 0 10px;", text: t("Saying yes turns on photos, the photo puzzle and shared links for both of you. You can still report or leave at any time.") }));
-      row.appendChild(b(t("Become friends"), "picker-btn friend-yes", function () { sayFriends(true); }));
+      row.appendChild(b(t("Become friends"), "picker-btn friend-yes", function () { funnelPing("friend_ask_yes"); sayFriends(true); }));
       row.appendChild(b(t("Not now"), "picker-btn", function () { sayFriends(false); }));
       box.appendChild(row);
       return box;
@@ -5765,9 +5765,10 @@ const RAW = String.raw`<!doctype html>
       return box;
     }
     if (top) { try { if (localStorage.getItem(friendAskDismissKey())) return null; } catch (e) {} }
+    funnelPing("friend_ask_shown");
     box.appendChild(h("p", { class: "friend-ask-t", text: "\uD83E\uDD1D " + tTemplate("Become friends with {name}?", { name: name }) }));
     box.appendChild(h("p", { class: "puzzle-guess-note", style: "margin:0 0 10px;", text: tTemplate("You've answered together for {n} days. If you both say yes, photos, the photo puzzle and shared links turn on.", { n: String(n) }) }));
-    row.appendChild(b(t("Ask to become friends"), "picker-btn friend-yes", function () { sayFriends(true); }));
+    row.appendChild(b(t("Ask to become friends"), "picker-btn friend-yes", function () { funnelPing("friend_ask_sent"); sayFriends(true); }));
     if (top) row.appendChild(b(t("Not now"), "picker-btn", function () { try { localStorage.setItem(friendAskDismissKey(), "1"); } catch (e) {} renderApp(); }));
     box.appendChild(row);
     return box;

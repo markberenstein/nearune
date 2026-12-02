@@ -6118,6 +6118,7 @@ const RAW = String.raw`<!doctype html>
         addPart(app, "friendAsk", friendAskCard);
         addPart(app, "question", questionCard);
         addPart(app, "depthToday", depthTodayRow);
+        addPart(app, "friendStreakInvite", friendStreakInviteCard);
         // Streak right under today's answers (the reward for answering),
         // then tomorrow's vote as the next step (Mark, Nov 28).
         addPart(app, "streak", streakCard);
@@ -6214,8 +6215,50 @@ const RAW = String.raw`<!doctype html>
 
   // In a Make a friend room: a reminder that they can also start a room with someone they already know. It opens Home,
   // which makes the new room and goes straight to its invite.
+  // After a few good days in a Make a friend room (Mark, Dec 2): most people
+  // try Nearune with a stranger first, and only once they know what it's
+  // like are they ready to invite someone they know. Shown right after they
+  // answer, from their 4th answered day (day 3 has "Become friends?"); "Not now" hides it for a week,
+  // and it shows at most twice per room.
+  function friendStreakKey() { return "nearuneStreakInvite:" + (ROOM || "main"); }
+  function friendStreakSeen() { try { return JSON.parse(localStorage.getItem(friendStreakKey()) || "{}"); } catch (e) { return {}; } }
+  function myAnsweredDays() {
+    var a = (state && state.answers) || {}, n = 0;
+    Object.keys(a).forEach(function (d) { var x = a[d]; if (x && x[viewerKey] && x[viewerKey].text) n++; });
+    return n;
+  }
+  function friendStreakWanted() {
+    if (!state || state.origin !== "friend" || state.friendWaiting || state.closed || !viewerKey || !isConfirmedKey(viewerKey)) return false;
+    var other = state.people && state.people[otherKeyOf(viewerKey)];
+    if (!other || !other.confirmed) return false;
+    if (myAnsweredDays() < 4) return false; // day 3 already asks "Become friends?"
+    var today = state.answers && state.answers[dateKey(new Date())];
+    if (!(today && today[viewerKey] && today[viewerKey].text)) return false; // right after answering
+    var seen = friendStreakSeen();
+    if ((seen.n || 0) >= 2) return false;
+    if (seen.until && Date.now() < seen.until) return false;
+    return true;
+  }
+  function friendStreakInviteCard() {
+    if (!friendStreakWanted()) return null;
+    funnelPing("friend_streak_invite_shown");
+    var name = personName(otherKeyOf(viewerKey));
+    var card = h("div", { class: "card", style: "border:2px solid var(--accent);" }, [
+      h("p", { class: "reg-title", style: "margin-top:0;", text: t("Who would you love to do this with every day?") }),
+      h("p", { class: "reg-sub", text: tTemplate("You've answered {n} days with {name}. Start a room with someone you know too. Your room with {name} stays just as it is.", { n: String(myAnsweredDays()), name: name }) })
+    ]);
+    var go = h("a", { class: "puzzle-upload-btn reg-cta", href: "/home?invite=1", text: "\uD83D\uDC8C " + t("Start a room with them") });
+    go.style.cssText = "display:block;box-sizing:border-box;width:100%;text-align:center;text-decoration:none;margin-top:12px;";
+    go.addEventListener("click", function () { nrTrack("friend_streak_invite"); funnelPing("friend_streak_invite_tap"); var s0 = friendStreakSeen(); s0.n = 2; try { localStorage.setItem(friendStreakKey(), JSON.stringify(s0)); } catch (e) {} });
+    var nn = h("button", { class: "switch-link", type: "button", text: t("Not now") });
+    nn.style.cssText = "display:block;margin:10px auto 0;font-size:0.9rem;";
+    nn.addEventListener("click", function () { var s1 = friendStreakSeen(); s1.n = (s1.n || 0) + 1; s1.until = Date.now() + 7 * 86400000; try { localStorage.setItem(friendStreakKey(), JSON.stringify(s1)); } catch (e) {} renderApp(); });
+    card.appendChild(go); card.appendChild(nn);
+    return card;
+  }
   function friendInviteLine() {
     if (!state || state.origin !== "friend" || !viewerKey || !isConfirmedKey(viewerKey)) return null;
+    if (friendStreakWanted()) return null; // the card above says it
     var a = h("a", { class: "switch-link", href: "/home?invite=1", text: "\uD83D\uDC8C " + t("Have someone in mind too? Start a room with them") + " \u2192" });
     a.style.cssText = "display:block;text-align:center;margin:14px auto 4px;font-size:0.95rem;font-weight:700;";
     a.addEventListener("click", function () { nrTrack("friend_room_invite"); });

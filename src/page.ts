@@ -9415,7 +9415,7 @@ export function buildPrivacyPage() {
   return legalPageShell(
     "Privacy Policy",
     `<h1>Privacy Policy</h1>
-    <p class="updated">Last updated November 23, 2026</p>
+    <p class="updated">Last updated December 2, 2026</p>
     <p>Nearune is a small, private ritual for two people to share a daily question — built by one person for close-to-home use, now open for anyone to use. This page explains, plainly, what data we collect and what we do with it.</p>
 
     <h2>How access works</h2>
@@ -9460,13 +9460,14 @@ export function buildPrivacyPage() {
       <li><strong>Team notifications (Slack):</strong> when someone signs up, sends an invite, joins a room or shares Nearune, a short note with their first name, city and room code is posted to our private team workspace, so we can follow how Nearune is doing and thank people who share it. Answers, photos, voice and contact details are never included.</li>
       <li><strong>Website analytics (Google Analytics):</strong> only on our download pages (nearune.ai/get and nearune.ai/military), Google Analytics records the visit, device and browser type, approximate location, and the link that brought you there, so we can see which ads and searches help people find Nearune. It isn't used inside rooms or the app, and never sees your answers, photos or voice.</li>
       <li><strong>Ad measurement (Meta):</strong> the Nearune app (iPhone and Android) uses Meta's software kit to tell Meta that Nearune was installed and opened (and when an in-app tip is made or an invite is sent; never who it was sent to), along with basic device details such as phone model and iOS version, so we can see which of our ads lead to installs. It doesn't use your phone's advertising ID, and it never sends your name, email, answers, photos or voice.</li>
+      <li><strong>Ad measurement (Google):</strong> starting with app version 1.0.6, the Nearune app uses Google's Firebase Analytics to tell Google that Nearune was installed and opened, and when someone signs up or sends an invite (never who it was sent to), along with basic device details such as phone model and system version, so we can see which of our Google ads lead to installs. It doesn't use your phone's advertising ID, ad personalization is turned off, and it never sends your name, email, answers, photos or voice.</li>
     </ul>
 
     <h2>Reporting and blocking</h2>
     <p>Each person in a room can report their partner's photo, answer or comment, and can block their partner to hide that content from their own screen. Reports are logged for the app's owner to review.</p>
 
     <h2>What we don't do</h2>
-    <p>We don't show ads in Nearune or sell your data. The only outside measurement in the app is the install and app-open count described above for Meta. We don't read your answers except as needed to operate or debug the service.</p>
+    <p>We don't show ads in Nearune or sell your data. The only outside measurement in the app is the install and app-open count described above for Meta and Google. We don't read your answers except as needed to operate or debug the service.</p>
 
     <h2>Deleting your data</h2>
     <p>Either person in a room can permanently delete that room's data at any time from within the app ("Delete my data"). This removes the room's answers, photos, and puzzle state, and removes both people's entries from the recovery index. Deletion is immediate and can't be undone.</p>

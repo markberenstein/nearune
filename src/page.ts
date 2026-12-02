@@ -1460,6 +1460,7 @@ const RAW = String.raw`<!doctype html>
     return null;
   }
   var NEW_FRIEND_V2_START = "2026-11-29";
+  var NEW_FRIEND_DAY1_FIX = "2026-12-02T08:00:00.000Z";
   var QUESTIONS_NEW_FRIEND_V2 = [
     "What can you see or hear outside right now?",
     "What do people usually get wrong about where you're from?",
@@ -1706,6 +1707,19 @@ const RAW = String.raw`<!doctype html>
       // matches made before it), so each new match opens with question one.
       var firstMs = Math.max(state && state.createdAt ? Date.parse(state.createdAt) || 0 : 0, keyToUtcMs(NEW_FRIEND_POOL_START));
       days = Math.floor((keyToUtcMs(key) - EPOCH_MS) / DAY_MS) - Math.floor((firstMs - EPOCH_MS) / DAY_MS);
+      // Rooms made from Dec 2 on count day 1 by the room's own day (Mark,
+      // Dec 1): a match made in the evening Pacific time was already the
+      // next day in UTC, so day 1 came out as day -1, the set's last
+      // question. Older rooms keep their numbering so past answers keep
+      // their questions.
+      if (state && state.createdAt && state.createdAt >= NEW_FRIEND_DAY1_FIX) {
+        // Day 1 is the day the second person joined, so both start on
+        // question one together.
+        var startIso = state.createdAt;
+        ["mark", "nikita"].forEach(function (k) { var pj = state.people && state.people[k] && state.people[k].joinedAt; if (pj && pj > startIso) startIso = pj; });
+        var firstKey = dateKey(new Date(startIso));
+        days = Math.max(0, Math.round((keyToUtcMs(key) - keyToUtcMs(firstKey)) / DAY_MS));
+      }
     }
     var idx = ((days % pool.length) + pool.length) % pool.length;
     if (pool === QUESTIONS_NEW_FRIEND && key >= NEW_FRIEND_V2_START) return QUESTIONS_NEW_FRIEND_V2[idx];

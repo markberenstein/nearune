@@ -1,6 +1,7 @@
 import UIKit
 import Capacitor
 import FacebookCore
+import FirebaseCore
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -11,6 +12,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Starts the Meta SDK: logs the install and each app open to Meta
         // (no login, no advertising ID) so install campaigns can measure.
         ApplicationDelegate.shared.application(application, didFinishLaunchingWithOptions: launchOptions)
+        // Starts Google's Firebase Analytics (1.0.6) so Google Ads can count
+        // installs, sign-ups and invites sent. No advertising ID (Nearune never
+        // asks for tracking permission) and no ad personalization (Info.plist).
+        // Skipped if the Firebase settings file is missing, so a build without
+        // it still runs.
+        if Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
+            FirebaseApp.configure()
+        }
         return true
     }
 

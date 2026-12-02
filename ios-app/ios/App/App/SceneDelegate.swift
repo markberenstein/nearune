@@ -1,5 +1,7 @@
 import UIKit
 import Capacitor
+import FirebaseCore
+import FirebaseAnalytics
 import FacebookCore
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -25,11 +27,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 
-// The app's web view, plus our own small plugins (MetaEventsPlugin and
-// NearuneSharePlugin below).
+// The app's web view, plus our own small plugins (MetaEventsPlugin,
+// GoogleEventsPlugin and NearuneSharePlugin below).
 class NearuneBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(MetaEventsPlugin())
+        bridge?.registerPluginInstance(GoogleEventsPlugin())
         bridge?.registerPluginInstance(NearuneSharePlugin())
     }
 }
@@ -73,6 +76,35 @@ public class MetaEventsPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             AppEvents.shared.logEvent(AppEvents.Name(rawValue: name), parameters: params)
         }
+        call.resolve()
+    }
+}
+
+// Lets the Nearune web pages log an event to Google's Firebase Analytics
+// (1.0.6), so Google Ads can aim for sign-ups and invites sent, the same way
+// MetaEventsPlugin does for Meta. Event name and plain text parameters only,
+// never a name, email or city. Does nothing if Firebase isn't set up.
+@objc(GoogleEventsPlugin)
+public class GoogleEventsPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "GoogleEventsPlugin"
+    public let jsName = "GoogleEvents"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "logEvent", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func logEvent(_ call: CAPPluginCall) {
+        let name = call.getString("name") ?? ""
+        let okName = name.range(of: "^[A-Za-z][A-Za-z0-9_]{0,39}$", options: .regularExpression) != nil
+        if !okName || FirebaseApp.app() == nil { call.resolve(); return }
+        var params: [String: Any] = [:]
+        if let raw = call.getObject("params") {
+            for (k, v) in raw {
+                if let s = v as? String, s.count <= 100, k.range(of: "^[A-Za-z][A-Za-z0-9_]{0,39}$", options: .regularExpression) != nil {
+                    params[k] = s
+                }
+            }
+        }
+        Analytics.logEvent(name, parameters: params)
         call.resolve()
     }
 }

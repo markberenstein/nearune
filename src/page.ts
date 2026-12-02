@@ -4366,6 +4366,15 @@ const RAW = String.raw`<!doctype html>
       var P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MetaEvents;
       if (P && P.logRegistration) P.logRegistration({ method: method }).catch(function () {});
     } catch (e) {}
+    googleEvent("sign_up", { method: method });
+  }
+  // The same sign-up and invite events for Google Ads, through Firebase
+  // Analytics in the app (1.0.6+). A no-op on the web and in older versions.
+  function googleEvent(name, params) {
+    try {
+      var G = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GoogleEvents;
+      if (G && G.logEvent) G.logEvent({ name: name, params: params || {} }).catch(function () {});
+    } catch (e) {}
   }
   // Any Meta app event, through the app's general connection (app 1.0.5+).
   // A no-op on the web and in older app versions.
@@ -4385,6 +4394,7 @@ const RAW = String.raw`<!doctype html>
       localStorage.setItem(k, "1");
     } catch (e) {}
     metaEvent("fb_mobile_achievement_unlocked", { fb_description: "invite_sent" });
+    googleEvent("invite_sent", {});
   }
   var clearRegErrorShown = function () {};
   // Quietly tidies a typed name instead of rejecting it: extra spaces,

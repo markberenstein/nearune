@@ -2703,6 +2703,38 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       return json(forClient(st));
     }
 
+    // Question depth (Mark, Dec 1): Light, Everyday or Deep, from the room's
+    // next day on. Either person can change it; the other gets a push and a
+    // note in the room. Make a friend rooms only once they've become friends.
+    if (req.method === "POST" && restPath === "/api/question-depth") {
+      const body = await readJson(req);
+      const level = body && body.level;
+      if (!isPerson(body?.who) || !["light", "everyday", "deep"].includes(level)) return json({ error: "invalid" }, { status: 400 });
+      const cur = await loadState(roomId);
+      if (cur.origin === "friend" && !(cur as any).friendsAt) return json({ error: "not_yet" }, { status: 400 });
+      const today = todayKeyFor(cur);
+      const t0 = Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)) + 24 * 60 * 60 * 1000;
+      const d = new Date(t0);
+      const from = d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
+      const who = body.who as PersonKey;
+      const st = await saveState(roomId, (s) => {
+        const keep = (s.depthChanges || []).filter((c) => c.from < from);
+        keep.push({ from, level, by: who, at: new Date().toISOString() });
+        s.depthChanges = keep;
+      });
+      console.log("[question-depth] room=" + roomId + " by=" + who + " level=" + level + " from=" + from);
+      const other: PersonKey = who === "mark" ? "nikita" : "mark";
+      const sub: any = st.pushSubs && st.pushSubs[other];
+      const meName = String((st.people && st.people[who] && st.people[who]!.name) || "Your person");
+      if (sub && st.people && st.people[other] && st.people[other]!.confirmed) {
+        const label = level === "deep" ? "Deep" : level === "light" ? "Light" : "Everyday";
+        sendPush(sub, { title: meName + " picked " + label + " questions", body: "Your questions switch to " + label + " starting tomorrow.", tag: "question-depth", url: "/r/" + roomId + "/" } as any)
+          .then((res: any) => { if (res && res.gone) saveState(roomId, (s) => { if (s.pushSubs) delete s.pushSubs[other]; }).catch(() => {}); })
+          .catch(() => {});
+      }
+      return json(forClient(st));
+    }
+
     if (req.method === "POST" && restPath === "/api/relationship") {
       const body = await readJson(req);
       const rel = body && body.relationship;

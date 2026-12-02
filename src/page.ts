@@ -371,6 +371,9 @@ const RAW = String.raw`<!doctype html>
   .puzzle-cell { background-repeat: no-repeat; background-size: 500% 500%; }
   .puzzle-grid.puzzle-grid-10 { grid-template-rows: repeat(2, 1fr); }
   .puzzle-grid.puzzle-jigsaw { display: block; gap: 0; }
+  .depth-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.92rem; }
+  .depth-ok { background: var(--accent); color: var(--on-accent); border: none; border-radius: 999px; padding: 7px 16px; font: inherit; font-weight: 700; cursor: pointer; }
+  .set-note { margin: 6px 14px 10px; font-size: 0.8rem; color: var(--ink-soft); }
   .puzzle-jigsaw svg { display: block; width: 100%; height: 100%; }
   .puzzle-cell.locked { background-image: none !important; background: var(--surface-2); display: flex; align-items: center; justify-content: center; }
   .puzzle-cell.locked svg { width: 16px; height: 16px; opacity: 0.28; }
@@ -1243,6 +1246,219 @@ const RAW = String.raw`<!doctype html>
   // swapped for ones about each other's world that invite a question back,
   // and a concrete Day 1 opener. Same length and order, so every match keeps
   // its place in the set; days before Nov 29 keep what was actually asked.
+  // Question depth sets (Mark, Dec 1): Light and Deep for each kind of room.
+  // Everyday is the room's normal set above.
+  var QUESTIONS_PARTNER_LIGHT = [
+    "If you could eat only one snack forever, what would it be?",
+    "What song would play when you walk into a room?",
+    "What's the funniest thing that happened to you this week?",
+    "Beach, mountains or city for our next trip?",
+    "What's your most useless talent?",
+    "Which cartoon character are you most like?",
+    "What would your name be if you were a cocktail?",
+    "What's the best thing you ate today?",
+    "If our relationship were a movie, what would it be called?",
+    "What's a word you always mispronounce?",
+    "Pancakes or waffles, and defend your answer.",
+    "What emoji do you use way too much?",
+    "If you had a pet dragon, what would you name it?",
+    "What's your go-to karaoke song?",
+    "What small thing made you smile today?",
+    "If you could swap lives with an animal for a day, which one?",
+    "What's the weirdest food combination you secretly love?",
+    "What would you do with a free afternoon right now?",
+    "Which superpower would be the most fun, not the most useful?",
+    "What's the last thing that made you laugh out loud?",
+    "If you opened a tiny shop, what would it sell?",
+    "What's your favorite smell in the whole world?",
+    "What's a show you could rewatch forever?",
+    "If we had a theme song, what would it be?",
+    "What's the silliest argument you've ever won?",
+    "Socks with sandals: crime or comfort?",
+    "What would your autobiography be titled?",
+    "What's something you're weirdly good at?",
+    "Which season matches your personality?",
+    "What's the best gift you've ever received?"
+  ];
+  var QUESTIONS_PARTNER_DEEP = [
+    "What's something you've never told anyone about how you see yourself?",
+    "When did you first feel truly safe with me?",
+    "What's a fear you carry that I might not know about?",
+    "What part of your childhood still shapes how you love?",
+    "What's something you need from me that you find hard to ask for?",
+    "When do you feel most alone, even when we're together?",
+    "What's a dream you've quietly given up on? Would you want it back?",
+    "What does home really mean to you?",
+    "What's something about us you're proud of that we never talk about?",
+    "What's a moment you wish you could redo between us?",
+    "What do you think you're still learning about love?",
+    "What's something you forgave that changed you?",
+    "How do you know when I'm really listening to you?",
+    "What part of yourself do you hide most often, and why?",
+    "What do you hope we never stop doing?",
+    "What scares you about the future, and what excites you about it?",
+    "What's a belief you held strongly that you've let go of?",
+    "When have you felt most proud of yourself, even if no one noticed?",
+    "What do you wish people understood about you without you having to explain?",
+    "What's something about the distance between us that's harder than you say?",
+    "What does a perfect ordinary day with me look like?",
+    "Who taught you the most about kindness, and how?",
+    "What's a promise you've made to yourself that you've kept?",
+    "What do you need on your hardest days?",
+    "What's something you want us to build together in the next five years?",
+    "When did you last cry, and what was it about?",
+    "What do you think I see in you that you don't see yourself?",
+    "What does commitment mean to you, in your own words?",
+    "What's one thing you'd want me to remember about you if we were ever apart for a long time?",
+    "What's a question you've been afraid to ask me?"
+  ];
+  var QUESTIONS_FAMILY_LIGHT = [
+    "What's the funniest family memory you have?",
+    "Which family recipe would you save in a fire?",
+    "Who in the family is the worst at games?",
+    "What was your favorite toy as a kid?",
+    "What's the best thing you ate this week?",
+    "What nickname did you have growing up?",
+    "Which family member would survive longest on a desert island?",
+    "What's a song that always reminds you of family?",
+    "What was your favorite cartoon as a kid?",
+    "What's the silliest rule you had growing up?",
+    "If our family had a mascot, what would it be?",
+    "Who's the best cook in the family, honestly?",
+    "What's a funny habit someone in the family has?",
+    "What did you want to be when you were little?",
+    "What's the best family trip you remember?",
+    "Which holiday is the most fun at home?",
+    "What's something that always makes you laugh?",
+    "What's your favorite snack right now?",
+    "If you could have dinner with any relative, past or present, who?",
+    "What's the weirdest gift anyone in the family gave?",
+    "What game did you play the most as a kid?",
+    "What's your favorite thing about the weekend?",
+    "Which family member texts the funniest messages?",
+    "What's a phrase someone in the family always says?",
+    "What smell reminds you of being a kid?",
+    "What was the first thing you ever cooked?",
+    "What's your go-to comfort show?",
+    "Who in the family would win a dance-off?",
+    "What's the best thing that happened to you today?",
+    "What's a small treat you look forward to?"
+  ];
+  var QUESTIONS_FAMILY_DEEP = [
+    "What do you wish you'd asked your parents sooner?",
+    "What's a family story you think should never be forgotten?",
+    "What's something about our family you're grateful for that you've never said out loud?",
+    "When did you feel most supported by someone in this family?",
+    "What tradition from your childhood do you want to keep alive?",
+    "What's a lesson you learned the hard way that you'd want me to know?",
+    "What part of growing up was harder than people realized?",
+    "Who in our family do you think you're most like, and why?",
+    "What do you hope people say about our family in fifty years?",
+    "What's a moment you felt misunderstood at home?",
+    "What's something you've forgiven in the family that took time?",
+    "What was the bravest thing you ever did?",
+    "What did your home smell and sound like when you were a child?",
+    "What advice would you give your younger self?",
+    "What does being part of this family mean to you today?",
+    "What's something you wish we did together more often?",
+    "What do you worry about for the family, and what gives you hope?",
+    "Who outside the family shaped who you became?",
+    "What's a mistake you made that turned out to be a gift?",
+    "What's a value you got from home that you still live by?",
+    "When did you realize you'd grown up?",
+    "What would you want the next generation to know about you?",
+    "What's something you're still proud of from years ago?",
+    "What did love look like in your house growing up?",
+    "What's a hard time our family got through, and how?",
+    "What do you miss most about the way things used to be?",
+    "What do you admire in me that you've never told me?",
+    "What's a dream you had for yourself that came true?",
+    "If you could relive one family day, which would it be?",
+    "What do you want to make sure we talk about while we can?"
+  ];
+  var QUESTIONS_FRIEND_LIGHT = [
+    "What's the funniest thing you saw online this week?",
+    "What's your go-to snack at midnight?",
+    "Which movie could you quote word for word?",
+    "What's the most random fact you know?",
+    "If you were a pizza topping, what would you be?",
+    "What's the best thing you ate today?",
+    "What song is stuck in your head right now?",
+    "What's your most-used emoji?",
+    "Cats, dogs or neither?",
+    "What's the weirdest dream you remember?",
+    "What would your superhero name be?",
+    "What's a guilty-pleasure show you love?",
+    "If you could teleport anywhere for lunch, where?",
+    "What's the last thing you bought just for fun?",
+    "What's a game you're secretly great at?",
+    "Which fictional world would you live in?",
+    "What's your karaoke song?",
+    "What's a hobby you'd try if it were free?",
+    "What made you laugh today?",
+    "What's the strangest food you've tried?",
+    "Early bird or late riser?",
+    "What's your favorite way to waste an afternoon?",
+    "If you could master one skill overnight, what?",
+    "What's a trend you never understood?",
+    "What's the best compliment you've received?",
+    "Which app do you open first in the morning?",
+    "What's your favorite season and why?",
+    "What would you name a boat?",
+    "What's something small that made your day better?",
+    "What's your ideal weekend breakfast?"
+  ];
+  var QUESTIONS_FRIEND_DEEP = [
+    "What's something you're working through that you haven't told many people?",
+    "When did you first feel like we were real friends?",
+    "What does a good friend do that most people forget?",
+    "What's a fear that holds you back more than you'd like?",
+    "What's something you've changed your mind about in the last few years?",
+    "Who were you before people knew you as you are now?",
+    "What's a hard moment that made you stronger?",
+    "What do you wish more people asked you about?",
+    "What's a part of your life you rarely talk about?",
+    "What's something you're proud of that nobody really saw?",
+    "What does home mean to you right now?",
+    "What's a friendship you lost that still matters to you?",
+    "What helps you most when you're having a bad day?",
+    "What would you do if you knew you couldn't fail?",
+    "What's a belief you grew up with that you've questioned?",
+    "What makes you feel truly understood?",
+    "What's a decision you made that changed everything?",
+    "What do you need more of in your life right now?",
+    "What's a kindness someone showed you that you never forgot?",
+    "What part of yourself are you still getting to know?",
+    "What's a dream you're a little shy to say out loud?",
+    "What's something you'd want me to tell you if I noticed it?",
+    "How do you want to be remembered by your friends?",
+    "What's the most honest thing you can say about this year so far?",
+    "What's a place that changed how you see the world?",
+    "When do you feel most like yourself?",
+    "What's something you're afraid people would judge you for?",
+    "What do you think our friendship gives you?",
+    "What's a risk you're glad you took?",
+    "What's a question you wish someone would ask you?"
+  ];
+  function depthAllowed() { return !(state && state.origin === "friend" && !state.friendsAt); }
+  // The depth in force on a day, and the day that depth started.
+  function depthFor(key) {
+    var ch = (state && state.depthChanges) || [], lv = "everyday", from = null;
+    for (var i = 0; i < ch.length; i++) if (ch[i].from <= key) { lv = ch[i].level; from = ch[i].from; }
+    return { level: lv, from: from };
+  }
+  // The depth that applies from tomorrow on (the latest choice).
+  function depthNext() {
+    var ch = (state && state.depthChanges) || [];
+    return ch.length ? ch[ch.length - 1].level : "everyday";
+  }
+  function depthPool(level) {
+    var rel = (state && state.relationship) || "";
+    var kind = (state && state.origin === "friend") || rel === "friend" ? "friend" : rel === "family" ? "family" : "partner";
+    if (level === "deep") return kind === "friend" ? QUESTIONS_FRIEND_DEEP : kind === "family" ? QUESTIONS_FAMILY_DEEP : QUESTIONS_PARTNER_DEEP;
+    if (level === "light") return kind === "friend" ? QUESTIONS_FRIEND_LIGHT : kind === "family" ? QUESTIONS_FAMILY_LIGHT : QUESTIONS_PARTNER_LIGHT;
+    return null;
+  }
   var NEW_FRIEND_V2_START = "2026-11-29";
   var QUESTIONS_NEW_FRIEND_V2 = [
     "What can you see or hear outside right now?",
@@ -1468,6 +1684,14 @@ const RAW = String.raw`<!doctype html>
     return [0, 1, 2, 3].map(function (i) { return cur(keyOffsetDays(day, i)); });
   }
   function rawQuestionForKey(key) {
+    var dp = depthFor(key);
+    if (dp.level !== "everyday" && dp.from && depthAllowed()) {
+      var dpool = depthPool(dp.level);
+      if (dpool) {
+        var dn = Math.floor((keyToUtcMs(key) - keyToUtcMs(dp.from)) / DAY_MS);
+        return dpool[((dn % dpool.length) + dpool.length) % dpool.length];
+      }
+    }
     var pool = questionPoolFor(key);
     var days = Math.floor((keyToUtcMs(key) - EPOCH_MS) / DAY_MS);
     if (pool === QUESTIONS_SIGNIFICANT_OTHER_V1 && key >= QUESTIONS_V3_START) {
@@ -5771,6 +5995,7 @@ const RAW = String.raw`<!doctype html>
     addPart(app, "header", header);
     addPart(app, "matchWelcome", matchWelcomeCard);
     addPart(app, "notice", noticeCard);
+    addPart(app, "depthNote", depthNoteCard);
     // Traveling button sits right under the clock/timezone block at the
     // very top of the page. The "enable notifications" link used to sit
     // right under it too — moved to the bottom of the page, under the
@@ -8237,6 +8462,25 @@ const RAW = String.raw`<!doctype html>
     row.appendChild(b);
     return row;
   }
+  // "Anya switched to Deep questions, starting tomorrow." for the other
+  // person, until they tap OK (or the change has taken effect for 2 days).
+  function depthNoteCard() {
+    var ch = (state && state.depthChanges) || [];
+    if (!ch.length || !viewerKey) return null;
+    var last = ch[ch.length - 1];
+    if (last.by === viewerKey) return null;
+    var seenKey = "nearuneDepthSeen:" + ROOM;
+    var seen = "";
+    try { seen = localStorage.getItem(seenKey) || ""; } catch (e) {}
+    if (seen === last.at) return null;
+    if (state.todayKey && keyToUtcMs(state.todayKey) - keyToUtcMs(last.from) > 2 * DAY_MS) return null;
+    var label = last.level === "deep" ? t("Deep") : last.level === "light" ? t("Light") : t("Everyday");
+    var started = state.todayKey && state.todayKey >= last.from;
+    var msg = tTemplate(started ? "{name} switched your questions to {level}." : "{name} switched your questions to {level}, starting tomorrow.", { name: personName(last.by), level: label });
+    var ok = h("button", { type: "button", class: "depth-ok", text: t("OK") });
+    ok.addEventListener("click", function () { try { localStorage.setItem(seenKey, last.at); } catch (e) {} renderApp(); });
+    return h("div", { class: "card depth-note" }, [h("span", { text: msg }), ok]);
+  }
   function setRow(label, onClick, opts) {
     opts = opts || {};
     var el = opts.href ? h("a", { class: "set-row" + (opts.danger ? " danger" : ""), href: opts.href }) : h("button", { type: "button", class: "set-row" + (opts.danger ? " danger" : "") });
@@ -8302,6 +8546,27 @@ const RAW = String.raw`<!doctype html>
         setRow("English", pick("en"), { end: curMode === "en" ? "\u2713" : "" }),
         setRow(ownName + " + English", pick("both"), { end: curMode === "both" ? "\u2713" : "" })
       ]));
+    }
+    // Question depth (Mark, Dec 1): for this room, from tomorrow on.
+    if (me && me.confirmed && depthAllowed()) {
+      var depthNow = depthNext();
+      var pickDepth = function (level) {
+        return function () {
+          if (level === depthNow) return;
+          fetch(RP + "/api/question-depth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, level: level }) })
+            .then(function (r) { return r.json(); }).then(function (d) { if (d && d.people) { state = d; renderApp(); } }).catch(function () {});
+        };
+      };
+      var dEnd = function (level) { return level === depthNow ? "\u2713" : ""; };
+      var dg = setGroup(t("Question depth"), [
+        setRow(t("Light: fun and easy"), pickDepth("light"), { end: dEnd("light") }),
+        setRow(t("Everyday"), pickDepth("everyday"), { end: dEnd("everyday") }),
+        setRow(t("Deep: more personal"), pickDepth("deep"), { end: dEnd("deep") })
+      ]);
+      if (dg) {
+        dg.appendChild(h("p", { class: "set-note", text: t("For this room, starting tomorrow. You'll both get the same questions.") }));
+        wrap.appendChild(dg);
+      }
     }
     // Rooms
     wrap.appendChild(setGroup(t("Rooms"), [

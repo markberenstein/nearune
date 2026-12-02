@@ -255,6 +255,10 @@ export type State = {
   pushSubs?: Partial<Record<PersonKey, PushSubscriptionRecord>>;
   // A one-time note from Nearune shown at the top of the room until dismissed on that phone (e.g. an apology).
   notice?: { id: string; title: string; body: string; at: string };
+  // Question depth (Mark, Dec 1): each change starts on the room's next day,
+  // so past days keep the questions they had. Default (no entries) is
+  // "everyday", the room's normal set.
+  depthChanges?: { from: string; level: "light" | "everyday" | "deep"; by: PersonKey; at: string }[];
   pushLastMorningKey?: string;
 };
 

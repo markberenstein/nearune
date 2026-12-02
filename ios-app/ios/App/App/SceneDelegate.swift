@@ -118,8 +118,33 @@ public class NearuneSharePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "NearuneSharePlugin"
     public let jsName = "NearuneShare"
     public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareImage", returnType: CAPPluginReturnPromise)
     ]
+
+    // Shares a Nearune card picture (1.0.6) so it can go straight into an
+    // Instagram or Facebook story. Only pictures from nearune.ai, and the card
+    // never includes anyone's answers.
+    @objc func shareImage(_ call: CAPPluginCall) {
+        guard let raw = call.getString("url"), let url = URL(string: raw),
+              url.scheme == "https", url.host == "nearune.ai" else { call.reject("bad url"); return }
+        URLSession.shared.dataTask(with: url) { data, _, _ in
+            guard let data = data, let image = UIImage(data: data) else { call.reject("no image"); return }
+            DispatchQueue.main.async {
+                guard let vc = self.bridge?.viewController else { call.reject("no view"); return }
+                let sheet = UIActivityViewController(activityItems: [image], applicationActivities: nil)
+                if let pop = sheet.popoverPresentationController {
+                    pop.sourceView = vc.view
+                    pop.sourceRect = CGRect(x: vc.view.bounds.midX, y: vc.view.bounds.maxY - 80, width: 1, height: 1)
+                    pop.permittedArrowDirections = []
+                }
+                sheet.completionWithItemsHandler = { activity, completed, _, _ in
+                    call.resolve(["completed": completed, "activity": activity?.rawValue ?? ""])
+                }
+                vc.present(sheet, animated: true)
+            }
+        }.resume()
+    }
 
     @objc func share(_ call: CAPPluginCall) {
         let text = call.getString("text") ?? ""

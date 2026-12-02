@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         // before the bridge starts.
         registerPlugin(MetaEventsPlugin.class);
         registerPlugin(GoogleEventsPlugin.class);
+        registerPlugin(NearuneSharePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

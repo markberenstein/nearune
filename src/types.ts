@@ -222,6 +222,9 @@ export type State = {
   // set and photos, the photo puzzle and links turn on.
   friendRequest?: { by: PersonKey; at: string };
   friendsAt?: string;
+  // Tokens of invite links that expired (kept so an old link can say so and
+  // tell the inviter). Newest few only.
+  expiredInvites?: Record<string, { who: PersonKey; at: string }>;
   reported?: boolean;
   // Text that tripped the vulgar/NSFW screen (server-only; admin sees the count).
   flags?: { at: string; who: string; kind: string; word: string; excerpt: string }[];

@@ -35,6 +35,12 @@ export const INVITE_STRINGS = [
   "No password, no phone number, and it's free. Your answers are shared only with {0}. Leave anytime.",
   "No password, no phone number, and it's free. Your answers are shared only with the person who invited you. Leave anytime.",
   "Privacy",
+  "This invite from {0} has expired",
+  "Invite links last 3 days. Tap below and we'll let {0} know, so they can send you a fresh one.",
+  "Let {0} know",
+  "Done! We let {0} know. Watch for a new link from them.",
+  "{0} doesn't have notifications on, so send them a quick message asking for a new link.",
+  "Or start your own room",
 ];
 type Tr = Record<string, string>;
 function T(tr: Tr | undefined, en: string, who?: string): string {
@@ -62,6 +68,53 @@ function previewBlock(p: InvitePreview, who: string, tr?: Tr): string {
       ${p.answered ? `<div class="ans">&#x1F512; ${esc(T(tr, "{0} already answered. Join to see it.", who))}</div>` : `<div class="ans">${esc(who === "Someone" ? T(tr, "Answer it, then see their answer.") : T(tr, "Answer it, then see {0}'s answer.", who))}</div>`}
     </div>
   </div>`;
+}
+
+// Expired invite (Mark, Nov 26/Dec 1): instead of a confusing screen, say
+// what happened and give one button that tells the inviter, who then sends
+// a fresh link. Same look as the invite page.
+export function buildExpiredInvitePage(opts: { inviter: string; roomId: string; token: string; tr?: Tr; lang?: string }): string {
+  const tr = opts.tr;
+  const who = opts.inviter || "Someone";
+  const css = buildInvitePage({ origin: "", inviter: "", roomId: "", dest: "/" }).match(/<style>[\s\S]*?<\/style>/)![0];
+  const done = T(tr, "Done! We let {0} know. Watch for a new link from them.", who);
+  const noPush = T(tr, "{0} doesn't have notifications on, so send them a quick message asking for a new link.", who);
+  return `<!doctype html>
+<html lang="${esc(opts.lang || "en")}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(T(tr, "This invite from {0} has expired", who))}</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+${css}
+</head>
+<body>
+<main class="card">
+  <div class="brand"><img src="/apple-touch-icon.png" alt="">Nearune</div>
+  <h1 class="who">${esc(T(tr, "This invite from {0} has expired", who))}</h1>
+  <p class="sub">${esc(T(tr, "Invite links last 3 days. Tap below and we'll let {0} know, so they can send you a fresh one.", who))}</p>
+  <button class="accept" id="tellBtn" type="button" style="border:0;cursor:pointer;font-family:inherit">${esc(T(tr, "Let {0} know", who))}</button>
+  <p class="acc-note" id="tellNote" style="display:none"></p>
+  <a class="web" href="/new">${esc(T(tr, "Or start your own room"))}</a>
+  <div class="foot"><a href="/privacy">${esc(T(tr, "Privacy"))}</a></div>
+</main>
+<script>
+(function () {
+  var b = document.getElementById("tellBtn"), n = document.getElementById("tellNote");
+  var DONE = ${JSON.stringify(done).replace(/</g, "\\u003c")}, NOPUSH = ${JSON.stringify(noPush).replace(/</g, "\\u003c")};
+  b.addEventListener("click", function () {
+    b.disabled = true; b.style.opacity = "0.6";
+    fetch("/api/invite-expired-ping", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ room: ${JSON.stringify(opts.roomId).replace(/</g, "\\u003c")}, token: ${JSON.stringify(opts.token).replace(/</g, "\\u003c")} }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { b.style.display = "none"; n.style.display = "block"; n.textContent = d && d.notified ? DONE : NOPUSH; })
+      .catch(function () { b.disabled = false; b.style.opacity = "1"; });
+  });
+})();
+</script>
+</body>
+</html>`;
 }
 
 export function buildInvitePage(opts: { origin: string; inviter: string; roomId: string; dest: string; preview?: InvitePreview | null; tr?: Tr; lang?: string; ogImage?: string }): string {

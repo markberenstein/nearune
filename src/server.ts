@@ -56,7 +56,7 @@ function isKnownQuestion(q: string): boolean {
 }
 import { rateLimit, clientIp } from "./rate-limit";
 import { buildGetPage } from "./get-page";
-import { buildInvitePage, INVITE_STRINGS } from "./invite-page";
+import { buildInvitePage, buildExpiredInvitePage, INVITE_STRINGS } from "./invite-page";
 import { buildHomePage } from "./home-page";
 import { friendJoin, friendStatus, friendCancel, friendBlock, friendSetPush, friendRequeue, friendSeenRoom, friendRoomNotify, friendCancelRoom, type FriendProfile } from "./friend";
 import { recordFunnel, recordLanding, recordTime, recordRoomUse, isValidFunnelDevice, isFunnelStep, bumpSlackCount, slackCounts, slackSummaryDone, onceFlag } from "./funnel";
@@ -496,6 +496,30 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
     // Personal link preview picture for an invite: the inviter's first name
     // and the question (in the invite's language). Falls back to the general
     // picture when there's no question or the script can't be drawn.
+    // "Let them know" from an expired invite: one push to the inviter asking
+    // them to send a fresh link (at most once every 6 hours per room).
+    if (req.method === "POST" && url.pathname === "/api/invite-expired-ping") {
+      const body: any = await readJson(req);
+      const room = String((body && body.room) || ""), token = String((body && body.token) || "");
+      if (!/^[a-zA-Z0-9]{1,40}$/.test(room) || !/^[a-zA-Z0-9-]{6,64}$/.test(token) || !(await roomExists(room))) return json({ ok: false }, { status: 400 });
+      const st: any = await loadState(room);
+      let who: PersonKey | null = null;
+      for (const k of ["mark", "nikita"] as const) {
+        const pi = st.pendingInvite && st.pendingInvite[k];
+        const ex = st.expiredInvites && st.expiredInvites[token];
+        if ((pi && pi.token === token && !inviteLive(pi)) || (ex && ex.who === k)) who = k;
+      }
+      if (!who) return json({ ok: false }, { status: 404 });
+      const inviterKey: PersonKey = who === "mark" ? "nikita" : "mark";
+      const sub = st.pushSubs && st.pushSubs[inviterKey];
+      if (!sub) return json({ ok: true, notified: false });
+      if (!rateLimit("expired-ping:" + room, 1, 6 * 60 * 60 * 1000)) return json({ ok: true, notified: true });
+      const w = invitedLabel(st.relationship);
+      const res = await sendPush(sub, { title: cap(w) + " tried to open your invite", body: "Your link had expired. Tap to send a fresh one.", tag: "invite-nudge", url: "/r/" + room + "/?resend=1" } as any);
+      console.log("[invite-expired-ping] room=" + room + " " + (res.ok ? "sent" : "failed"));
+      slackFunnel("OPENED", ":hourglass: An expired invite was opened and the inviter was asked to send a new link. Room " + room + " · " + nowPT());
+      return json({ ok: true, notified: !!res.ok });
+    }
     const ogInv = url.pathname.match(/^\/og\/invite\/([a-zA-Z0-9]{1,40})\/([a-zA-Z0-9-]{6,64})\.png$/);
     if (req.method === "GET" && ogInv) {
       const fallback = () => Response.redirect(publicOrigin + "/share-cards/invite-og.png", 302);
@@ -532,6 +556,16 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         if (sState.pendingInvite && sState.pendingInvite[k] && sState.pendingInvite[k]!.token === sToken && inviteLive(sState.pendingInvite[k]!)) sWho = k;
       }
       const dest = "/r/" + sRoom + "/" + (sWho ? "?invite=" + sWho + "&token=" + sToken : "");
+      // An old link (Mark, Dec 1): say it expired and offer "Let them know",
+      // unless that person already joined (then the room just opens).
+      let sExpiredWho: PersonKey | "" = "";
+      if (!sWho) {
+        for (const k of ["mark", "nikita"] as const) {
+          const pi = sState.pendingInvite && sState.pendingInvite[k];
+          const ex = sState.expiredInvites && sState.expiredInvites[sToken];
+          if (((pi && pi.token === sToken) || (ex && ex.who === k)) && !(sState.people && sState.people[k] && sState.people[k]!.confirmed)) sExpiredWho = k;
+        }
+      }
       try {
         const jUa = req.headers.get("user-agent") || "";
         const bot = previewBotName(jUa);
@@ -597,6 +631,11 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         ]);
       }
       console.log("[invite-page] room=" + sRoom + " lang=" + iLang + " translated=" + Object.keys(iTr).length);
+      if (sExpiredWho) {
+        const exOther = sExpiredWho === "mark" ? "nikita" : "mark";
+        const exName = String((sState.people && sState.people[exOther] && sState.people[exOther]!.name) || "").split(" ")[0];
+        return new Response(buildExpiredInvitePage({ inviter: exName, roomId: sRoom, token: sToken, tr: iTr, lang: Object.keys(iTr).length ? iLang : "en" }), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+      }
       const ogLang = Object.keys(iTr).length ? iLang : "en";
       const ogImage = preview && sWho ? publicOrigin + "/og/invite/" + sRoom + "/" + sToken + ".png" + (ogLang !== "en" ? "?l=" + encodeURIComponent(ogLang) : "") : "";
       return new Response(buildInvitePage({ origin: publicOrigin, inviter: sInviter, roomId: sRoom, dest, preview, tr: iTr, lang: ogLang, ogImage }), {
@@ -3161,7 +3200,7 @@ ensurePuzzleMigrated("").catch((err) => console.error("[puzzle-migrate] failed",
 // and 9 PM the inviter's time. Not for Make a friend rooms (those close on
 // their own after 24 hours). Checked every 10 minutes. There's also one
 // reminder 1 hour after the invite was sent if they still haven't joined.
-const INVITE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+const INVITE_TTL_MS = 3 * 24 * 60 * 60 * 1000; // 3 days (Mark kept 3, Dec 1)
 const HOUR_NUDGE_MS = 60 * 60 * 1000;
 function inviteLive(inv: { at: string }): boolean {
   const t = Date.parse(inv.at);
@@ -3209,7 +3248,13 @@ async function inviteSweep(): Promise<void> {
         if (age >= INVITE_TTL_MS) {
           await saveState(id, (s) => {
             const cur = s.pendingInvite && s.pendingInvite[other];
-            if (cur && cur.token === inv.token) delete s.pendingInvite![other];
+            if (cur && cur.token === inv.token) {
+              delete s.pendingInvite![other];
+              const ex = Object.assign({}, s.expiredInvites || {});
+              ex[inv.token] = { who: other, at: new Date().toISOString() };
+              const keep = Object.keys(ex).sort((x, y) => Date.parse(ex[y].at) - Date.parse(ex[x].at)).slice(0, 5);
+              s.expiredInvites = Object.fromEntries(keep.map((k) => [k, ex[k]]));
+            }
           });
           console.log("[invite-expired] room=" + (id || "main") + " link made " + inv.at);
           continue;

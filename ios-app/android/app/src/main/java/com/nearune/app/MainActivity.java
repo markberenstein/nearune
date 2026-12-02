@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         // Our own small plugin (see MetaEventsPlugin) must be registered
         // before the bridge starts.
         registerPlugin(MetaEventsPlugin.class);
+        registerPlugin(GoogleEventsPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

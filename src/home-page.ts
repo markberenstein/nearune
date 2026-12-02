@@ -607,6 +607,9 @@ export function buildHomePage(): string {
     try {
       var P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MetaEvents;
       if (P && P.logRegistration) P.logRegistration({ method: method }).catch(function () {});
+      // The same sign-up for Google Ads, through Firebase Analytics (app 1.0.6+).
+      var G = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GoogleEvents;
+      if (G && G.logEvent) G.logEvent({ name: "sign_up", params: { method: method } }).catch(function () {});
     } catch (e) {}
   }
   function startFriend(profile) {

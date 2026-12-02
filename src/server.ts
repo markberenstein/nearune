@@ -332,7 +332,7 @@ const FUNNEL_STEPS = new Set([
   "invite_shared", "invite_emailed",
   // What happened in the share screen after Send: finished (picked an app or
   // person), closed without sending, or copied the link instead.
-  "invite_share_done", "invite_share_cancel", "invite_copied", "share_catch_shown", "share_catch_sent", "share_catch_remind",
+  "invite_share_done", "invite_share_cancel", "invite_copied", "share_catch_shown", "share_catch_sent", "share_catch_remind", "friend_streak_invite_shown", "friend_streak_invite_tap",
   "invite_via_messages", "invite_via_whatsapp", "invite_via_mail", "invite_via_messenger", "invite_via_instagram", "invite_via_telegram", "invite_via_otherchat", "invite_via_sms", "invite_via_copy", "invite_via_sheet", "invite_via_other",
   "reach_yes", "reach_unsure", "reach_notsent",
   // Changed the "Invitation language" picker on the invite card.

@@ -87,7 +87,7 @@ export async function computeStats(full = true) {
   // (the closest single number to "active users").
   const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
   const voiceIds: { room: number; who: string; id: string }[] = [];
-  const roomList: { n: number; created: string | null; status: string; answeredDays: number; lastAnswer: string | null; furthest: string; funnel: Record<string, string>; people: { name: string; location: string; confirmed: boolean; notify?: boolean }[]; bothWeek?: boolean; remindedAt?: string | null; origin?: string; joinedByInvite?: boolean }[] = [];
+  const roomList: { n: number; created: string | null; status: string; answeredDays: number; lastAnswer: string | null; furthest: string; funnel: Record<string, string>; people: { name: string; location: string; confirmed: boolean; notify?: boolean }[]; bothWeek?: boolean; remindedAt?: string | null; origin?: string; joinedByInvite?: boolean; fromFriendRoom?: string | null; friendAsked?: boolean; friendsAt?: string | null }[] = [];
   const locByCountry = new Map<string, string>();
   const newsLocs = new Set<string>();
   const byCity = new Map<string, { city: string; country: string; region?: string; tz?: string; lat: number; lon: number; n: number; people: { name: string; partner: string; partnerLoc: string }[]; wk?: { ok: boolean; ms: number | null } }>();
@@ -149,6 +149,9 @@ export async function computeStats(full = true) {
         remindedAt: st?.adminInviteRemindAt || null,
         origin: st?.origin === "friend" ? "friend" : "invite",
         joinedByInvite: !!st?.joinedByInvite,
+        fromFriendRoom: st?.fromFriendRoom || null,
+        friendAsked: !!(st?.friendRequest || st?.friendsAt),
+        friendsAt: st?.friendsAt || null,
       });
     } catch {}
     for (const k of ["mark", "nikita"]) {

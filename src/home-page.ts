@@ -485,8 +485,10 @@ export function buildHomePage(): string {
     bg.appendChild(sh);
     document.body.appendChild(bg);
   }
+  // Set when Home was opened from a Make a friend room's "Start a room with them".
+  var createFrom = "";
   function createFreshRoom(label) {
-    fetch("/api/create-room", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({}) })
+    fetch("/api/create-room", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(createFrom ? { from: createFrom } : {}) })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
       .then(function (res) {
         if (res.ok && res.data && res.data.roomId) {
@@ -816,6 +818,7 @@ export function buildHomePage(): string {
   // Opened from a Make a friend room's "Start a room with them": make the new room right away and go to its invite,
   // as if the first empty tile was tapped. With no free room slot, Home just shows the rooms.
   if (/[?&]invite=1/.test(location.search)) {
+    var fm = /[?&]from=(streak|line)\\b/.exec(location.search); if (fm) createFrom = fm[1];
     try { history.replaceState(null, "", location.pathname); } catch (e) {}
     var freeBox = document.querySelector("#slots .box.empty");
     if (freeBox) createRoomNow(freeBox);

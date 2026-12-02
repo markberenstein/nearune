@@ -1460,6 +1460,7 @@ const RAW = String.raw`<!doctype html>
     return null;
   }
   var NEW_FRIEND_V2_START = "2026-11-29";
+  var NEW_FRIEND_DAY1_FIX = "2026-12-02T08:00:00.000Z";
   var QUESTIONS_NEW_FRIEND_V2 = [
     "What can you see or hear outside right now?",
     "What do people usually get wrong about where you're from?",
@@ -1706,6 +1707,19 @@ const RAW = String.raw`<!doctype html>
       // matches made before it), so each new match opens with question one.
       var firstMs = Math.max(state && state.createdAt ? Date.parse(state.createdAt) || 0 : 0, keyToUtcMs(NEW_FRIEND_POOL_START));
       days = Math.floor((keyToUtcMs(key) - EPOCH_MS) / DAY_MS) - Math.floor((firstMs - EPOCH_MS) / DAY_MS);
+      // Rooms made from Dec 2 on count day 1 by the room's own day (Mark,
+      // Dec 1): a match made in the evening Pacific time was already the
+      // next day in UTC, so day 1 came out as day -1, the set's last
+      // question. Older rooms keep their numbering so past answers keep
+      // their questions.
+      if (state && state.createdAt && state.createdAt >= NEW_FRIEND_DAY1_FIX) {
+        // Day 1 is the day the second person joined, so both start on
+        // question one together.
+        var startIso = state.createdAt;
+        ["mark", "nikita"].forEach(function (k) { var pj = state.people && state.people[k] && state.people[k].joinedAt; if (pj && pj > startIso) startIso = pj; });
+        var firstKey = dateKey(new Date(startIso));
+        days = Math.max(0, Math.round((keyToUtcMs(key) - keyToUtcMs(firstKey)) / DAY_MS));
+      }
     }
     var idx = ((days % pool.length) + pool.length) % pool.length;
     if (pool === QUESTIONS_NEW_FRIEND && key >= NEW_FRIEND_V2_START) return QUESTIONS_NEW_FRIEND_V2[idx];
@@ -1981,7 +1995,7 @@ const RAW = String.raw`<!doctype html>
       : t("Nearune can let you know when today's question is ready, so neither of you misses a day.");
     // Just joined from someone's invite (Mark, Nov 29): still ask right away
     // (we need it to reach them), but make it about the person, not the app.
-    var joinedFirst = !awaitingPartner && state && state.origin !== "friend" && viewerKey ? String((state.people && state.people[otherKeyOf(viewerKey)] && state.people[otherKeyOf(viewerKey)].name) || "").split(" ")[0] : "";
+    var joinedFirst = !awaitingPartner && state && !state.friendWaiting && viewerKey ? String((state.people && state.people[otherKeyOf(viewerKey)] && state.people[otherKeyOf(viewerKey)].name) || "").split(" ")[0] : "";
     if (joinedFirst) body = tTemplate("We'll let you know when {name} answers and when tomorrow's question is ready.", { name: joinedFirst });
     var card = h("div", { class: "picker-card" }, [
       h("h2", { text: joinedFirst ? tTemplate("Know when {name} answers?", { name: joinedFirst }) : t("Want a daily reminder?") }),
@@ -5981,7 +5995,7 @@ const RAW = String.raw`<!doctype html>
       // isPushPromptDismissed() is set the first time this is answered,
       // either way, so it never shows again to THIS person; the persistent
       // pushToggleRow link further down stays as the ongoing way back in.
-      if (pushSupported() && pushState === "off" && !isPushPromptDismissed()) {
+      if (pushSupported() && pushState === "off" && !isPushPromptDismissed() && !friendFirstPending()) {
         app.appendChild(pushPromptDialog(!otherConfirmedYet)); return;
       }
 
@@ -6139,34 +6153,29 @@ const RAW = String.raw`<!doctype html>
 
   // Make a friend: until you've answered once in this room, a card right under the clocks says who you're matched
   // with and takes you straight to today's question (people were landing in a busy room and never finding it).
-  function matchWelcomeCard() {
-    if (!state || state.origin !== "friend" || state.friendWaiting || state.closed || !viewerKey) return null;
-    var otherKey = otherKeyOf(viewerKey);
-    var other = state.people && state.people[otherKey];
-    if (!other || !other.confirmed) return null;
+  // Make a friend rooms: until the viewer has answered once, the match card
+  // carries today's question and the answer box itself (Mark, Dec 1: 24 of 49
+  // matched rooms never got an answer; the old "Answer now" button sat far
+  // above the question, with Traveling and other links in between).
+  function friendFirstPending() {
+    if (!state || state.origin !== "friend" || state.friendWaiting || state.closed || !viewerKey) return false;
+    var other = state.people && state.people[otherKeyOf(viewerKey)];
+    if (!other || !other.confirmed) return false;
     var answers = state.answers || {};
-    var answeredOnce = Object.keys(answers).some(function (k) { var a = answers[k]; return !!(a && a[viewerKey] && a[viewerKey].text); });
-    if (answeredOnce) return null;
-    var today = answers[dateKey(new Date())] || {};
-    var theyAnswered = !!(today[otherKey] && today[otherKey].text);
+    return !Object.keys(answers).some(function (k) { var a = answers[k]; return !!(a && a[viewerKey] && a[viewerKey].text); });
+  }
+  function matchWelcomeCard() {
+    if (!friendFirstPending()) return null;
+    var otherKey = otherKeyOf(viewerKey);
+    var other = state.people[otherKey];
     var name = personName(otherKey);
     var title = other.location ? tTemplate("You're matched with {name} from {city}!", { name: name, city: other.location }) : tTemplate("You're matched with {name}!", { name: name });
-    var sub = theyAnswered ? tTemplate("{name} already answered today's question. Answer yours to see theirs.", { name: name }) : t("Answer today's question to get things started.");
-    var go = h("button", { class: "puzzle-upload-btn", type: "button", text: t("Answer now") });
-    go.style.marginTop = "10px";
-    go.addEventListener("click", function () {
-      nrTrack("match_welcome_answer");
-      if (activeTab !== "today") { activeTab = "today"; renderApp(); }
-      setTimeout(function () {
-        var ta = document.querySelector(".answer-form textarea");
-        if (ta) { try { ta.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} ta.focus(); }
-      }, 50);
-    });
-    return h("div", { class: "card", style: "border:2px solid var(--accent);" }, [
-      h("p", { class: "question", style: "margin:0 0 6px;", text: title }),
-      h("p", { class: "reg-sub", style: "margin:0;", text: sub }),
-      go
+    var wrap = h("div", { class: "card match-first", style: "border:2px solid var(--accent);" }, [
+      h("p", { class: "reg-sub", style: "margin:0 0 4px;font-weight:700;", text: title })
     ]);
+    var qc = questionCard(true);
+    if (qc) { qc.style.margin = "0"; qc.style.padding = "0"; qc.style.border = "0"; qc.style.boxShadow = "none"; qc.style.background = "transparent"; wrap.appendChild(qc); }
+    return wrap;
   }
 
   // A one-time note from Nearune (state.notice), shown at the top until this phone taps OK.
@@ -7549,7 +7558,8 @@ const RAW = String.raw`<!doctype html>
     });
     return card;
   }
-  function questionCard() {
+  function questionCard(embedded) {
+    if (embedded !== true && friendFirstPending()) return null;
     var today = dateKey(new Date());
     var q = questionForKey(today);
     var entry = state.answers[today] || {};
@@ -8292,6 +8302,7 @@ const RAW = String.raw`<!doctype html>
   function travelBlock() {
     var my = state.people && state.people[viewerKey];
     if (!my) return null;
+    if (friendFirstPending()) return null; // after their first answer
     // Live-sky look: "Traveling?" always shows; military time sits behind
     // the ⋯ button (unless it's already on).
     var today = dateKey(new Date());

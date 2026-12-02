@@ -774,6 +774,8 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         } catch {}
       }
       const id = await createRoom(useName, via, useName || undefined);
+      // Started from a Make a friend room's "Start a room with them" (admin funnel).
+      if (reqBody?.from === "streak" || reqBody?.from === "line") { const fr = reqBody.from; await saveState(id, (s) => { (s as any).fromFriendRoom = fr; }); }
       recentRoomByDevice.set(devKey, { id, at: Date.now() });
       if (recentRoomByDevice.size > 5000) { const cut = Date.now() - 30 * 60 * 1000; for (const [k, v] of recentRoomByDevice) if (v.at < cut) recentRoomByDevice.delete(k); }
       // Not counted as a room yet: it only becomes one (gets a number, shows

@@ -6247,7 +6247,7 @@ const RAW = String.raw`<!doctype html>
       h("p", { class: "reg-title", style: "margin-top:0;", text: t("Who would you love to do this with every day?") }),
       h("p", { class: "reg-sub", text: tTemplate("You've answered {n} days with {name}. Start a room with someone you know too. Your room with {name} stays just as it is.", { n: String(myAnsweredDays()), name: name }) })
     ]);
-    var go = h("a", { class: "puzzle-upload-btn reg-cta", href: "/home?invite=1", text: "\uD83D\uDC8C " + t("Start a room with them") });
+    var go = h("a", { class: "puzzle-upload-btn reg-cta", href: "/home?invite=1&from=streak", text: "\uD83D\uDC8C " + t("Start a room with them") });
     go.style.cssText = "display:block;box-sizing:border-box;width:100%;text-align:center;text-decoration:none;margin-top:12px;";
     go.addEventListener("click", function () { nrTrack("friend_streak_invite"); funnelPing("friend_streak_invite_tap"); var s0 = friendStreakSeen(); s0.n = 2; try { localStorage.setItem(friendStreakKey(), JSON.stringify(s0)); } catch (e) {} });
     var nn = h("button", { class: "switch-link", type: "button", text: t("Not now") });
@@ -6259,7 +6259,7 @@ const RAW = String.raw`<!doctype html>
   function friendInviteLine() {
     if (!state || state.origin !== "friend" || !viewerKey || !isConfirmedKey(viewerKey)) return null;
     if (friendStreakWanted()) return null; // the card above says it
-    var a = h("a", { class: "switch-link", href: "/home?invite=1", text: "\uD83D\uDC8C " + t("Have someone in mind too? Start a room with them") + " \u2192" });
+    var a = h("a", { class: "switch-link", href: "/home?invite=1&from=line", text: "\uD83D\uDC8C " + t("Have someone in mind too? Start a room with them") + " \u2192" });
     a.style.cssText = "display:block;text-align:center;margin:14px auto 4px;font-size:0.95rem;font-weight:700;";
     a.addEventListener("click", function () { nrTrack("friend_room_invite"); });
     return a;

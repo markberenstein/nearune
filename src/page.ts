@@ -7835,8 +7835,8 @@ const RAW = String.raw`<!doctype html>
   }
   // "Share Nearune" (Mark, Nov 28): a shout-out with a short message and the
   // nearune.ai/share link (tagged so the admin and Slack can count it). Never
-  // includes anyone's answers. Image cards for Instagram/Facebook Stories
-  // come with the next app build.
+  // includes anyone's answers. In app 1.0.6+ the Instagram card picture goes
+  // through the app's own share menu, straight into a story.
   // Which card goes with this moment: a milestone, a match, any streak.
   function shareKind(n) {
     if (state && state.origin === "friend" && n >= 2 && [3, 7, 30, 100].indexOf(n) < 0) return "matched";
@@ -7891,7 +7891,11 @@ const RAW = String.raw`<!doctype html>
       // so they pick the Facebook app (already logged in) and get the card
       // preview. Facebook's web share page made most people log in first.
       var phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-      if (phone && navigator.share) {
+      // App 1.0.6+ on Android: its share menu (the web view has none).
+      var NSf = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NearuneShare;
+      if (isNativeApp() && !navigator.share && NSf && NSf.shareImage && NSf.share) {
+        NSf.share({ text: link }).then(function (r) { if (r && (r.completed || r.opened)) done("fb"); }, function () {});
+      } else if (phone && navigator.share) {
         navigator.share({ url: link }).then(function () { done("fb"); }, function () {});
       } else {
         openOut("https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(link));
@@ -7919,7 +7923,15 @@ const RAW = String.raw`<!doctype html>
       var igGo = h("button", { type: "button", class: "picker-btn share-go", text: t("Open Instagram") });
       igGo.addEventListener("click", function () {
         copyQuiet(link);
-        if (igFile && navigator.canShare && navigator.canShare({ files: [igFile] })) {
+        // App 1.0.6+: the app's own share menu with the card picture, so it
+        // goes straight into a story (the web view can't share files itself).
+        var NSi = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NearuneShare;
+        if (isNativeApp() && NSi && NSi.shareImage) {
+          NSi.shareImage({ url: "https://nearune.ai/share-cards/" + kind + ".png" }).then(function (r) { if (r && (r.completed || r.opened)) done("ig"); }, function () {
+            openOut(location.origin + "/share-cards/" + kind + ".png");
+            alertToast(t("Save the picture, then add it to your Instagram story."));
+          });
+        } else if (igFile && navigator.canShare && navigator.canShare({ files: [igFile] })) {
           navigator.share({ files: [igFile] }).then(function () { done("ig"); }, function () {});
         } else {
           openOut(location.origin + "/share-cards/" + kind + ".png");
@@ -7947,7 +7959,7 @@ const RAW = String.raw`<!doctype html>
     var more = btn(MORE, t("More"), function () {
       var full = msg + "\n" + link;
       var NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NearuneShare;
-      if (iosApp && NS && NS.share) NS.share({ text: full }).then(function (r) { if (r && r.completed) done("more"); }, function () {});
+      if ((iosApp || (isNativeApp() && NS && NS.shareImage)) && NS && NS.share) NS.share({ text: full }).then(function (r) { if (r && (r.completed || r.opened)) done("more"); }, function () {});
       else if (navigator.share) navigator.share({ text: full }).then(function () { done("more"); }, function () {});
       else copyQuiet(full).then(function () { done("more"); alertToast(t("Copied! Paste it anywhere to share.")); });
       close();

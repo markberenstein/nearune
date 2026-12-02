@@ -9,7 +9,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Codemagic passes -PversionCode=<build number> so every upload is higher.
         versionCode (project.hasProperty('versionCode') ? project.property('versionCode').toInteger() : 1)
-        versionName "1.0.5"
+        versionName "1.0.6"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -34,8 +34,11 @@ android {
             if (System.getenv("CM_KEYSTORE_PATH")) {
                 signingConfig signingConfigs.release
             }
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // Code shrinking (1.0.6): Google Play flagged "DEX code optimization
+            // below threshold". The mapping file ships inside the app bundle, so
+            // Play shows readable crash reports without a separate upload.
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }

@@ -371,6 +371,11 @@ const RAW = String.raw`<!doctype html>
   .puzzle-cell { background-repeat: no-repeat; background-size: 500% 500%; }
   .puzzle-grid.puzzle-grid-10 { grid-template-rows: repeat(2, 1fr); }
   .puzzle-grid.puzzle-jigsaw { display: block; gap: 0; }
+  .depth-today { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: -4px 4px 16px; }
+  .depth-today-label { font-size: 0.85rem; color: var(--muted, #6b5a4e); }
+  .depth-today-chips { display: flex; gap: 6px; }
+  .depth-chip { border: 1px solid var(--line, #e5d6c8); background: transparent; color: inherit; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+  .depth-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
   .depth-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.92rem; }
   .depth-ok { background: var(--accent); color: var(--on-accent); border: none; border-radius: 999px; padding: 7px 16px; font: inherit; font-weight: 700; cursor: pointer; }
   .set-note { margin: 6px 14px 10px; font-size: 0.8rem; color: var(--ink-soft); }
@@ -6047,6 +6052,7 @@ const RAW = String.raw`<!doctype html>
         addPart(app, "celebrate", celebrateBanner);
         addPart(app, "friendAsk", friendAskCard);
         addPart(app, "question", questionCard);
+        addPart(app, "depthToday", depthTodayRow);
         // Streak right under today's answers (the reward for answering),
         // then tomorrow's vote as the next step (Mark, Nov 28).
         addPart(app, "streak", streakCard);
@@ -8475,6 +8481,30 @@ const RAW = String.raw`<!doctype html>
   }
   // "Anya switched to Deep questions, starting tomorrow." for the other
   // person, until they tap OK (or the change has taken effect for 2 days).
+  // Question depth on the Today tab (Mark, Dec 1): three small buttons
+  // under today's question, same choice as in Settings, from tomorrow on.
+  function depthTodayRow() {
+    if (!state || !viewerKey || !depthAllowed()) return null;
+    var me = state.people && state.people[viewerKey];
+    var other = state.people && state.people[otherKeyOf(viewerKey)];
+    if (!me || !me.confirmed || !other || !other.confirmed) return null;
+    var now = depthNext();
+    var row = h("div", { class: "depth-today" });
+    row.appendChild(h("span", { class: "depth-today-label", text: t("Tomorrow's questions") }));
+    var chips = h("div", { class: "depth-today-chips" });
+    [["light", t("Light")], ["everyday", t("Everyday")], ["deep", t("Deep")]].forEach(function (o) {
+      var b = h("button", { type: "button", class: "depth-chip" + (o[0] === now ? " on" : ""), text: o[1] });
+      b.addEventListener("click", function () {
+        if (o[0] === now) return;
+        nrTrack("depth_today_" + o[0]);
+        fetch(RP + "/api/question-depth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, level: o[0] }) })
+          .then(function (r) { return r.json(); }).then(function (d) { if (d && d.people) { state = d; renderApp(); } }).catch(function () {});
+      });
+      chips.appendChild(b);
+    });
+    row.appendChild(chips);
+    return row;
+  }
   function depthNoteCard() {
     var ch = (state && state.depthChanges) || [];
     if (!ch.length || !viewerKey) return null;

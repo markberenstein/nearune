@@ -332,7 +332,7 @@ const FUNNEL_STEPS = new Set([
   "invite_shared", "invite_emailed",
   // What happened in the share screen after Send: finished (picked an app or
   // person), closed without sending, or copied the link instead.
-  "invite_share_done", "invite_share_cancel", "invite_copied",
+  "invite_share_done", "invite_share_cancel", "invite_copied", "share_catch_shown", "share_catch_sent", "share_catch_remind",
   "invite_via_messages", "invite_via_whatsapp", "invite_via_mail", "invite_via_messenger", "invite_via_instagram", "invite_via_telegram", "invite_via_otherchat", "invite_via_sms", "invite_via_copy", "invite_via_sheet", "invite_via_other",
   "reach_yes", "reach_unsure", "reach_notsent",
   // Changed the "Invitation language" picker on the invite card.
@@ -2786,6 +2786,21 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       return json(forClient(st));
     }
 
+    // "Remind me tonight/tomorrow" after closing the share screen without
+    // sending (Mark, Dec 2). One reminder, between 30 minutes and a day out.
+    if (req.method === "POST" && restPath === "/api/invite-remind-me") {
+      const body = await readJson(req);
+      if (!isPerson(body?.who)) return json({ error: "invalid" }, { status: 400 });
+      const at = Date.parse(String(body?.at || ""));
+      const now = Date.now();
+      if (!isFinite(at) || at < now + 25 * 60 * 1000 || at > now + 26 * 60 * 60 * 1000) return json({ error: "invalid" }, { status: 400 });
+      const cur = await loadState(roomId);
+      if (cur.origin === "friend" || !cur.people?.[body.who]?.confirmed) return json({ error: "invalid" }, { status: 400 });
+      await saveState(roomId, (s) => { (s as any).inviteRemindMe = { who: body.who, at: new Date(at).toISOString() }; });
+      console.log("[invite-remind-me] room=" + roomId + " at=" + new Date(at).toISOString());
+      return json({ ok: true });
+    }
+
     // Share a link (one per person, replaced each time) with an optional
     // comment. Off in "Make a friend" rooms, like photos. The link and the
     // comment go through the same text moderation as photo comments.
@@ -3229,6 +3244,17 @@ const INVITE_NUDGES_UNSENT: InviteNudge[] = [
   { title: (_h, w) => w === "the person you invited" ? "Today's question is waiting for someone you miss" : "Today's question is waiting for " + w, body: () => "Send your link with one tap, so you can start answering together." },
   { title: (h) => "Your invite link expires in " + hrs(h), body: () => "Send it to someone you'd like to be closer to. After that, open Nearune for a fresh link." },
 ];
+// Did the invite really go out? "invite_shared" is recorded on the Send tap,
+// before the share screen opens, so someone who closed the share screen
+// without sending also has it (Mark, Dec 2). Returns when it went out, or 0.
+function inviteSentAt(f: any, inv: any): number {
+  f = f || {};
+  if (inv && (inv.instagram || !inv.link)) return Date.parse(String(inv.at || "")) || Date.now();
+  const done = [f.invite_share_done, f.invite_copied, f.invite_emailed].map((x) => Date.parse(String(x || ""))).filter((x) => isFinite(x));
+  if (done.length) return Math.min(...done);
+  if (f.invite_shared && !f.invite_share_cancel) return Date.parse(String(f.invite_shared)) || 0;
+  return 0;
+}
 function localHour(tz: string | undefined): number {
   try { return Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz || "America/Los_Angeles" }).format(new Date())); } catch { return 12; }
 }
@@ -3266,9 +3292,9 @@ async function inviteSweep(): Promise<void> {
         // reminder to the inviter, before the day 1/2/3 ones.
         {
           const f0 = st.funnel || {};
-          const sentAt = Date.parse(String(f0.invite_shared || f0.invite_emailed || ""));
+          const sentAt = inviteSentAt(f0, inv);
           const sinceSent = now - sentAt;
-          if (isFinite(sentAt) && sinceSent >= HOUR_NUDGE_MS && age < INVITE_NUDGE_AFTER[0] && st.inviteHourNudgeToken !== inv.token && !(st.inviteNudgeToken === inv.token && st.inviteNudgeCount)) {
+          if (sentAt > 0 && sinceSent >= HOUR_NUDGE_MS && age < INVITE_NUDGE_AFTER[0] && st.inviteHourNudgeToken !== inv.token && !(st.inviteNudgeToken === inv.token && st.inviteNudgeCount)) {
             const inv0 = st.people && st.people[inviterKey];
             const h0 = localHour(inv0 && inv0.tz);
             if (h0 >= 9 && h0 < 21) {
@@ -3287,7 +3313,19 @@ async function inviteSweep(): Promise<void> {
         // one gentle reminder (the next unsent one comes at 24 hours).
         {
           const f1 = st.funnel || {};
-          const sent1 = !!(f1.invite_shared || f1.invite_emailed || inv.instagram || !inv.link);
+          const sent1 = inviteSentAt(f1, inv) > 0;
+          // A reminder they asked for ("Remind me tonight"): send it when due,
+          // and skip the automatic one-hour reminder while it's pending.
+          const rm = (st as any).inviteRemindMe;
+          if (!sent1 && rm && rm.who === inviterKey) {
+            if (Date.now() >= Date.parse(rm.at)) {
+              const wR = invitedLabel(st.relationship);
+              const rR = await sendPush(sub, { title: "Here's your reminder", body: (wR === "the person you invited" ? "Your invite is ready. Send it with one tap" : "Your invite is ready. Send it to " + wR + " with one tap") + ", and today's question opens for you both.", tag: "invite-nudge", url: id ? "/r/" + id : "/" } as any);
+              console.log("[invite-remind-me] room=" + (id || "main") + " sent ok=" + rR.ok);
+              await saveState(id, (s) => { delete (s as any).inviteRemindMe; if (rR.gone && s.pushSubs) delete s.pushSubs[inviterKey]; });
+            }
+            continue;
+          }
           if (!sent1 && age >= HOUR_NUDGE_MS && age < INVITE_NUDGE_AFTER[0] && st.inviteHourNudgeToken !== inv.token && !(st.inviteNudgeToken === inv.token && st.inviteNudgeCount)) {
             const inv1 = st.people && st.people[inviterKey];
             const h1 = localHour(inv1 && inv1.tz);
@@ -3310,7 +3348,7 @@ async function inviteSweep(): Promise<void> {
         if (h < 9 || h >= 21) continue;
         const hoursLeft = Math.max(1, Math.ceil((INVITE_TTL_MS - age) / (60 * 60 * 1000)));
         const f = st.funnel || {};
-        const wasSent = !!(f.invite_shared || f.invite_emailed || inv.instagram || !inv.link);
+        const wasSent = inviteSentAt(f, inv) > 0;
         const nudge = (wasSent ? INVITE_NUDGES_SENT : INVITE_NUDGES_UNSENT)[count];
         const wN = invitedLabel(st.relationship);
         // n tells the follow-up card which message to offer (day 1, 2 or 3).

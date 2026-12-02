@@ -1978,7 +1978,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const body = await readJson(req);
       if (!body) return json({ error: "bad_json" }, { status: 400 });
       const who = body && body.who;
-      const name = typeof body?.name === "string" ? body.name.trim().slice(0, 80) : "";
+      const name = typeof body?.name === "string" ? body.name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) : "";
       // "contact" is either an email or an Instagram handle (older cached
       // clients still send "email", which keeps working).
       const contact =

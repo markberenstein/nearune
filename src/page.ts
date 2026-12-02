@@ -4387,12 +4387,22 @@ const RAW = String.raw`<!doctype html>
     metaEvent("fb_mobile_achievement_unlocked", { fb_description: "invite_sent" });
   }
   var clearRegErrorShown = function () {};
+  // Quietly tidies a typed name instead of rejecting it: extra spaces,
+  // trailing punctuation/emoji and lead-ins like "my name is" / "I'm" go.
+  // Accents, non-Latin scripts and single words are left alone.
+  var regCityTried = false;
+  function cleanName(n) {
+    var x = String(n || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+    x = x.replace(/^(my name is|my name's|i am|i'm|this is|call me)\s+(?=\S)/i, "");
+    x = x.replace(/[\s.!?,;:\u2026]+$/, "").replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]+$/u, "").trim();
+    return x;
+  }
   function fillerName(n) {
     var x = String(n || "").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[.!?,]+$/, "").trim();
     return /^(i|i'm|im|i am|i don't|i dont|the|a|an|hi|hello|hey|yes|no|ok|okay|me|you|name|my name|test|it|is|and|so|we|what|who)$/.test(x);
   }
   function submitRegister() {
-    var name = registerDraft.name.trim(), email = registerDraft.email.trim();
+    var name = cleanName(registerDraft.name), email = registerDraft.email.trim();
     funnelPing("reg_clicked");
     // Blank fields: name first (it's the top box), then city. The empty box
     // gets a red outline and focus, and the button says what's missing, so a
@@ -4403,6 +4413,15 @@ const RAW = String.raw`<!doctype html>
     // "The"...). Several people tapped one to get past the name box, and their
     // invite then read "I'm invited you to Nearune". Ask for a real name.
     if (fillerName(name)) { funnelPing("reg_err_filler"); regErrField = "name"; regError = t("Please enter your first name. It's what your invite will show."); renderApp(); return; }
+    // Empty city: fill it quietly from the connection, then the phone's time
+    // zone, and carry on. Only complain if both come up empty.
+    if (!registerDraft.location.trim() && !regCityTried) {
+      regCityTried = true; regBusy = true; renderApp();
+      var finishCity = function (c) { regBusy = false; if (c && !registerDraft.location.trim()) registerDraft.location = c; submitRegister(); };
+      fetch("/api/ip-city").then(function (r) { return r.json(); }).then(function (d) { finishCity((d && d.label) || tzCityGuess()); }).catch(function () { finishCity(tzCityGuess()); });
+      return;
+    }
+    regCityTried = false;
     if (!registerDraft.location.trim()) { funnelPing("reg_err_city"); regErrField = "city"; regError = t("Enter the city where you're based."); renderApp(); return; }
     if (locCityBlocks) { funnelPing("reg_err_city"); regErrField = "city"; regError = locCityError; renderApp(); return; }
     // Only the first registrant's choice is asked for (see
@@ -4412,7 +4431,7 @@ const RAW = String.raw`<!doctype html>
     regBusy = true; regError = ""; renderApp();
     fetch(RP + "/api/register", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ who: viewerKey, name: name, contact: email, location: registerDraft.location.trim(), language: registerDraft.language.trim(), tz: browserTz(), relationship: registerDraft.relationship || undefined, military: !!registerDraft.military, roomName: soloRegistration ? (registerDraft.roomName || "").trim() || undefined : undefined })
+      body: JSON.stringify({ who: viewerKey, name: name, contact: email, location: registerDraft.location.trim(), language: (registerDraft.language.trim() || (typeof phoneLanguageName === "function" ? phoneLanguageName() : "") || ""), tz: browserTz(), relationship: registerDraft.relationship || undefined, military: !!registerDraft.military, roomName: soloRegistration ? (registerDraft.roomName || "").trim() || undefined : undefined })
     }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
       .then(function (res) {
         regBusy = false;

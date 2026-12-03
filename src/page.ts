@@ -5373,8 +5373,12 @@ const RAW = String.raw`<!doctype html>
       : rel === "its_complicated" ? t("To be sure it isn't ignored, let them (whatever you want to call them) know to expect it, and that you'd love to make Nearune a daily habit together.")
       : t("To be sure it isn't ignored, let them know to expect it, and that you'd love to make Nearune a daily habit together.");
   }
+  var inviteEmailMsg = "", inviteEmailBusy = false;
   function sendInviteStep() {
     if (!state || state.origin === "friend") return null;
+    // The "Didn't send it?" card takes over; two see-through cards stacked
+    // on top of each other were unreadable (Mark, Dec 2).
+    if (shareCatchOpen) return null;
     if (!isConfirmedKey(viewerKey) || inviteWasShared()) return null;
     funnelPing("invite_step");
     if (!state.relationship && inviteStepMode !== "invite") return startChoiceCard();
@@ -5430,8 +5434,9 @@ const RAW = String.raw`<!doctype html>
     if (!chosen && inviteStepNeedsWho) kids.push(h("p", { class: "puzzle-guess-note", style: "color:#B3361F;text-align:center;margin-top:8px;", text: t("Pick who it's for first. It sets your daily questions.") }));
     kids.push(stepHead(2, t("Send the invite from Nearune")));
     if (chosen) kids.push(inviteLangRow());
+    var ownIn = null;
     if (chosen) {
-      var ownIn = h("input", { type: "text", maxlength: "140", placeholder: t("Add a line in your own words (optional)") });
+      ownIn = h("input", { type: "text", maxlength: "140", placeholder: t("Add a line in your own words, or their email (optional)") });
       ownIn.value = myInviteLine();
       ownIn.style.cssText = "width:100%;box-sizing:border-box;margin-top:10px;padding:12px 14px;border:1px solid #D9B99B;border-radius:14px;background:#F6E6D6;color:#1F1A17;font:inherit;font-size:1rem;";
       ownIn.addEventListener("input", function () { try { localStorage.setItem(myInviteLineKey(), ownIn.value.slice(0, 140)); } catch (e) {} });
@@ -5441,6 +5446,49 @@ const RAW = String.raw`<!doctype html>
     var dsStep = chosen && lastInviteUrl ? directSendRow(lastInviteUrl) : null;
     if (dsStep) kids.push(dsStep);
     main.style.marginTop = "10px";
+    // An email address typed in the line above (Mark, Dec 2): people expect
+    // the invite to go to that address, so offer to email it instead of
+    // opening the share sheet.
+    var emailOf = function (v) { var m = String(v || "").match(/[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[a-z]{2,}/i); return m ? m[0] : ""; };
+    var emailBtn = null;
+    if (chosen && lastInviteUrl && ownIn) {
+      emailBtn = h("button", { type: "button", class: "puzzle-upload-btn reg-cta" });
+      emailBtn.style.cssText = "width:100%;margin-top:10px;";
+      var syncEmail = function () {
+        var em = emailOf(ownIn.value);
+        emailBtn.textContent = inviteEmailBusy ? t("Sending…") : t("Email it to ") + em;
+        emailBtn.style.display = em ? "" : "none";
+        main.style.display = em ? "none" : "";
+        if (copy) copy.style.display = em ? "none" : "";
+      };
+      ownIn.addEventListener("input", function () { inviteEmailMsg = ""; syncEmail(); });
+      emailBtn.addEventListener("click", function () {
+        var em = emailOf(ownIn.value);
+        if (!em || inviteEmailBusy) return;
+        inviteEmailBusy = true; inviteEmailMsg = ""; syncEmail();
+        fetch(RP + "/api/invite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(withInviteQuestion({ who: viewerKey, contact: em })) })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+          .then(function (res) {
+            inviteEmailBusy = false;
+            if (res.ok && !(res.data && res.data._emailSent === false)) {
+              if (res.data && res.data.people) state = res.data;
+              try { localStorage.setItem(myInviteLineKey(), ""); } catch (e) {}
+              nrTrack("invite_sent"); funnelPing("invite_emailed"); funnelPing("invite_via_email"); metaInviteSent();
+              inviteEmailMsg = t("Sent! We emailed your invite to ") + em + ".";
+              markInviteShared(); headsUpLater();
+            } else if (res.data && res.data.error === "email_unverified") {
+              inviteEmailMsg = t("Confirm your own email first (check your inbox), or send the link another way.");
+            } else {
+              inviteEmailMsg = t("Couldn't send the email. Try sending the link another way.");
+            }
+            renderApp();
+          })
+          .catch(function () { inviteEmailBusy = false; inviteEmailMsg = t("Couldn't send the email. Try sending the link another way."); renderApp(); });
+      });
+      syncEmail();
+    }
+    if (inviteEmailMsg) kids.push(h("p", { style: "font-weight:700;margin-top:10px;text-align:center;", text: inviteEmailMsg }));
+    if (emailBtn) kids.push(emailBtn);
     kids.push(main);
     if (copy) kids.push(copy);
     kids.push(stepHead(3, t("Let them know your invite is coming")));

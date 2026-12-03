@@ -256,6 +256,13 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
     };
     var webs = document.querySelectorAll("a.web, a.accept[data-web]");
     for (var wi = 0; wi < webs.length; wi++) webs[wi].addEventListener("click", function () { tell("web"); });
+    // On a computer there's no app to offer, so skip this page and go
+    // straight to joining (Mark, Dec 2: three clicks was too many). Phones
+    // and iPads (which can say "Macintosh") still see the app choice.
+    var uaC = navigator.userAgent || "";
+    var phoneOrTablet = /Android|iPhone|iPad|iPod|Mobile/i.test(uaC) || (/Macintosh/.test(uaC) && navigator.maxTouchPoints > 1);
+    var acc = document.getElementById("acceptBtn");
+    if (!phoneOrTablet && acc && acc.getAttribute("data-web") && acc.href) { tell("web"); location.replace(acc.href); }
     var bs = document.querySelectorAll("a.badge, a.badge2, a.accept:not([data-web])");
     for (var bi = 0; bi < bs.length; bi++) bs[bi].addEventListener("click", function () {
       tell(this.classList && this.classList.contains("accept") ? "accept" : "store");

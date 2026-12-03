@@ -1068,7 +1068,9 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       });
     }
 
-    if (req.method === "GET" && url.pathname === "/api/push-public-key") {
+    // The room page asks at /r/<room>/api/push-public-key; that was a 404, so
+    // turning on reminders in a browser failed (Mark, Dec 2).
+    if (req.method === "GET" && (url.pathname === "/api/push-public-key" || restPath === "/api/push-public-key")) {
       return json({ key: vapidPublicKey, configured: pushConfigured });
     }
 

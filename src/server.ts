@@ -208,7 +208,7 @@ async function alertedRooms(): Promise<Set<string>> {
 // Far-from-their-city flags go to #nearune-alert (Mark, Nov 27) through
 // their own webhook, SLACK_ALERTS_WEBHOOK_URL; until that's set they fall
 // back to the usual channel.
-const ALERT_CHANNEL_TAGS = new Set(["far-signup", "traveling", "report", "content-block"]);
+const ALERT_CHANNEL_TAGS = new Set(["far-signup", "traveling", "report", "content-block", "feedback"]);
 function slackPost(text: string, tag: string): void {
   console.log("[" + tag + "] " + text);
   const hook = (ALERT_CHANNEL_TAGS.has(tag) && Bun.env.SLACK_ALERTS_WEBHOOK_URL) || Bun.env.SLACK_WEBHOOK_URL;
@@ -1662,6 +1662,31 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
     // Report objectionable content from your partner (photo, answer,
     // comment, puzzle, …). Logged for the app owner — visible in the server
     // logs and stored (not sent to browsers) on the room.
+    // In-app feedback (Mark, Dec 2; Google Play Child Safety Standards): send
+    // feedback, a problem or a safety concern without leaving the app. Kept in
+    // a side file for the Nearune team and posted to #nearune-alert.
+    if (req.method === "POST" && restPath === "/api/feedback") {
+      const body = await readJson(req);
+      const KINDS: Record<string, string> = { idea: "Idea or feedback", problem: "Something isn't working", safety: "Safety concern", child: "Child safety concern" };
+      const kind = body && typeof body.kind === "string" && KINDS[body.kind] ? body.kind : "";
+      const message = body && typeof body.message === "string" ? body.message.trim().slice(0, 2000) : "";
+      const replyTo = body && typeof body.replyTo === "string" ? body.replyTo.trim().slice(0, 200) : "";
+      if (!isPerson(body?.who) || !kind || message.length < 3) return json({ error: "invalid" }, { status: 400 });
+      if (!rateLimit("feedback:" + roomId + ":" + body.who, 5, 60 * 60 * 1000)) return json({ error: "rate_limited" }, { status: 429 });
+      const entry = { at: new Date().toISOString(), room: roomId, who: body.who, kind, message, replyTo: replyTo || undefined };
+      try {
+        let list: any[] = [];
+        try { list = JSON.parse((await readSideFile("feedback.json")) || "[]"); } catch { list = []; }
+        list.push(entry);
+        if (list.length > 2000) list = list.slice(-2000);
+        await writeSideFile("feedback.json", JSON.stringify(list));
+      } catch (e) { console.error("[feedback] save failed", e); }
+      console.log("[feedback] room=" + roomId + " kind=" + kind + " len=" + message.length);
+      const icon = kind === "child" || kind === "safety" ? ":rotating_light:" : kind === "problem" ? ":wrench:" : ":speech_balloon:";
+      slackPost(icon + " *" + KINDS[kind] + "* from room " + roomId + (replyTo ? " (reply to: " + replyTo + ")" : "") + ":\n>" + message.replace(/\n/g, "\n>"), "feedback");
+      return json({ ok: true });
+    }
+
     if (req.method === "POST" && restPath === "/api/report") {
       const body = await readJson(req);
       if (!body) return json({ error: "bad_json" }, { status: 400 });

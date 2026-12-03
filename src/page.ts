@@ -5658,6 +5658,79 @@ const RAW = String.raw`<!doctype html>
     b.addEventListener("click", leaveRoomLocal);
     return b;
   }
+  // Feedback sheet (Mark, Dec 2; Google Play Child Safety Standards): send
+  // the Nearune team an idea, a problem or a safety concern without leaving
+  // the app.
+  function feedbackSheet() {
+    var bg = document.createElement("div");
+    bg.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(20,16,12,0.55);display:flex;align-items:flex-end;justify-content:center;padding:0 0 env(safe-area-inset-bottom,0px)";
+    var sh = document.createElement("div");
+    sh.style.cssText = "width:100%;max-width:520px;max-height:90vh;overflow:auto;background:#FBF7F1;color:#2A211B;border-radius:22px 22px 0 0;padding:20px 18px 18px;box-sizing:border-box;font:inherit";
+    function para(text, css) { var p = document.createElement("p"); p.style.cssText = css; p.textContent = text; sh.appendChild(p); return p; }
+    para(t("Send feedback or report a concern"), "margin:0 0 4px;font-weight:800;font-size:1.1rem");
+    para(t("This goes straight to the Nearune team. The other person in your room never sees it."), "margin:0 0 12px;font-size:0.92rem;line-height:1.4;color:#5A4A3E");
+    var picked = "";
+    var kinds = [["idea", "Idea or feedback"], ["problem", "Something isn't working"], ["safety", "Safety concern"], ["child", "Child safety concern"]];
+    var btns = [];
+    var go;
+    kinds.forEach(function (k) {
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = t(k[1]);
+      b.style.cssText = "display:block;width:100%;text-align:left;margin:0 0 8px;padding:12px 14px;border-radius:14px;border:1.5px solid #E2D6C8;background:#fff;color:#2A211B;font:inherit;font-size:0.98rem;cursor:pointer";
+      b.addEventListener("click", function () {
+        picked = k[0];
+        btns.forEach(function (x) { x.style.borderColor = "#E2D6C8"; x.style.boxShadow = "none"; });
+        b.style.borderColor = "#2A211B"; b.style.boxShadow = "0 0 0 2px rgba(42,33,27,0.15)";
+        check();
+      });
+      btns.push(b); sh.appendChild(b);
+    });
+    var msg = document.createElement("textarea");
+    msg.rows = 4; msg.maxLength = 2000;
+    msg.placeholder = t("Tell us what happened or what you'd like to see");
+    msg.style.cssText = "display:block;width:100%;box-sizing:border-box;margin:4px 0 8px;padding:10px 12px;border-radius:12px;border:1.5px solid #E2D6C8;background:#fff;color:#2A211B;font:inherit;font-size:0.95rem;resize:vertical";
+    sh.appendChild(msg);
+    var reply = document.createElement("input");
+    reply.type = "email"; reply.maxLength = 200;
+    reply.placeholder = t("Your email, if you'd like a reply (optional)");
+    reply.style.cssText = "display:block;width:100%;box-sizing:border-box;margin:0 0 12px;padding:10px 12px;border-radius:12px;border:1.5px solid #E2D6C8;background:#fff;color:#2A211B;font:inherit;font-size:0.95rem";
+    sh.appendChild(reply);
+    var urgent = para(t("If a child is in immediate danger, call your local emergency number first."), "display:none;margin:0 0 12px;font-size:0.88rem;line-height:1.4;color:#B3361F;font-weight:600");
+    go = document.createElement("button");
+    go.type = "button"; go.disabled = true; go.textContent = t("Send");
+    go.style.cssText = "display:block;width:100%;padding:14px;border:0;border-radius:14px;background:#2A211B;color:#fff;font:inherit;font-weight:700;font-size:1rem;cursor:pointer;opacity:0.45";
+    function check() {
+      var ok = !!picked && msg.value.trim().length >= 3;
+      go.disabled = !ok; go.style.opacity = ok ? "1" : "0.45";
+      urgent.style.display = picked === "child" ? "block" : "none";
+    }
+    msg.addEventListener("input", check);
+    var cancel = document.createElement("button");
+    cancel.type = "button"; cancel.textContent = t("Cancel");
+    cancel.style.cssText = "display:block;width:100%;margin-top:8px;padding:12px;border:0;background:transparent;color:#5A4A3E;font:inherit;font-size:0.95rem;cursor:pointer";
+    function close() { if (bg.parentNode) bg.parentNode.removeChild(bg); }
+    cancel.addEventListener("click", close);
+    bg.addEventListener("click", function (e) { if (e.target === bg) close(); });
+    go.addEventListener("click", function () {
+      if (go.disabled) return;
+      go.disabled = true; go.textContent = t("Sending…");
+      fetch(RP + "/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, kind: picked, message: msg.value, replyTo: reply.value }) })
+        .then(function (r) { if (!r.ok) throw new Error("bad"); return r.json(); })
+        .then(function () {
+          while (sh.firstChild) sh.removeChild(sh.firstChild);
+          para(t("Thank you. Your message reached the Nearune team."), "margin:6px 0 14px;font-weight:700;font-size:1.05rem");
+          var done = document.createElement("button");
+          done.type = "button"; done.textContent = t("Done");
+          done.style.cssText = go.style.cssText.replace("opacity:0.45", "opacity:1");
+          done.addEventListener("click", close);
+          sh.appendChild(done);
+        })
+        .catch(function () { go.disabled = false; go.textContent = t("Send"); try { window.alert(t("Couldn't send that. Please try again.")); } catch (e) {} });
+    });
+    sh.appendChild(go); sh.appendChild(cancel);
+    bg.appendChild(sh);
+    document.body.appendChild(bg);
+  }
   // Report sheet (Mark, Nov 30): pick a reason, add a note if you like, then
   // report and leave. The reason goes to the Nearune team only.
   function reportSheet() {
@@ -8773,6 +8846,7 @@ const RAW = String.raw`<!doctype html>
     if (safeG) wrap.appendChild(safeG);
     // Help
     wrap.appendChild(setGroup(t("Help"), [
+      setRow(t("Send feedback or report a concern"), function () { settingsOpen = false; renderApp(); feedbackSheet(); }),
       setRow(t("Support"), null, { href: "/support" }),
       setRow(t("Privacy"), null, { href: "/privacy" }),
       setRow(t("Terms"), null, { href: "/terms" })
@@ -9465,6 +9539,7 @@ export function buildPrivacyPage() {
 
     <h2>Reporting and blocking</h2>
     <p>Each person in a room can report their partner's photo, answer or comment, and can block their partner to hide that content from their own screen. Reports are logged for the app's owner to review.</p>
+    <p>Anyone can also send feedback or report a concern from Settings in the app. We keep what you write, the kind of message, your room code and, only if you give it, an email address to reply to. It goes only to the Nearune team, never to the other person in your room.</p>
 
     <h2>What we don't do</h2>
     <p>We don't show ads in Nearune or sell your data. The only outside measurement in the app is the install and app-open count described above for Meta and Google. We don't read your answers except as needed to operate or debug the service.</p>
@@ -9537,7 +9612,7 @@ export function buildChildSafetyPage() {
     <p>Any content or behavior that sexually exploits, abuses, or endangers children, including child sexual abuse material (CSAM), grooming, and sexualized content involving minors, is strictly prohibited.</p>
 
     <h2>Reporting</h2>
-    <p>Use the report and block options next to any photo, answer, or comment in the app, or email <a href="mailto:support@nearune.ai?subject=Child%20safety%20report">support@nearune.ai</a>. We review reports promptly.</p>
+    <p>In the app, open Settings and choose "Send feedback or report a concern", then "Child safety concern". You can also use the report and block options next to any photo, answer, or comment, or email <a href="mailto:support@nearune.ai?subject=Child%20safety%20report">support@nearune.ai</a>. We review reports promptly.</p>
 
     <h2>Our response</h2>
     <p>We remove violating content, disable the affected rooms, and report apparent CSAM to the National Center for Missing &amp; Exploited Children (NCMEC) and to law enforcement as required by law.</p>
@@ -9556,7 +9631,7 @@ export function buildSupportPage() {
     <p>Nearune is a private daily question and photo puzzle for two people who live apart. If something isn't working, or you have a question or idea, write to us and we'll reply within a couple of days.</p>
 
     <h2>Contact us</h2>
-    <p>Email <a href="mailto:support@nearune.ai?subject=Nearune%20support">support@nearune.ai</a>. Please include your room code (shown at the top of the app) and which device you're using, such as an iPhone or iPad, so we can look into it quickly.</p>
+    <p>In the app, open Settings and choose "Send feedback or report a concern". Or email <a href="mailto:support@nearune.ai?subject=Nearune%20support">support@nearune.ai</a>. Please include your room code (shown at the top of the app) and which device you're using, such as an iPhone or iPad, so we can look into it quickly.</p>
 
     <h2>Common questions</h2>
     <ul>

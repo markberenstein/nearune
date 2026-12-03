@@ -332,7 +332,7 @@ const FUNNEL_STEPS = new Set([
   "invite_shared", "invite_emailed",
   // What happened in the share screen after Send: finished (picked an app or
   // person), closed without sending, or copied the link instead.
-  "invite_share_done", "invite_share_cancel", "invite_copied", "share_catch_shown", "share_catch_sent", "share_catch_remind", "friend_streak_invite_shown", "friend_streak_invite_tap", "friend_ask_shown", "friend_ask_sent", "friend_ask_yes",
+  "invite_share_done", "invite_share_cancel", "invite_copied", "share_catch_shown", "share_catch_sent", "share_catch_remind", "invite_page_opened", "invite_answer_step", "invite_answered_first", "invite_answer_skipped", "friend_answered_first", "friend_streak_invite_shown", "friend_streak_invite_tap", "friend_ask_shown", "friend_ask_sent", "friend_ask_yes",
   "invite_via_messages", "invite_via_whatsapp", "invite_via_mail", "invite_via_messenger", "invite_via_instagram", "invite_via_telegram", "invite_via_otherchat", "invite_via_sms", "invite_via_copy", "invite_via_sheet", "invite_via_other",
   "reach_yes", "reach_unsure", "reach_notsent",
   // Changed the "Invitation language" picker on the invite card.
@@ -534,7 +534,10 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         const first = String(p.name || "").split(" ")[0];
         const lRaw = url.searchParams.get("l") || "en";
         const lang = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(lRaw) ? lRaw : "en";
-        let strs = ["{0} sent you a question", String(inv.q), "One question a day, just for you two"];
+        // Answer first (Dec 3): when the inviter already answered, the card
+        // says so; the answer itself never appears in the picture.
+        const ansd = !!(inv.qKey && st.answers && st.answers[inv.qKey] && st.answers[inv.qKey][other] && st.answers[inv.qKey][other].text);
+        let strs = ansd ? ["{0} answered this for you", String(inv.q), "Answer yours to see it"] : ["{0} sent you a question", String(inv.q), "One question a day, just for you two"];
         if (lang !== "en") {
           const tr = await Promise.race([uiTranslateBatch(strs, lang), new Promise<string[]>((r) => setTimeout(() => r([]), 5000))]);
           if (tr.length === 3 && tr.every(Boolean)) strs = tr;
@@ -587,9 +590,12 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const sInv = sWho ? sState.pendingInvite![sWho as PersonKey]! : null;
       const sToday = todayKeyFor(sState);
       const sP = sState.people && sState.people[sOther];
-      const sAnswered = !!(sState.answers && sState.answers[sToday] && (sState.answers[sToday] as any)[sOther]);
+      // Answered = the inviter answered the very question in the invite (its
+      // day), which is what the friend answers on the invite page (Dec 3).
+      const sQKey = sInv && sInv.qKey ? sInv.qKey : sToday;
+      const sAnswered = !!(sState.answers && sState.answers[sQKey] && (sState.answers[sQKey] as any)[sOther] && (sState.answers[sQKey] as any)[sOther].text);
       const preview = sInv && sInv.q && sP && sP.confirmed
-        ? { question: sInv.q, isToday: sInv.qKey === sToday, city: effectiveLocation(sP as any, sToday) || "", tz: sP.tz || "", answered: sAnswered && sInv.qKey === sToday }
+        ? { question: sInv.q, qKey: sQKey, isToday: sInv.qKey === sToday, city: effectiveLocation(sP as any, sToday) || "", tz: sP.tz || "", answered: sAnswered }
         : null;
       // Shown in the recipient's language: their browser's language when a
       // person opens it, or the inviter's language for the chat app's

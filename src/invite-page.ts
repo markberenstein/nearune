@@ -41,6 +41,11 @@ export const INVITE_STRINGS = [
   "Done! We let {0} know. Watch for a new link from them.",
   "{0} doesn't have notifications on, so send them a quick message asking for a new link.",
   "Or start your own room",
+  "{0} answered this for you. Answer yours to see it.",
+  "Answer it, and you'll see {0}'s answer once they answer too.",
+  "Your answer",
+  "Answer and join",
+  "Only {0} will see it.",
 ];
 type Tr = Record<string, string>;
 function T(tr: Tr | undefined, en: string, who?: string): string {
@@ -48,7 +53,7 @@ function T(tr: Tr | undefined, en: string, who?: string): string {
   return who === undefined ? out : out.split("{0}").join(who);
 }
 
-export type InvitePreview = { question: string; isToday: boolean; city: string; tz: string; answered: boolean };
+export type InvitePreview = { question: string; qKey?: string; isToday: boolean; city: string; tz: string; answered: boolean };
 
 // A small look inside the room they're invited to: both clocks, the
 // question waiting for them, and whether the inviter already answered.
@@ -65,7 +70,12 @@ function previewBlock(p: InvitePreview, who: string, tr?: Tr): string {
     <div class="q">
       <span class="lbl">${esc(T(tr, p.isToday ? "Today's question" : "A question for you two"))}</span>
       <p>${esc((tr && tr[p.question]) || p.question)}</p>
-      ${p.answered ? `<div class="ans">&#x1F512; ${esc(T(tr, "{0} already answered. Join to see it.", who))}</div>` : `<div class="ans">${esc(who === "Someone" ? T(tr, "Answer it, then see their answer.") : T(tr, "Answer it, then see {0}'s answer.", who))}</div>`}
+      ${p.answered ? `<div class="ans locked">&#x1F512; ${esc(T(tr, "{0} answered this for you. Answer yours to see it.", who))}</div>` : `<div class="ans">${esc(who === "Someone" ? T(tr, "Answer it, then see their answer.") : T(tr, "Answer it, and you'll see {0}'s answer once they answer too.", who))}</div>`}
+      <!-- Answer first (Mark, Dec 3): the friend answers right here; it's
+           saved after they join, then both answers show. -->
+      <label class="lbl my-lbl" for="myAns">${esc(T(tr, "Your answer"))}</label>
+      <textarea id="myAns" rows="3" maxlength="2000" data-qkey="${esc(p.qKey || "")}"></textarea>
+      <div class="my-note">&#x1F512; ${esc(T(tr, "Only {0} will see it.", who))}</div>
     </div>
   </div>`;
 }
@@ -183,6 +193,11 @@ body{margin:0;background:var(--cream);color:var(--ink);font-family:'Manrope',sys
 .who{font-size:1.6rem;font-weight:800;letter-spacing:-.02em;margin:0 0 6px;line-height:1.2}
 .safe{background:var(--cream);border:1px solid var(--line);border-radius:14px;padding:10px 12px;color:var(--muted);font-size:.85rem;line-height:1.4;margin:14px 0 0;text-align:left}
 .foot{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:.8rem}
+.ans.locked{font-weight:700}
+.my-lbl{display:block;margin-top:14px;text-align:left}
+#myAns{width:100%;box-sizing:border-box;margin-top:6px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font:inherit;font-size:1rem;resize:vertical}
+.my-note{margin-top:6px;color:var(--muted);font-size:.8rem;text-align:left}
+.q .my-note{color:rgba(255,255,255,.88)}
 .foot a{color:var(--muted)}
 .code{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:.8rem}
 .code b{display:block;color:var(--ink);font-size:1.15rem;margin-top:2px;word-break:break-all}
@@ -248,6 +263,27 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
       try { fetch("/api/journey", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ device: d, step: step, platform: "web" }) }).catch(function () {}); } catch (e) {}
     };
     send("open"); send("invite_opened");
+    // The room's own record that the invite page was opened by a person
+    // (link-preview robots don't run this), for the admin invite chart.
+    try { if (${JSON.stringify(opts.roomId || "").replace(/</g, "\\u003c")}) fetch("/r/" + ${JSON.stringify(opts.roomId || "").replace(/</g, "\\u003c")} + "/api/funnel", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "invite_page_opened" }) }).catch(function () {}); } catch (e) {}
+    // Answer first: keep what they typed so the room saves it right after
+    // they join (same site, so the room page can read it).
+    var ans = document.getElementById("myAns");
+    var accB = document.getElementById("acceptBtn");
+    var ANS_KEY = "nearuneInviteAnswer:" + ${JSON.stringify(opts.roomId || "").replace(/</g, "\\u003c")};
+    var acceptLabel = accB ? accB.textContent : "";
+    var answerLabel = ${JSON.stringify(T(tr, "Answer and join")).replace(/</g, "\\u003c")};
+    if (ans) {
+      try { var old = JSON.parse(localStorage.getItem(ANS_KEY) || "null"); if (old && old.text) ans.value = old.text; } catch (e) {}
+      var sync = function () {
+        if (accB) accB.textContent = ans.value.trim() ? answerLabel : acceptLabel;
+        try {
+          if (ans.value.trim()) localStorage.setItem(ANS_KEY, JSON.stringify({ text: ans.value.slice(0, 2000), qKey: ans.getAttribute("data-qkey") || "", at: Date.now() }));
+          else localStorage.removeItem(ANS_KEY);
+        } catch (e) {}
+      };
+      ans.addEventListener("input", sync); sync();
+    }
     // Which button they tapped, for the room's invite notes in Slack.
     var ROOM = ${JSON.stringify(opts.roomId || "").replace(/</g, "\\u003c")};
     var tell = function (step) {
@@ -262,7 +298,7 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
     var uaC = navigator.userAgent || "";
     var phoneOrTablet = /Android|iPhone|iPad|iPod|Mobile/i.test(uaC) || (/Macintosh/.test(uaC) && navigator.maxTouchPoints > 1);
     var acc = document.getElementById("acceptBtn");
-    if (!phoneOrTablet && acc && acc.getAttribute("data-web") && acc.href) { tell("web"); location.replace(acc.href); }
+    if (!phoneOrTablet && !ans && acc && acc.getAttribute("data-web") && acc.href) { tell("web"); location.replace(acc.href); }
     var bs = document.querySelectorAll("a.badge, a.badge2, a.accept:not([data-web])");
     for (var bi = 0; bi < bs.length; bi++) bs[bi].addEventListener("click", function () {
       tell(this.classList && this.classList.contains("accept") ? "accept" : "store");

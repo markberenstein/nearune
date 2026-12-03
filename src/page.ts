@@ -9647,14 +9647,14 @@ export function buildChildSafetyPage() {
   return legalPageShell(
     "Child Safety Standards",
     `<h1>Child Safety Standards</h1>
-    <p class="updated">Last updated November 2026</p>
-    <p>Nearune is a private daily question and photo puzzle for two adults who live apart. We have zero tolerance for child sexual abuse and exploitation (CSAE), and we are committed to keeping Nearune free of it.</p>
+    <p class="updated">Last updated December 2026</p>
+    <p>Nearune, published on Google Play and the App Store by JHB Enterprises LLC, is a daily question app that helps people stay close to someone they care about. We have zero tolerance for child sexual abuse and exploitation (CSAE), and these standards apply to everyone who uses Nearune.</p>
 
     <h2>Adults only</h2>
-    <p>Nearune is intended for users 18 and older. It is not directed to children, and we do not knowingly allow minors to use it.</p>
+    <p>Nearune is intended for users 18 and older. It is not directed to children, and we do not knowingly allow minors to use it. Anyone who asks to be matched with a new person through Make a friend must first confirm that they are 18 or older. If we learn that a minor is using Nearune, we close their rooms.</p>
 
-    <h2>Private by design</h2>
-    <p>Nearune has no public feed, no public profiles, and no way to search for or message strangers. Content is shared only inside a private room between the two people who joined it by private invite.</p>
+    <h2>How people meet on Nearune</h2>
+    <p>Nearune has no public feed, no public profiles and no way to search for people. Most rooms are private rooms between two people who already know each other and joined by private invite. Make a friend pairs two adults who asked to be matched, in a private room of their own. Either person can report or block the other, or leave the room, at any time.</p>
 
     <h2>Prohibited content and conduct</h2>
     <p>Any content or behavior that sexually exploits, abuses, or endangers children, including child sexual abuse material (CSAM), grooming, and sexualized content involving minors, is strictly prohibited.</p>

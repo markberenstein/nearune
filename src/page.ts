@@ -4267,6 +4267,7 @@ const RAW = String.raw`<!doctype html>
           inviteParams = null;
           online = true;
           renderApp();
+          saveInviteAnswer();
           // Their weather / Local Feel were never fetched while the invite
           // screen was showing — load them now instead of waiting for the
           // next scheduled refresh.
@@ -4471,6 +4472,7 @@ const RAW = String.raw`<!doctype html>
         regError = res.data._emailSent === false ? t("Registered, but the email failed to send — try again.") : "";
         renderApp();
         saveFirstAnswer();
+        saveInviteAnswer();
       })
       .catch(function () { regBusy = false; regError = t("Something went wrong — try again."); renderApp(); });
   }
@@ -4568,6 +4570,42 @@ const RAW = String.raw`<!doctype html>
   }
   // Right after sign-up: save the answer they wrote first. If the day turned
   // over in between (a different question now), it stays in the answer box.
+  // Answer first (Mark, Dec 3): the invited friend answered on the invite
+  // page before joining. Save it to the invite's question day right after
+  // they join, then show both answers together (inviteRevealCard).
+  var inviteRevealDay = "";
+  function saveInviteAnswer() {
+    if (!ROOM || !viewerKey) return;
+    var k = "nearuneInviteAnswer:" + ROOM, saved = null;
+    try { saved = JSON.parse(localStorage.getItem(k) || "null"); } catch (e) {}
+    try { localStorage.removeItem(k); } catch (e) {}
+    if (!saved || !saved.text || !String(saved.text).trim()) return;
+    var day = /^\d{4}-\d{2}-\d{2}$/.test(saved.qKey || "") ? saved.qKey : (state && state.todayKey) || dateKey(new Date());
+    api("/api/answer", { date: day, who: viewerKey, text: String(saved.text).trim().slice(0, 2000) })
+      .then(function () { return fetch(RP + "/api/state?who=" + encodeURIComponent(viewerKey)).then(function (r) { return r.json(); }); })
+      .then(function (st) { if (st && st.people) state = st; funnelPing("friend_answered_first"); inviteRevealDay = day; renderApp(); })
+      .catch(function () { draftText = String(saved.text); renderApp(); });
+  }
+  // Right after that: the question with both answers, the payoff for
+  // answering first. Closes for good with "Got it".
+  function inviteRevealCard() {
+    if (!inviteRevealDay || !state || !state.answers) return null;
+    var e = state.answers[inviteRevealDay] || {}, ok = otherKeyOf(viewerKey);
+    var mine = e[viewerKey] && e[viewerKey].text, theirs = e[ok] && e[ok].text;
+    if (!mine) return null;
+    var name = personName(ok);
+    var kids = [
+      h("div", { class: "eyebrow" }, [h("span", { text: theirs ? t("You both answered") : t("Your answer is saved") })]),
+      h("p", { class: "question", text: t(questionForKey(inviteRevealDay)) }),
+      h("div", { style: "background:#F6EEE8;border-radius:16px;padding:12px 14px;margin-top:8px;" }, [h("b", { text: name }), h("p", { style: "margin:4px 0 0;", text: theirs || tTemplate("{name} hasn't answered yet. You'll see it the moment they do.", { name: name }) })]),
+      h("div", { style: "background:#FBF3E6;border-radius:16px;padding:12px 14px;margin-top:8px;" }, [h("b", { text: t("You") }), h("p", { style: "margin:4px 0 0;", text: mine })])
+    ];
+    var got = h("button", { type: "button", class: "puzzle-upload-btn reg-cta", text: t("Got it") });
+    got.style.cssText = "width:100%;margin-top:12px;";
+    got.addEventListener("click", function () { inviteRevealDay = ""; renderApp(); });
+    kids.push(got);
+    return h("div", { class: "picker-overlay", style: "z-index:55;" }, [h("div", { class: "picker-card" }, kids)]);
+  }
   function saveFirstAnswer() {
     if (fq.step !== "details" || !fq.text.trim()) return;
     var text = fq.text.trim(), asked = fq.q;
@@ -4779,7 +4817,9 @@ const RAW = String.raw`<!doctype html>
   // name in the text: the link preview card under it already shows Nearune.
   var INVITE_OPENER = "I'd love to hear from you more. I saved us a spot where we each answer one question a day and see each other's answers.";
   var INVITE_LINK_LINE = "Here's your spot:";
-  var INVITE_MSG_STRINGS = [INVITE_OPENER, "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers.", "Today's question:", INVITE_LINK_LINE].concat(FOLLOWUP_LINES);
+  var INVITE_ANSWERED_LINE = "I answered today's question for you:";
+  var INVITE_UNLOCK_LINE = "Answer yours to see mine.";
+  var INVITE_MSG_STRINGS = [INVITE_OPENER, "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers.", "Today's question:", INVITE_LINK_LINE, INVITE_ANSWERED_LINE, INVITE_UNLOCK_LINE].concat(FOLLOWUP_LINES);
   function myLanguageName() {
     var me = state && state.people && state.people[viewerKey];
     return (me && me.language && LANG_NAME_TO_CODE[String(me.language).toLowerCase()] && !/^(gib|tlh)$/.test(LANG_NAME_TO_CODE[String(me.language).toLowerCase()])) ? me.language : "English";
@@ -4883,10 +4923,54 @@ const RAW = String.raw`<!doctype html>
   function inviteMessage(url) {
     var q = todaysQuestionText();
     var own = myInviteLine();
+    // Answer first (Mark, Dec 3): when the inviter already answered, the
+    // message says so; the friend answers theirs to see it.
+    var answered = q && iAnsweredToday();
     return (own ? own + "\n\n" : "") + (resendOpen ? tInvite(FOLLOWUP_LINES[resendN] || FOLLOWUP_LINES[0]) + "\n\n" : "") +
       tInvite(thanksgivingNow() ? "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers." : INVITE_OPENER) +
-      (q ? "\n\n" + tInvite("Today's question:") + " \u201c" + tInvite(q) + "\u201d" : "") +
+      (q ? "\n\n" + tInvite(answered ? INVITE_ANSWERED_LINE : "Today's question:") + " \u201c" + tInvite(q) + "\u201d" + (answered ? " " + tInvite(INVITE_UNLOCK_LINE) : "") : "") +
       "\n\n" + tInvite(INVITE_LINK_LINE) + " " + url;
+  }
+  function iAnsweredToday() {
+    try {
+      var k = state && state.todayKey, a = k && state.answers && state.answers[k];
+      return !!(a && viewerKey && a[viewerKey] && a[viewerKey].text);
+    } catch (e) { return false; }
+  }
+  // Answer first (Mark, Dec 3): on the invite card, the inviter answers
+  // today's question before sending. The invite then carries "I answered,
+  // answer yours to see mine", a real reason to open it. Skippable.
+  var inviteAnswerDraft = "", inviteAnswerBusy = false, inviteAnswerSkipped = false;
+  function inviteAnswerBlock() {
+    var q = todaysQuestionText();
+    if (!q) return null;
+    var box = h("div", { style: "margin-top:8px;padding:14px;border-radius:16px;background:#F6E6D6;text-align:left;" });
+    box.appendChild(h("p", { style: "margin:0 0 8px;font-weight:800;font-size:1.05rem;color:#1F1A17;", text: t(q) }));
+    if (iAnsweredToday()) {
+      box.appendChild(h("p", { style: "margin:0;color:#5C3A28;", text: "\u2713 " + t("Your answer is in. They'll see it once they answer theirs.") }));
+      return box;
+    }
+    var ta = document.createElement("textarea");
+    ta.rows = 3; ta.placeholder = t("Type your answer…"); ta.value = inviteAnswerDraft;
+    ta.style.cssText = "width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #D9B99B;border-radius:14px;background:#FFF8F1;color:#1F1A17;font:inherit;font-size:1rem;resize:vertical;";
+    ta.addEventListener("input", function () { inviteAnswerDraft = ta.value; });
+    box.appendChild(ta);
+    var save = h("button", { type: "button", class: "puzzle-upload-btn reg-cta", text: inviteAnswerBusy ? t("Saving…") : t("Save my answer") });
+    save.style.cssText = "width:100%;margin-top:10px;";
+    save.addEventListener("click", function () {
+      var text = (inviteAnswerDraft || "").trim();
+      if (!text || inviteAnswerBusy) { ta.focus(); return; }
+      inviteAnswerBusy = true; renderApp();
+      api("/api/answer", { date: state.todayKey, who: viewerKey, text: text }).then(function (d) {
+        inviteAnswerBusy = false; inviteAnswerDraft = "";
+        if (d && d.people) state = d;
+        funnelPing("invite_answered_first");
+        renderApp();
+      }).catch(function () { inviteAnswerBusy = false; renderApp(); });
+    });
+    box.appendChild(save);
+    box.appendChild(h("p", { style: "margin:8px 0 0;font-size:0.85rem;color:#5C3A28;text-align:center;", text: t("Your answer stays hidden until they answer theirs. That's the reason they'll open your invite.") }));
+    return box;
   }
   // Today's question rides along with the invite so the invite page can
   // show it ("Here's today's question"). The server only shows it if it's
@@ -5432,7 +5516,24 @@ const RAW = String.raw`<!doctype html>
       chips
     ];
     if (!chosen && inviteStepNeedsWho) kids.push(h("p", { class: "puzzle-guess-note", style: "color:#B3361F;text-align:center;margin-top:8px;", text: t("Pick who it's for first. It sets your daily questions.") }));
-    kids.push(stepHead(2, t("Send the invite from Nearune")));
+    // 2 · answer it first (until answered or skipped, the send part waits).
+    var answerFirst = chosen && !iAnsweredToday() && !inviteAnswerSkipped && todaysQuestionText();
+    if (chosen) {
+      kids.push(stepHead(2, t("Answer today's question for them")));
+      var ab = inviteAnswerBlock();
+      if (ab) kids.push(ab);
+      if (answerFirst) {
+        funnelPing("invite_answer_step");
+        var skip = h("button", { type: "button", class: "switch-link", text: t("Skip, just send the invite") });
+        skip.style.cssText = "display:block;margin:10px auto 0;font-size:0.9rem;";
+        skip.addEventListener("click", function () { inviteAnswerSkipped = true; funnelPing("invite_answer_skipped"); renderApp(); });
+        kids.push(skip);
+        kids.push(stepHead(3, t("Send the invite from Nearune")));
+        kids.push(stepHead(4, t("Let them know your invite is coming")));
+        return h("div", { class: "picker-overlay", style: "z-index:50;" }, [h("div", { class: "picker-card" }, kids)]);
+      }
+    }
+    kids.push(stepHead(chosen ? 3 : 2, t("Send the invite from Nearune")));
     if (chosen) kids.push(inviteLangRow());
     var ownIn = null;
     if (chosen) {
@@ -5491,10 +5592,9 @@ const RAW = String.raw`<!doctype html>
     if (emailBtn) kids.push(emailBtn);
     kids.push(main);
     if (copy) kids.push(copy);
-    kids.push(stepHead(3, t("Let them know your invite is coming")));
+    kids.push(stepHead(chosen ? 4 : 3, t("Let them know your invite is coming")));
     kids.push(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin:4px 0 0;", text: t("Text or call them so they watch for your invite.") }));
-    kids.push(stepHead(4, t("Answer your first question")));
-    kids.push(stepHead(5, t("Greet your new Nearune partner when they join")));
+    kids.push(stepHead(chosen ? 5 : 4, t("Greet your new Nearune partner when they join")));
     return h("div", { class: "picker-overlay", style: "z-index:50;" }, [h("div", { class: "picker-card" }, kids)]);
   }
 
@@ -6045,6 +6145,8 @@ const RAW = String.raw`<!doctype html>
       if (rsCard) app.appendChild(rsCard);
       var scCard = shareCatchCard();
       if (scCard) app.appendChild(scCard);
+      var irCard = inviteRevealCard();
+      if (irCard) app.appendChild(irCard);
     }
     // Today's question sits right under the invite, so there's an obvious
     // next step after sending it.
@@ -6216,7 +6318,7 @@ const RAW = String.raw`<!doctype html>
       // isPushPromptDismissed() is set the first time this is answered,
       // either way, so it never shows again to THIS person; the persistent
       // pushToggleRow link further down stays as the ongoing way back in.
-      if (pushSupported() && pushState === "off" && !isPushPromptDismissed() && !friendFirstPending()) {
+      if (pushSupported() && pushState === "off" && !isPushPromptDismissed() && !friendFirstPending() && !inviteRevealDay) {
         app.appendChild(pushPromptDialog(!otherConfirmedYet)); return;
       }
 
@@ -6298,6 +6400,7 @@ const RAW = String.raw`<!doctype html>
     addPart(app, "friendBanner", friendBanner);
     addPart(app, "switchRow", switchRow);
     addPart(app, "sharePanel", sharePanel);
+    addPart(app, "inviteReveal", inviteRevealCard);
     if (!online) app.appendChild(h("p", { class: "offline-note", text: t("Having trouble syncing — check your connection.") }));
     var appOffer = appOfferCard();
     if (appOffer) app.appendChild(appOffer);

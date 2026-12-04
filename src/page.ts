@@ -4401,7 +4401,7 @@ const RAW = String.raw`<!doctype html>
   // Quietly tidies a typed name instead of rejecting it: extra spaces,
   // trailing punctuation/emoji and lead-ins like "my name is" / "I'm" go.
   // Accents, non-Latin scripts and single words are left alone.
-  var regCityTried = false;
+  var regCityTried = false, regCityFilled = false;
   function cleanName(n) {
     var x = String(n || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
     x = x.replace(/^(my name is|my name's|i am|i'm|this is|call me)\s+(?=\S)/i, "");
@@ -4448,6 +4448,28 @@ const RAW = String.raw`<!doctype html>
         regBusy = false;
         if (!res.ok) {
           funnelPing("reg_err_server");
+          // City not found (Mark, Dec 4): someone in Egypt typed their name
+          // into the city box, was told "enter a city" five times and left.
+          // Fill in the city from their connection once and let them carry
+          // on with one tap; they can still change it first.
+          if (res.data && res.data.error === "city_required" && !regCityFilled) {
+            regCityFilled = true; regBusy = true; renderApp();
+            var typedLoc = registerDraft.location.trim();
+            var useCity = function (c) {
+              regBusy = false;
+              if (c && c.toLowerCase() !== typedLoc.toLowerCase()) {
+                registerDraft.location = c; regErrField = "";
+                regError = t("We couldn't find that city, so we filled in where you are now. Change it if it's wrong, then tap Continue.");
+              } else {
+                regErrField = "city";
+                regError = t("Please enter a city, not just a state or country (for example, Los Angeles, CA).");
+              }
+              renderApp();
+            };
+            fetch("/api/ip-city").then(function (r) { return r.json(); }).then(function (d) { useCity((d && d.label) || tzCityGuess()); }).catch(function () { useCity(tzCityGuess()); });
+            return;
+          }
+          if (res.data && res.data.error === "city_required") regErrField = "city";
           regError = res.data && res.data.error === "inappropriate_name"
             ? t("Please choose a different room name.")
             : res.data && res.data.error === "region_unavailable"

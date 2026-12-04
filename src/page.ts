@@ -4626,8 +4626,8 @@ const RAW = String.raw`<!doctype html>
     var kids = [
       h("div", { class: "eyebrow" }, [h("span", { text: theirs ? t("You both answered") : t("Your answer is saved") })]),
       h("p", { class: "question", text: t(questionForKey(inviteRevealDay)) }),
-      h("div", { style: "background:#F6EEE8;border-radius:16px;padding:12px 14px;margin-top:8px;" }, [h("b", { text: name }), h("p", { style: "margin:4px 0 0;", text: theirs || tTemplate("{name} hasn't answered yet. You'll see it the moment they do.", { name: name }) })]),
-      h("div", { style: "background:#FBF3E6;border-radius:16px;padding:12px 14px;margin-top:8px;" }, [h("b", { text: t("You") }), h("p", { style: "margin:4px 0 0;", text: mine })])
+      h("div", { style: "background:#F6EEE8;color:#1F1A17;text-shadow:none;border-radius:16px;padding:12px 14px;margin-top:8px;" }, [h("b", { text: name }), h("p", { style: "margin:4px 0 0;color:#3A2E26;text-shadow:none;", text: theirs || tTemplate("{name} hasn't answered yet. You'll see it the moment they do.", { name: name }) })]),
+      h("div", { style: "background:#FBF3E6;color:#1F1A17;text-shadow:none;border-radius:16px;padding:12px 14px;margin-top:8px;" }, [h("b", { text: t("You") }), h("p", { style: "margin:4px 0 0;color:#3A2E26;text-shadow:none;", text: mine })])
     ];
     var got = h("button", { type: "button", class: "puzzle-upload-btn reg-cta", text: t("Got it") });
     got.style.cssText = "width:100%;margin-top:12px;";

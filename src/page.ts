@@ -9763,13 +9763,13 @@ export function buildChildSafetyPage() {
     <p>Any content or behavior that sexually exploits, abuses, or endangers children, including child sexual abuse material (CSAM), grooming, and sexualized content involving minors, is strictly prohibited.</p>
 
     <h2>Reporting</h2>
-    <p>In the app, open Settings and choose "Send feedback or report a concern", then "Child safety concern". You can also use the report and block options next to any photo, answer, or comment, or email <a href="mailto:support@nearune.ai?subject=Child%20safety%20report">support@nearune.ai</a>. We review reports promptly.</p>
+    <p>In the app, open Settings and choose "Send feedback or report a concern", then "Child safety concern". You can also use the report and block options next to any photo, answer, or comment, or email <a href="mailto:childsafety@nearune.ai?subject=Child%20safety%20report">childsafety@nearune.ai</a>. We review reports promptly.</p>
 
     <h2>Our response</h2>
     <p>We remove violating content, disable the affected rooms, and report apparent CSAM to the National Center for Missing &amp; Exploited Children (NCMEC) and to law enforcement as required by law.</p>
 
     <h2>Contact for child safety questions</h2>
-    <p>Email <a href="mailto:support@nearune.ai?subject=Child%20safety">support@nearune.ai</a>.</p>`
+    <p>Our child safety point of contact is Mark Berenstein. Email <a href="mailto:childsafety@nearune.ai?subject=Child%20safety">childsafety@nearune.ai</a>.</p>`
   );
 }
 

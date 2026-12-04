@@ -3231,6 +3231,15 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       return new Response("ok");
     }
 
+    // Unknown page (Mark, Dec 4): Google Play rejected Android 1.0.6 for
+    // "doesn't open or load". Its reviewer opened the app's invite-link
+    // prefix nearune.ai/j/ with no code and got a bare "Not found". Any page
+    // address we don't know now goes to the start screen instead. API calls
+    // and files (anything with an extension) still get a 404.
+    if ((req.method === "GET" || req.method === "HEAD") && !/\/api\//.test(url.pathname) && !/\.[A-Za-z0-9]{1,8}$/.test(url.pathname)) {
+      console.log("[not-found-home] " + url.pathname.slice(0, 120));
+      return new Response(null, { status: 302, headers: { location: "/" } });
+    }
     return new Response("Not found", { status: 404 });
 }
 

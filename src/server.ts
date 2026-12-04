@@ -3957,7 +3957,8 @@ setInterval(numberRooms, 60 * 60 * 1000);
 // Make a friend matches and test/reviewer rooms don't count.
 const INVITE_GOAL = 12;
 // speedydaisy24: Google Play reviewer. speedyiris23, dandypebble86: Mark's own test invites (Dec 2-3).
-const NOT_REAL_ROOMS = new Set<string>(["speedydaisy24", "speedyiris23", "dandypebble86"]);
+// Dec 4: goldenbadger81 and mellowdaisy12 were the live invite-flow checks (mellowdaisy12 has a test friend who joined).
+const NOT_REAL_ROOMS = new Set<string>(["speedydaisy24", "speedyiris23", "dandypebble86", "goldenbadger81", "mellowdaisy12"]);
 const INVITE_GOAL_SINCE = Date.parse("2026-11-27T03:56:00Z");
 async function inviteJoinCount(): Promise<number> {
   let n = 0;

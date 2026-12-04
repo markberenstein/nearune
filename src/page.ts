@@ -668,6 +668,13 @@ const RAW = String.raw`<!doctype html>
     box-shadow: none;
   }
   body.weather-active .card { border-radius: 26px; }
+  /* Pop-up sheets (the invite card and the rest) on the sky look (Mark, Dec 4):
+     the glass surface let the room behind show through, so the invite steps
+     sat on top of the clock and room text and were hard to read. A blurred,
+     darker backdrop and a near-solid card keep them readable. */
+  body.weather-active .picker-overlay { background: rgba(6,10,28,0.70); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  body.weather-active .picker-card { background: rgba(18,24,52,0.94); border: 1px solid var(--line); }
+  .inv-ans-ta::placeholder, body.weather-active .inv-ans-ta::placeholder, body.weather-active textarea.inv-ans-ta::placeholder { color: #9A8270 !important; opacity: 1; }
   body.weather-active .puzzle-card .translate-inline { color: var(--ink-soft); }
   body.weather-active .comment-send, body.weather-active .puzzle-guess-btn { background: #FFFFFF; color: #151A33; }
   body.weather-active .weather-widget-detail { max-width: none; border-radius: 20px; }
@@ -4869,7 +4876,7 @@ const RAW = String.raw`<!doctype html>
       fetch(RP + "/api/invite-lang", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, lang: inviteLangName }) }).catch(function () {});
       funnelPing("invite_lang_changed");
     });
-    return h("div", { style: "display:flex;align-items:center;justify-content:center;margin-top:12px;font-size:0.9rem;color:var(--muted,#6F6054);" }, [
+    return h("div", { style: "display:flex;align-items:center;justify-content:center;margin-top:12px;font-size:0.9rem;color:var(--ink-soft,#6F6054);" }, [
       h("span", { style: "white-space:nowrap;", text: "\uD83C\uDF10 " + t("Invitation language") }), sel
     ]);
   }
@@ -4951,12 +4958,13 @@ const RAW = String.raw`<!doctype html>
       return box;
     }
     var ta = document.createElement("textarea");
-    ta.rows = 3; ta.placeholder = t("Type your answer…"); ta.value = inviteAnswerDraft;
+    ta.rows = 3; ta.placeholder = t("Type your answer…"); ta.value = inviteAnswerDraft; ta.className = "inv-ans-ta";
     ta.style.cssText = "width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #D9B99B;border-radius:14px;background:#FFF8F1;color:#1F1A17;font:inherit;font-size:1rem;resize:vertical;";
     ta.addEventListener("input", function () { inviteAnswerDraft = ta.value; });
     box.appendChild(ta);
     var save = h("button", { type: "button", class: "puzzle-upload-btn reg-cta", text: inviteAnswerBusy ? t("Saving…") : t("Save my answer") });
-    save.style.cssText = "width:100%;margin-top:10px;";
+    // Fixed colors: this box is always cream, even on the sky look.
+    save.style.cssText = "width:100%;margin-top:10px;background:#A8522A;color:#FFF8F1;border:0;";
     save.addEventListener("click", function () {
       var text = (inviteAnswerDraft || "").trim();
       if (!text || inviteAnswerBusy) { ta.focus(); return; }
@@ -5538,7 +5546,7 @@ const RAW = String.raw`<!doctype html>
     var ownIn = null;
     if (chosen) {
       ownIn = h("input", { type: "text", maxlength: "140", placeholder: t("Add a line in your own words, or their email (optional)") });
-      ownIn.value = myInviteLine();
+      ownIn.value = myInviteLine(); ownIn.className = "inv-ans-ta";
       ownIn.style.cssText = "width:100%;box-sizing:border-box;margin-top:10px;padding:12px 14px;border:1px solid #D9B99B;border-radius:14px;background:#F6E6D6;color:#1F1A17;font:inherit;font-size:1rem;";
       ownIn.addEventListener("input", function () { try { localStorage.setItem(myInviteLineKey(), ownIn.value.slice(0, 140)); } catch (e) {} });
       kids.push(ownIn);

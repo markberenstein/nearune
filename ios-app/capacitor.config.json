@@ -4,6 +4,7 @@
   "webDir": "www",
   "server": {
     "url": "https://nearune.ai",
+    "errorPath": "error.html",
     "cleartext": false,
     "allowNavigation": [
       "nearune.ai",

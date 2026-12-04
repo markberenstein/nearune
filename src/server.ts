@@ -1254,12 +1254,16 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const f = st.funnel || {};
       const sent = !!(f.invite_shared || f.invite_emailed);
       const wA = invitedLabel(st.relationship);
-      const title = sent ? cap(wA) + " hasn't seen today's question yet" : "Who do you wish you talked to more?";
-      const body = sent
+      // Mark can send his own wording (Dec 4: an apology after the invite
+      // screens were hard to read); otherwise the standard reminder.
+      const cTitle = typeof b?.title === "string" ? b.title.trim().slice(0, 80) : "";
+      const cBody = typeof b?.body === "string" ? b.body.trim().slice(0, 220) : "";
+      const title = cTitle && cBody ? cTitle : sent ? cap(wA) + " hasn't seen today's question yet" : "Who do you wish you talked to more?";
+      const body = cTitle && cBody ? cBody : sent
         ? "A quick note from you can help. Tap to send your link again, so you can start answering together."
         : "Your room is ready. Send it to them, and today's question opens for you both.";
       const res = await sendPush(sub, { title, body, tag: "invite-nudge", url: "/r/" + rid + "/?resend=1" } as any);
-      console.log("[invite-remind] room=" + rid + " ok=" + res.ok);
+      console.log("[invite-remind] room=" + rid + " ok=" + res.ok + (cTitle && cBody ? " custom" : ""));
       if (res.gone) await saveState(rid, (s) => { if (s.pushSubs) delete s.pushSubs[inviterKey]; });
       if (!res.ok) return json({ error: res.gone ? "no_push" : "send_failed" }, { status: 502 });
       await saveState(rid, (s) => { s.adminInviteRemindAt = new Date().toISOString(); });

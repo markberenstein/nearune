@@ -4,7 +4,7 @@
 // one small side file so it survives restarts. Single server instance, same
 // as the email index.
 
-import { readSideFile, writeSideFile, createRoom, saveState, loadState, deleteRoom } from "./storage";
+import { readSideFile, writeSideFile, createRoom, saveState, loadState, deleteRoom, listRoomIds } from "./storage";
 import { fcmTokenAlive, sendPush } from "./push";
 
 // Native app waiters can leave a push token so we can tell them the moment
@@ -67,7 +67,11 @@ function closeWaitingRoom(roomId: string | undefined, by: "nikita" | "no_match")
 type Match = { roomId: string; token: string; at: number; who?: "mark" | "nikita"; ready?: boolean };
 // met: devices already matched with each other, so someone with several
 // Make a friend rooms isn't paired with the same person twice.
-type Data = { queue: Waiter[]; matches: Record<string, Match>; blocks: Record<string, string[]>; met?: Record<string, string[]> };
+// last: each device's newest matched Make a friend room (one new friend at a
+// time, Mark Dec 6): tapping Make a friend again sends them back to it until
+// both people there have answered.
+type LastRoom = { roomId: string; side: "mark" | "nikita"; at: number };
+type Data = { queue: Waiter[]; matches: Record<string, Match>; blocks: Record<string, string[]>; met?: Record<string, string[]>; last?: Record<string, LastRoom> };
 
 const KEY = "friend-queue.json";
 const HOUR = 60 * 60 * 1000;
@@ -93,10 +97,11 @@ async function load(): Promise<Data> {
   try {
     const raw = await readSideFile(KEY);
     const d = raw ? JSON.parse(raw) : {};
-    data = { queue: d.queue || [], matches: d.matches || {}, blocks: d.blocks || {}, met: d.met || {} };
+    data = { queue: d.queue || [], matches: d.matches || {}, blocks: d.blocks || {}, met: d.met || {}, ...(d.last ? { last: d.last } : {}) };
   } catch {
     data = { queue: [], matches: {}, blocks: {}, met: {} };
   }
+  if (!data.last) backfillLast(data);
   return data;
 }
 
@@ -139,7 +144,7 @@ async function handToAdmin(d: Data): Promise<void> {
   console.log("[friend] queue over " + QUEUE_LIMIT + ": oldest requester handed to admin room=" + roomId);
 }
 
-export type JoinResult = { status: "waiting"; ticket: string; roomId?: string; who?: "nikita" } | { status: "matched"; roomId: string; token: string; who: "mark" | "nikita"; ready: boolean; signedUp: number };
+export type JoinResult = { status: "waiting"; ticket: string; roomId?: string; who?: "nikita" } | { status: "busy"; roomId: string; who: "mark" | "nikita"; friend: string } | { status: "matched"; roomId: string; token: string; who: "mark" | "nikita"; ready: boolean; signedUp: number };
 
 // Best waiting partner for `device`: asked within ACTIVE_WINDOW, not blocked,
 // not met before. Prefers waiters we can notify right away, then whoever
@@ -185,6 +190,7 @@ async function makeMatch(d: Data, waiter: Waiter, device: string, profile: Frien
     s.origin = "friend";
     s.relationship = "friend";
     delete s.friendWaiting;
+    s.friendMatchedAt = new Date(now).toISOString();
     s.friendDevices = { nikita: waiter.device, mark: device };
     const inv: any = {};
     const ppl: any = s.people || {};
@@ -222,6 +228,9 @@ async function makeMatch(d: Data, waiter: Waiter, device: string, profile: Frien
     console.log("[friend] merged waiting room " + joinerRoom + " into room=" + roomId);
   }
   d.matches[waiter.ticket] = { roomId, token: tokWaiter, at: now, who: "nikita", ready: !!waiter.profile };
+  d.last = d.last || {};
+  d.last[waiter.device] = { roomId, side: "nikita", at: now };
+  if (device !== "admin") d.last[device] = { roomId, side: "mark", at: now };
   if (alertJoiner) notifyMatch((st.pushSubs && (st.pushSubs as any).mark) || joinerPush, roomId, waiter.profile);
   else notifyMatch((st.pushSubs && (st.pushSubs as any).nikita) || waiter.push, roomId, profile);
   return { roomId, tokJoiner };
@@ -240,6 +249,12 @@ export function friendJoin(device: string, profile?: FriendProfile): Promise<Joi
       if (!mine.roomId && mine.profile) mine.roomId = await openWaitingRoom(device, mine.profile);
       await save();
       return { status: "waiting", ticket: mine.ticket, ...(mine.roomId ? { roomId: mine.roomId, who: "nikita" } : {}) } as JoinResult;
+    }
+    // One new friend at a time: back to their last match until both answered.
+    const gate = await friendGateFor(d, device);
+    if (gate.busy) {
+      console.log("[friend] one-at-a-time: sent back to room=" + gate.roomId);
+      return { status: "busy", roomId: gate.roomId, who: gate.side, friend: gate.friend } as JoinResult;
     }
     // Skip waiters whose Android app is gone: their push token is dead (uninstalled), so a match with them was a room
     // with nobody on the other side and a "match" notification that never arrived. They're dropped from the line.
@@ -392,4 +407,67 @@ export function friendRequeue(device: string | undefined, profile?: FriendProfil
     d.queue.unshift({ ticket: rand12() + rand12(), device, at: Date.now(), seen: 0, ...(profile ? { profile } : {}) });
     await save();
   });
+}
+
+// ---- One new friend at a time (Mark, Dec 6) ----
+// People were matched, then tapped Make a friend again right away and never
+// answered in the room they'd just been matched into. Now Make a friend waits
+// until they've answered once in their newest Make a friend room (the rooms
+// screen says so, with a button to that room). Free again if that room
+// closed or is gone.
+type Gate = { busy: false } | { busy: true; roomId: string; side: "mark" | "nikita"; friend: string };
+
+function answeredBy(s: any, k: "mark" | "nikita"): boolean {
+  const a = (s && s.answers) || {};
+  return Object.keys(a).some((day) => !!(a[day] && a[day][k] && a[day][k].text));
+}
+
+async function friendGateFor(d: Data, device: string): Promise<Gate> {
+  const l = d.last && d.last[device];
+  if (!l) return { busy: false };
+  let s: any = null;
+  try { s = await loadState(l.roomId); } catch { s = null; }
+  const ok = s && s.origin === "friend" && !s.closed && !s.friendWaiting && s.friendDevices && s.friendDevices[l.side] === device;
+  if (!ok) { delete d.last![device]; return { busy: false }; }
+  if (answeredBy(s, l.side)) return { busy: false };
+  const other = l.side === "mark" ? "nikita" : "mark";
+  const p = s.people && s.people[other];
+  return { busy: true, roomId: l.roomId, side: l.side, friend: p && p.name ? String(p.name).split(" ")[0] : "" };
+}
+
+// For the rooms screen: can this device make another friend right now?
+export function friendGate(device: string): Promise<Gate> {
+  return locked(async () => {
+    const d = await load();
+    if (d.queue.some((w) => w.device === device)) return { busy: false } as Gate;
+    return friendGateFor(d, device);
+  });
+}
+
+// Rooms matched before this existed: find each device's newest open match
+// once, in the background (the limit starts for them when it finishes).
+let backfilling = false;
+function backfillLast(d: Data): void {
+  if (backfilling) return;
+  backfilling = true;
+  (async () => {
+    const last: Record<string, LastRoom> = {};
+    for (const id of await listRoomIds()) {
+      if (!id) continue;
+      let s: any;
+      try { s = await loadState(id); } catch { continue; }
+      if (!s || s.origin !== "friend" || s.closed || s.friendWaiting || !s.friendDevices) continue;
+      const at = Date.parse(s.friendMatchedAt || s.createdAt || "") || 0;
+      for (const side of ["mark", "nikita"] as const) {
+        const dev = s.friendDevices[side];
+        if (!dev || dev === "admin") continue;
+        if (!last[dev] || last[dev].at < at) last[dev] = { roomId: id, side, at };
+      }
+    }
+    await locked(async () => {
+      d.last = { ...last, ...(d.last || {}) };
+      await save();
+    });
+    console.log("[friend] one-at-a-time backfill: " + Object.keys(last).length + " devices");
+  })().catch((e) => { backfilling = false; console.log("[friend] backfill failed " + (e && e.message)); });
 }

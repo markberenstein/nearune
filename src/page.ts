@@ -6555,6 +6555,14 @@ const RAW = String.raw`<!doctype html>
   // carries today's question and the answer box itself (Mark, Dec 1: 24 of 49
   // matched rooms never got an answer; the old "Answer now" button sat far
   // above the question, with Traveling and other links in between).
+  // ---- One new friend at a time (Mark, Dec 6) ----
+  // Make a friend waits until someone has answered in their newest Make a
+  // friend room. The room says so plainly while they haven't answered yet.
+  var oneFriendArrived = /[?&]onefriend=1/.test(location.search);
+  function oneFriendText() {
+    if (!friendFirstPending()) return "";
+    return t("Answer here, and then you can make another friend whenever you like.");
+  }
   function friendFirstPending() {
     if (!state || state.origin !== "friend" || state.friendWaiting || state.closed || !viewerKey) return false;
     var other = state.people && state.people[otherKeyOf(viewerKey)];
@@ -6571,6 +6579,8 @@ const RAW = String.raw`<!doctype html>
     var wrap = h("div", { class: "card match-first", style: "border:2px solid var(--accent);" }, [
       h("p", { class: "reg-sub", style: "margin:0 0 4px;font-weight:700;", text: title })
     ]);
+    var ofl = oneFriendText();
+    if (ofl) wrap.appendChild(h("p", { class: "puzzle-guess-note", style: "margin:0 0 8px;" + (oneFriendArrived ? "font-weight:700;" : ""), text: ofl }));
     var qc = questionCard(true);
     if (qc) { qc.style.margin = "0"; qc.style.padding = "0"; qc.style.border = "0"; qc.style.boxShadow = "none"; qc.style.background = "transparent"; wrap.appendChild(qc); }
     return wrap;

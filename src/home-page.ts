@@ -629,6 +629,7 @@ export function buildHomePage(): string {
         }
         var d = x.d;
         metaSignup("make_a_friend");
+        if (d.status === "busy") { busySheet(d); return; }
         if (d.status === "matched") { openMatch(d.roomId, d.token, d.who, d.ready); return; }
         if (d.roomId) {
           // Their room is open already: go in and answer today's question
@@ -645,9 +646,43 @@ export function buildHomePage(): string {
       .catch(function () { friendMsg = "Couldn't reach Nearune."; render(); });
   }
 
+  // One new friend at a time (Mark, Dec 6): until they've answered in their
+  // newest Make a friend room, tapping Make a friend says so plainly, with a
+  // button to that room, instead of starting another match.
+  function goAnswer(d) {
+    var side = d.who || d.side;
+    try { localStorage.setItem("sameSkyViewer:" + d.roomId, side === "mark" ? "mark" : "nikita"); } catch (e) {}
+    if (!rooms.some(function (r) { return r.id === d.roomId; })) { rooms.push({ id: d.roomId, friend: true }); saveRooms(); }
+    location.href = "/r/" + d.roomId + "/?onefriend=1";
+  }
+  function busySheet(d) {
+    var name = d.friend || "your friend";
+    var bg = el("div", { class: "sheet-bg" });
+    var sh = el("div", { class: "sheet" });
+    sh.appendChild(el("h2", { text: "Answer first, then make another friend" }));
+    addTranslation(sh.lastChild, "Answer first, then make another friend");
+    var note = el("p", { class: "sheet-note", text: "You can make another friend as soon as you've answered today's question with " + name + " in your Make a friend room." });
+    sh.appendChild(note);
+    addTranslation(note, "You can make another friend as soon as you've answered today's question with " + name + " in your Make a friend room.");
+    var go = el("button", { class: "btn", type: "button", text: "Answer with " + name });
+    var no = el("button", { class: "btn ghost", type: "button", text: "Not now" });
+    go.addEventListener("click", function () { document.body.removeChild(bg); goAnswer(d); });
+    no.addEventListener("click", function () { document.body.removeChild(bg); });
+    bg.addEventListener("click", function (ev) { if (ev.target === bg) document.body.removeChild(bg); });
+    sh.appendChild(go); sh.appendChild(no); bg.appendChild(sh);
+    document.body.appendChild(bg);
+  }
+  // Make a friend tapped: ask the server first, so nobody fills in the form
+  // only to be told to answer in their other room.
+  function tapFriend() {
+    nrTrack("tap_friend");
+    fetch("/api/friend/check?device=" + encodeURIComponent(deviceId()))
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d && d.busy && d.roomId) busySheet(d); else ageSheet(); })
+      .catch(function () { ageSheet(); });
+  }
   var FRIEND_LANGS = ["Arabic", "Bengali", "Czech", "Dutch", "English", "Farsi (Persian)", "French", "German", "Gibberish", "Greek", "Gujarati", "Hebrew", "Hindi", "Indonesian", "Italian", "Japanese", "Klingon", "Korean", "Mandarin Chinese", "Marathi", "Norwegian", "Polish", "Portuguese", "Punjabi", "Romanian", "Russian", "Spanish", "Swahili", "Swedish", "Tagalog (Filipino)", "Tamil", "Telugu", "Thai", "Turkish", "Ukrainian", "Urdu", "Vietnamese"];
   function ageSheet() {
-    nrTrack("tap_friend");
     var prof = jget("nearuneProfile", null) || {};
     var bg = el("div", { class: "sheet-bg" });
     var sh = el("div", { class: "sheet" });
@@ -762,7 +797,7 @@ export function buildHomePage(): string {
       box.appendChild(sub);
       addTranslation(sub, "Get matched with someone new");
     }
-    box.addEventListener("click", ageSheet);
+    box.addEventListener("click", tapFriend);
     return box;
   }
 
@@ -917,7 +952,7 @@ export function buildHomePage(): string {
   try {
     if (new URLSearchParams(location.search).get("friend") === "1") {
       history.replaceState(null, "", "/home");
-      if (!jget(LS_FRIEND, null) && friendRooms().length < MAX_FRIENDS) ageSheet();
+      if (!jget(LS_FRIEND, null) && friendRooms().length < MAX_FRIENDS) tapFriend();
     }
   } catch (e) {}
   // A match found while the app was closed (or before this update): open it once.

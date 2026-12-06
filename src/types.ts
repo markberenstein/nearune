@@ -217,6 +217,9 @@ export type State = {
   // them in it, so they can answer today's question while we look. True
   // until their match joins (or the admin picks it up).
   friendWaiting?: boolean;
+  // When a Make a friend match joined this room (ISO). Lets the room say when
+  // its people can make another friend (one new friend at a time).
+  friendMatchedAt?: string;
   // Make a friend -> Become friends (Mark, Nov 28): after 3 days of both
   // answering, either person can ask; when the other says yes, friendsAt is
   // set and photos, the photo puzzle and links turn on.

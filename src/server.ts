@@ -58,7 +58,7 @@ import { rateLimit, clientIp } from "./rate-limit";
 import { buildGetPage } from "./get-page";
 import { buildInvitePage, buildExpiredInvitePage, INVITE_STRINGS } from "./invite-page";
 import { buildHomePage } from "./home-page";
-import { friendJoin, friendStatus, friendCancel, friendBlock, friendSetPush, friendRequeue, friendSeenRoom, friendRoomNotify, friendCancelRoom, type FriendProfile } from "./friend";
+import { friendJoin, friendStatus, friendCancel, friendBlock, friendSetPush, friendRequeue, friendSeenRoom, friendRoomNotify, friendCancelRoom, friendGate, type FriendProfile } from "./friend";
 import { recordFunnel, recordLanding, recordTime, recordRoomUse, isValidFunnelDevice, isFunnelStep, bumpSlackCount, slackCounts, slackSummaryDone, onceFlag } from "./funnel";
 import { startQaSchedule, lastQaReport, runQa, roomQaOnce } from "./qa";
 const tzBackfillAt = new Map<string, number>();
@@ -916,6 +916,16 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const product = typeof tb?.product === "string" ? tb.product.replace(/[^a-z0-9._]/gi, "").slice(0, 60) : "";
       console.log("[tip] in-app tip " + (product || "unknown"));
       return json({ ok: true });
+    }
+    // One new friend at a time: whether this device can make another friend
+    // now, or which room to answer in first (rooms screen asks before the form).
+    if (req.method === "GET" && url.pathname === "/api/friend/check") {
+      if (!rateLimit("friend-check:" + clientIp(req, server), 300, HOUR)) return json({ busy: false });
+      const dv = url.searchParams.get("device") || "";
+      if (!/^[A-Za-z0-9]{16,64}$/.test(dv)) return json({ busy: false });
+      const gt = await friendGate(dv);
+      if (gt.busy) console.log("[friend] answer-first shown room=" + gt.roomId);
+      return json(gt);
     }
     if (req.method === "GET" && url.pathname === "/api/friend/status") {
       if (!rateLimit("friend-status:" + clientIp(req, server), 900, HOUR)) return json({ error: "rate_limited" }, { status: 429 });

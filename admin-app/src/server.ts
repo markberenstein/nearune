@@ -7,7 +7,7 @@
 // duplicating it — this service and the main app deploy from the same repo,
 // just with a different Railway "root directory", so these relative imports
 // resolve at build time the same way a workspace package would.
-import { listRoomIds, loadState, dropCachedState, deleteRoom, removeFromEmailIndex, readSideFile } from "../../src/storage";
+import { listRoomIds, loadState, dropCachedState, deleteRoom, removeFromEmailIndex, readSideFile, writeSideFile, roomExists, useS3, s3, photoKey, videoKey, puzzleImageKey, localPhotoPath, localVideoPath, localPuzzlePath } from "../../src/storage";
 import { buildAdminPage, type AdminRoomSummary } from "../../src/admin-page";
 import { funnelReport } from "../../src/funnel";
 import { buildAnalyticsPage } from "../../src/analytics-page";
@@ -46,6 +46,29 @@ const ADMIN_SECRET = Bun.env.ADMIN_SECRET || "";
 
 function checkSecret(url: URL): boolean {
   return !!ADMIN_SECRET && url.searchParams.get("secret") === ADMIN_SECRET;
+}
+
+// Copies a room's photos, videos and current puzzle picture next to its state
+// backup before "Delete selected" erases them. Throws if a copy fails, so the
+// room is not deleted without its backup.
+async function backupRoomMedia(roomId: string, state: any, prefix: string): Promise<void> {
+  const items: { key: string; local: string; name: string }[] = [];
+  for (const who of ["mark", "nikita"] as PersonKey[]) {
+    items.push({ key: photoKey(roomId, who), local: localPhotoPath(roomId, who), name: "photo-" + who });
+    items.push({ key: videoKey(roomId, who), local: localVideoPath(roomId, who), name: "video-" + who });
+  }
+  if (state && state.puzzleCurrentId) items.push({ key: puzzleImageKey(roomId, state.puzzleCurrentId), local: localPuzzlePath(roomId, state.puzzleCurrentId), name: "puzzle-" + state.puzzleCurrentId });
+  for (const it of items) {
+    if (useS3 && s3) {
+      const f = s3.file(it.key);
+      if (!(await f.exists())) continue;
+      await s3.file(prefix + "/" + it.name).write(await f.arrayBuffer());
+    } else {
+      const f = Bun.file(it.local);
+      if (!(await f.exists())) continue;
+      await Bun.write("./local-" + (prefix + "/" + it.name).replace(/[\\/]/g, "-"), await f.arrayBuffer());
+    }
+  }
 }
 
 // Rooms and Analytics both need a summary of every room. Reading them one at a
@@ -252,6 +275,56 @@ Bun.serve({
         await deleteRoom(targetRoomId);
       }
       return Response.redirect(url.origin + "/rooms?secret=" + encodeURIComponent(url.searchParams.get("secret") || ""), 303);
+    }
+
+    // Delete selected: several rooms at once from the Rooms page. The page
+    // sends the room ids plus how many the admin confirmed; if those don't
+    // match, nothing is deleted. Each room's state (and any photo, video or
+    // puzzle picture) is copied to backups/deleted-rooms/<day>/<id>/ first;
+    // if that copy fails, the room is left alone. The original room is never
+    // deleted from here.
+    if (req.method === "POST" && url.pathname === "/delete-selected") {
+      if (!checkSecret(url)) return new Response("Not found", { status: 404 });
+      let ids: string[] = [];
+      let expected = -1;
+      try {
+        const body = await req.formData();
+        ids = body.getAll("roomId").map((v) => String(v).trim());
+        expected = Number(body.get("count"));
+      } catch {}
+      const unique = [...new Set(ids)];
+      let deleted = 0, skipped = 0, failed = 0;
+      if (unique.length > 0 && unique.length <= 500 && expected === unique.length && unique.length === ids.length) {
+        const day = new Date().toISOString().slice(0, 10);
+        for (const id of unique) {
+          if (!id || !/^[a-z0-9_-]{1,60}$/i.test(id)) { skipped++; continue; }
+          try {
+            if (!(await roomExists(id))) { skipped++; continue; }
+            dropCachedState(id);
+            const cur = await loadState(id);
+            const prefix = "backups/deleted-rooms/" + day + "/" + id;
+            await writeSideFile(prefix + "/state.json", JSON.stringify(cur));
+            await backupRoomMedia(id, cur, prefix);
+            if (cur.people) {
+              for (const key of Object.keys(cur.people) as PersonKey[]) {
+                const hash = cur.people[key]?.emailHash;
+                if (hash) removeFromEmailIndex(hash, id, key).catch(() => {});
+              }
+            }
+            await deleteRoom(id);
+            deleted++;
+            console.log("[admin] deleted room " + id + " (delete selected, backup " + prefix + ")");
+          } catch (err) {
+            failed++;
+            console.error("[admin] delete selected: room " + id + " not deleted", err);
+          }
+        }
+        console.log("[admin] delete selected: " + deleted + " deleted, " + skipped + " skipped, " + failed + " failed");
+      } else {
+        console.log("[admin] delete selected: refused (got " + ids.length + " ids, " + unique.length + " unique, count " + expected + ")");
+      }
+      summaryCache = null;
+      return Response.redirect(url.origin + "/rooms?secret=" + encodeURIComponent(url.searchParams.get("secret") || "") + "&msg=bulk_" + deleted + "_" + skipped + "_" + failed, 303);
     }
 
     // Ends a room without erasing it: both people see "this room has ended".

@@ -111,8 +111,21 @@ export function funnelHtml(rooms: AdminRoomSummary[]): string {
   <p class="sub" style="margin-top:10px">${waiting.length} room${waiting.length === 1 ? " is" : "s are"} waiting for a partner; ${oldWaiting.length} for over 24 hours, and ${reachable} of those can still get a notification. Excludes the original room and Make a friend matches.</p>`;
 }
 
+// "Delete selected" result, sent back as bulk_<deleted>_<skipped>_<failed>.
+function bulkNotice(notice: string): string {
+  const m = /^bulk_(\d+)_(\d+)_(\d+)$/.exec(notice || "");
+  if (!m) return "";
+  const [d, s, f] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (d === 0 && s === 0 && f === 0) return "Nothing was deleted (the selection didn't match). Please select the rooms again.";
+  let t = "Deleted " + d + " room" + (d === 1 ? "" : "s") + ". Each was backed up first (storage: backups/deleted-rooms/).";
+  if (s) t += " " + s + " skipped (already gone, or the original room).";
+  if (f) t += " " + f + " not deleted because the backup or delete failed; check the logs.";
+  return t;
+}
+
 export function buildAdminPage(rooms: AdminRoomSummary[], secret: string, notice = ""): string {
-  const noticeHtml = notice && NOTICES[notice] ? `<p class="notice">${adminEsc(NOTICES[notice])}</p>` : "";
+  const bulkText = bulkNotice(notice);
+  const noticeHtml = bulkText ? `<p class="notice">${adminEsc(bulkText)}</p>` : notice && NOTICES[notice] ? `<p class="notice">${adminEsc(NOTICES[notice])}</p>` : "";
   const secretQS = "secret=" + encodeURIComponent(secret);
   const rows = rooms
     .map((r) => {
@@ -225,7 +238,10 @@ export function buildAdminPage(rooms: AdminRoomSummary[], secret: string, notice
             <button type="submit" class="remind-btn">Set ${adminEsc(p.name)}\u2019s city</button>
           </form>`).join("")
         : "";
-      const action = remind + renameBtn + nhieBtn + locBtns + closeBtn + (r.roomId
+      const pickBox = r.roomId
+        ? `<label class="pick"><input type="checkbox" class="pick-box" value="${adminEsc(r.roomId)}" data-no="${r.roomNo || ""}" data-both="${bothIn ? 1 : 0}"> Select</label>`
+        : "";
+      const action = pickBox + remind + renameBtn + nhieBtn + locBtns + closeBtn + (r.roomId
         ? `<form method="POST" action="/delete-room?${secretQS}" onsubmit="return confirm('Delete room ${adminEsc(r.roomId)}? This permanently erases its answers, comments, and photos. This cannot be undone.');">
             <input type="hidden" name="roomId" value="${adminEsc(r.roomId)}">
             <button type="submit" class="del-btn">Delete</button>
@@ -307,6 +323,14 @@ ${ADMIN_HEAD}
   th.sortable { cursor:pointer; user-select:none; white-space:nowrap; }
   th.sortable:hover { color:var(--ink); }
   th.sortable .arrow { display:inline-block; width:1em; color:var(--accent); }
+  .bulk { position:sticky; top:0; z-index:5; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:0 0 14px; font-size:0.85rem; }
+  .bulk textarea { width:100%; min-height:44px; margin:6px 0; font-family:inherit; font-size:0.85rem; border:1px solid var(--line); border-radius:8px; padding:6px 8px; background:var(--bg); color:var(--ink); }
+  .bulk .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .bulk #pick-count { font-weight:700; margin-right:auto; }
+  .bulk #pick-msg { margin:6px 0 0; color:var(--ink-soft); }
+  .bulk #bulk-del:disabled { opacity:0.4; cursor:default; }
+  label.pick { display:block; margin-bottom:6px; font-size:0.78rem; color:var(--ink-soft); white-space:nowrap; cursor:pointer; }
+  tr.picked td { background:rgba(179,68,47,0.08); }
 ${ADMIN_THEME_CSS}
 </style>
 </head>
@@ -331,6 +355,18 @@ ${ADMIN_THEME_CSS}
   <p class="sub">${unset} room${unset === 1 ? "" : "s"} where nobody finished setup ${unset === 1 ? "is" : "are"} hidden. <a href="#" onclick="document.body.classList.toggle('show-unset'); this.textContent = document.body.classList.contains('show-unset') ? 'Hide them' : 'Show them'; return false;">Show them</a></p>`
       : "";
   })()}
+  <form class="bulk" id="bulk-form" method="POST" action="/delete-selected?${secretQS}">
+    <div><b>Select by room number</b> <span class="muted">(paste numbers like #23 #25 #30)</span></div>
+    <textarea id="pick-nums" placeholder="#23 #25 #30"></textarea>
+    <div class="row">
+      <span id="pick-count">0 selected</span>
+      <button type="button" class="remind-btn" id="pick-go">Select these</button>
+      <button type="button" class="del-btn" id="pick-clear">Clear</button>
+      <button type="submit" class="del-btn" id="bulk-del" disabled>Delete selected</button>
+    </div>
+    <p id="pick-msg"></p>
+    <input type="hidden" name="count" value="0">
+  </form>
   <div class="tblwrap"><table>
     <thead><tr><th class="sortable" data-type="num">Room</th><th class="sortable" data-type="num">Status</th><th class="sortable" data-type="num">Created</th><th class="sortable" data-type="text">People</th><th class="sortable" data-type="text">Where</th><th class="sortable" data-type="num">Last active</th><th class="sortable" data-type="num">Days answered</th><th class="sortable" data-type="num">Push subs</th><th></th></tr></thead>
     <tbody id="rooms-body">${rows}</tbody>
@@ -383,6 +419,71 @@ ${ADMIN_THEME_CSS}
         })(k);
       }
       if (cur.col >= 0) apply();
+    })();
+    // Delete selected: tick rooms (or paste room numbers), then one confirm
+    // that names how many rooms will go. The server backs each one up first.
+    (function () {
+      var form = document.getElementById("bulk-form");
+      if (!form) return;
+      var boxes = Array.prototype.slice.call(document.querySelectorAll("input.pick-box"));
+      var countEl = document.getElementById("pick-count");
+      var delBtn = document.getElementById("bulk-del");
+      var msg = document.getElementById("pick-msg");
+      function picked() { return boxes.filter(function (b) { return b.checked; }); }
+      function update() {
+        var p = picked();
+        countEl.textContent = p.length + " selected";
+        delBtn.disabled = p.length === 0;
+        delBtn.textContent = p.length ? "Delete " + p.length + " selected" : "Delete selected";
+        for (var i = 0; i < boxes.length; i++) {
+          var tr = boxes[i].closest("tr");
+          if (tr) tr.classList.toggle("picked", boxes[i].checked);
+        }
+      }
+      for (var i = 0; i < boxes.length; i++) boxes[i].addEventListener("change", update);
+      document.getElementById("pick-go").addEventListener("click", function () {
+        var nums = (document.getElementById("pick-nums").value.match(/\\d+/g) || []);
+        var seen = {}, missing = [], both = [], n = 0;
+        for (var j = 0; j < nums.length; j++) {
+          var no = String(Number(nums[j]));
+          if (seen[no]) continue;
+          seen[no] = 1;
+          var hit = boxes.filter(function (b) { return b.getAttribute("data-no") === no; });
+          if (!hit.length) { missing.push("#" + no); continue; }
+          for (var h = 0; h < hit.length; h++) {
+            if (!hit[h].checked) { hit[h].checked = true; n++; }
+            if (hit[h].getAttribute("data-both") === "1") both.push("#" + no);
+          }
+        }
+        update();
+        var t = "Selected " + n + " room" + (n === 1 ? "" : "s") + " from the list.";
+        if (missing.length) t += " Not found: " + missing.join(", ") + ".";
+        if (both.length) t += " Both people are in: " + both.join(", ") + ". Untick them if you want to keep them.";
+        msg.textContent = t;
+      });
+      document.getElementById("pick-clear").addEventListener("click", function () {
+        for (var i = 0; i < boxes.length; i++) boxes[i].checked = false;
+        msg.textContent = "";
+        update();
+      });
+      form.addEventListener("submit", function (e) {
+        var p = picked();
+        if (!p.length) { e.preventDefault(); return; }
+        var list = p.map(function (b) { return b.getAttribute("data-no") ? "#" + b.getAttribute("data-no") : b.value; });
+        var ok = confirm("Delete " + p.length + " room" + (p.length === 1 ? "" : "s") + "?\\n\\nEach room is backed up first, then its answers, comments and photos are erased. This cannot be undone.\\n\\n" + list.join(", "));
+        if (!ok) { e.preventDefault(); return; }
+        var old = form.querySelectorAll("input[name=roomId]");
+        for (var i = 0; i < old.length; i++) old[i].remove();
+        for (var k = 0; k < p.length; k++) {
+          var inp = document.createElement("input");
+          inp.type = "hidden"; inp.name = "roomId"; inp.value = p[k].value;
+          form.appendChild(inp);
+        }
+        form.elements.count.value = String(p.length);
+        delBtn.disabled = true;
+        delBtn.textContent = "Deleting " + p.length + "\u2026";
+      });
+      update();
     })();
     // Show creation times in this device's own time zone.
     var els = document.querySelectorAll(".local-time");

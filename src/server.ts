@@ -3339,6 +3339,9 @@ function localHour(tz: string | undefined): number {
 // and starts again once they answer.
 const MORNING_IN_SERVER = true;
 const MORNING_MAX_UNANSWERED = 5;
+// One morning reminder per phone, even when someone is in several rooms
+// (kept in memory; a restart at worst allows one extra).
+const morningByPhone = new Map<string, number>();
 async function morningReminderSweep(): Promise<void> {
   if (!MORNING_IN_SERVER || !anyPushConfigured) return;
   try {
@@ -3363,6 +3366,10 @@ async function morningReminderSweep(): Promise<void> {
         const lastAns = days.length ? days[days.length - 1] : "";
         const streak = mr.since === lastAns ? (mr.count || 0) : 0;
         if (streak >= MORNING_MAX_UNANSWERED) continue;
+        const phone = String((sub as any).token || (sub as any).endpoint || "");
+        const lastPhone = morningByPhone.get(phone) || 0;
+        if (phone && Date.now() - lastPhone < 20 * 60 * 60 * 1000) continue;
+        if (phone) morningByPhone.set(phone, Date.now());
         const other: PersonKey = who === "mark" ? "nikita" : "mark";
         const otherName = String(ppl[other].name || "").trim().split(/\s+/)[0] || "Your partner";
         const otherAnswered = !!(a[other] && a[other].text);

@@ -41,6 +41,7 @@ import { currentWeather } from "./weather";
 import { topLocalStory } from "./localnews";
 import { newRound } from "./nhie";
 import { topSongs, previewClip } from "./music";
+import { themeSongsForRoom } from "./themesong";
 import { topMovies } from "./movies";
 import { PUZZLE_TOTAL, puzzleTotal, puzzleUnlockedCount, json, isValidEmail, readJson, sendEmail, todayKeyPT, todayKeyFor, guessMatches, advanceQueue, forClient, hashEmail, unansweredCount, isSoloRoom, effectiveLocation, effectiveTz, normalizeInstagramHandle } from "./util";
 import { APP_STORE_BADGE_B64 } from "./badge";
@@ -1851,6 +1852,13 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
     // API key required. Country-level, not city-level (see music.ts for
     // why) — `limit` lets the client ask for the full top-5 at once rather
     // than needing a second round trip when someone expands the list.
+    // Each person's "song for today" from Alba (see themesong.ts). Off unless
+    // the room is listed in ALBA_SONG_ROOMS; then { songs: null }.
+    if (req.method === "GET" && restPath === "/api/theme-song") {
+      if (!rateLimit("theme-song:" + clientIp(req, server), 240, HOUR)) return json({ error: "rate_limited" }, { status: 429 });
+      return json({ songs: await themeSongsForRoom(roomId) });
+    }
+
     if (req.method === "GET" && restPath === "/api/music") {
       const state = await loadState(roomId);
       const today = todayKeyFor(state);

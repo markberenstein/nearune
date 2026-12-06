@@ -157,6 +157,10 @@ export type State = {
   status: Partial<Record<PersonKey, { text: string; at: string }>>;
   comments: Record<string, Comment[]>;
   people?: Partial<Record<PersonKey, PersonProfile>>;
+  // Each person's "song for today" from Alba (see themesong.ts): one per local
+  // day, so both people see the same song. history holds the last few titles
+  // (server only) so Alba doesn't repeat itself.
+  themeSongs?: Partial<Record<PersonKey, ThemeSong>>;
   // email is kept ONLY while the sign-up is unconfirmed (so the admin can send
   // a reminder); it is deleted with the whole entry when they confirm, and
   // stripped after 7 days. reminders/remindedAt cap how often we nudge.
@@ -271,3 +275,17 @@ export type State = {
 export function isPerson(v: unknown): v is PersonKey {
   return v === "mark" || v === "nikita";
 }
+
+// One person's song for the day, picked by Alba (see themesong.ts).
+export type ThemeSong = {
+  day: string;
+  title: string;
+  artist: string;
+  reason: string;
+  lang: string;
+  artworkUrl: string | null;
+  previewUrl: string | null;
+  appleMusicUrl: string | null;
+  spotifyUrl: string | null;
+  history: { title: string; artist: string }[];
+};

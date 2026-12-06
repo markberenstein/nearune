@@ -172,6 +172,9 @@ const RAW = String.raw`<!doctype html>
   body.weather-active .cdt,
   body.weather-active .news-line,
   body.weather-active .music-line,
+  body.weather-active .theme-song-label,
+  body.weather-active .theme-song-reason,
+  body.weather-active .theme-song-alba a,
   body.weather-active .movie-line,
   body.weather-active .chart-list .chart-rank,
   body.weather-active .chart-list .chart-title,
@@ -586,6 +589,15 @@ const RAW = String.raw`<!doctype html>
   /* SANDBOX EXPERIMENT: the music/movies chart lines — same muted,
      centered treatment as .news-line, with a small inline play button for
      the #1 song/trailer preview clip and an "expand to top 5" toggle. */
+  .theme-song { margin: 4px 8px 10px; padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22); }
+  .theme-song-row { display: flex; align-items: center; gap: 12px; }
+  .theme-song-art { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex: none; }
+  .theme-song-text { flex: 1; min-width: 0; }
+  .theme-song-label { margin: 0 0 2px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; color: var(--ink-soft); }
+  .theme-song .theme-song-line { text-align: left; padding: 0; }
+  .theme-song-reason { margin: 8px 0 0; font-size: 0.95rem; color: var(--ink); }
+  .theme-song-alba { margin: 8px 0 0; font-size: 0.8rem; }
+  .theme-song-alba a { color: var(--ink-soft); }
   .music-line, .movie-line { text-align: center; font-size: 0.95rem; color: var(--ink-soft); padding: 2px 8px; margin: 0; text-wrap: balance; }
   .music-link, .movie-link { color: var(--accent); text-decoration: underline; }
   .chart-play-btn { background: none; border: none; color: inherit; opacity: 0.7; cursor: pointer; padding: 0 2px; line-height: 1; font-size: 0.92rem; vertical-align: middle; }
@@ -1859,6 +1871,8 @@ const RAW = String.raw`<!doctype html>
   // fetch already returns the full top 5, so expanding the list is just a
   // UI toggle (musicExpanded/moviesExpanded below), no extra round trip.
   var musicByPerson = { mark: null, nikita: null };
+  // Each person's "song for today" from Alba (see themesong.ts); null when off for this room.
+  var themeSongs = null;
   var moviesByPerson = { mark: null, nikita: null };
   var musicExpanded = false;
   var moviesExpanded = false;
@@ -4278,7 +4292,7 @@ const RAW = String.raw`<!doctype html>
           // Their weather / Local Feel were never fetched while the invite
           // screen was showing — load them now instead of waiting for the
           // next scheduled refresh.
-          loadWeather(); loadNews(); loadHolidays(); loadMusic(); loadMovies();
+          loadWeather(); loadNews(); loadHolidays(); loadMusic(); loadThemeSong(); loadMovies();
         })
         .catch(function () { regBusy = false; regError = t("Something went wrong — try again."); renderApp(); });
     });
@@ -5665,7 +5679,7 @@ const RAW = String.raw`<!doctype html>
     var k = me ? viewerKey + "|" + (me.location || "") + "|" + (me.travelLocation || "") : "";
     if (!k || k === soloFeedKey) return;
     soloFeedKey = k;
-    loadWeather(); loadNews(); loadHolidays(); loadMusic(); loadMovies();
+    loadWeather(); loadNews(); loadHolidays(); loadMusic(); loadThemeSong(); loadMovies();
   }
   // SOLO START: until the partner joins, a confirmed person can still
   // answer today's question on their own. Their answers are saved under the
@@ -6196,7 +6210,7 @@ const RAW = String.raw`<!doctype html>
       if (!everAnswered) app.appendChild(sampleAnswerCard());
     }
     // Local Feel collapsed to one line while solo; tap to open.
-    var feedBlocks = [newsLineBlock(), musicLineBlock(), moviesLineBlock()].filter(Boolean);
+    var feedBlocks = [themeSongBlock(), newsLineBlock(), musicLineBlock(), moviesLineBlock()].filter(Boolean);
     if (feedBlocks.length) {
       var feedToggle = h("button", { class: "journal-toggle" + (soloFeedOpen ? " open" : ""), html: '<span class="chevron">›</span><span>' + t(soloFeedOpen ? "Hide your city" : "See what's happening in your city") + "</span>" });
       feedToggle.addEventListener("click", function () { soloFeedOpen = !soloFeedOpen; renderApp(); });
@@ -6353,7 +6367,7 @@ const RAW = String.raw`<!doctype html>
       }
 
       if (!otherConfirmedYet) { renderSoloHome(app, otherKey); return; }
-      if (soloFeedKey) { soloFeedKey = ""; loadWeather(); loadNews(); loadHolidays(); loadMusic(); loadMovies(); }
+      if (soloFeedKey) { soloFeedKey = ""; loadWeather(); loadNews(); loadHolidays(); loadMusic(); loadThemeSong(); loadMovies(); }
     }
 
     if (showDeleteConfirm) { app.appendChild(deleteConfirmScreen()); return; }
@@ -6643,6 +6657,7 @@ const RAW = String.raw`<!doctype html>
     loadNews();
     loadHolidays();
     loadMusic();
+    loadThemeSong();
     loadMovies();
   }
 
@@ -6768,6 +6783,39 @@ const RAW = String.raw`<!doctype html>
   // chartExpandList). Same "peek into their world" idea as the weather
   // badge and news line. Returns null when there's no chart data yet for
   // the partner's location.
+  // Song for today: the song Alba picked for the other person's morning
+  // (yours, when you're on your own) — same "peek into their world" idea as
+  // the weather and charts. Album art pinches to zoom like every photo here;
+  // the reason shows in the reader's language too, like answers do.
+  function themeSongBlock() {
+    var key = worldKey();
+    var s = themeSongs && key ? themeSongs[key] : null;
+    if (!s || !s.title) return null;
+    var shownName = worldLabel(key);
+    var wrap = h("div", { class: "theme-song" });
+    var row = h("div", { class: "theme-song-row" });
+    if (s.artworkUrl) row.appendChild(h("img", { class: "theme-song-art zoomable", src: s.artworkUrl, alt: s.title, loading: "lazy" }));
+    var col = h("div", { class: "theme-song-text" });
+    col.appendChild(h("p", { class: "theme-song-label", text: soloMode() ? t("🎧 Your song for today") : tTemplate("🎧 {name}'s song for today", { name: shownName }) }));
+    var line = h("p", { class: "music-line theme-song-line" });
+    line.appendChild(
+      h("a", { class: "music-link", href: "https://www.youtube.com/results?search_query=" + encodeURIComponent(s.artist + " - " + s.title + " official audio"), target: "_blank", rel: "noopener noreferrer", text: s.title + " — " + s.artist })
+    );
+    var playBtn = chartPlayButton(s.previewUrl, "Play " + s.title, "audio");
+    if (playBtn) { line.appendChild(document.createTextNode(" ")); line.appendChild(playBtn); }
+    col.appendChild(line);
+    row.appendChild(col);
+    wrap.appendChild(row);
+    if (s.reason) {
+      wrap.appendChild(h("p", { class: "theme-song-reason", text: s.reason }));
+      var readerLang = soloMode() ? langCodeFor(viewerKey) : langCodeFor(otherKeyOf(key));
+      wrap.appendChild(translateBlock(s.reason, readerLang, s.lang || langCodeFor(key), soloMode() ? null : key, false));
+    }
+    wrap.appendChild(h("p", { class: "theme-song-alba" }, [
+      h("a", { href: "https://alba.nearune.ai", target: "_blank", rel: "noopener noreferrer", text: t("Get a song picked for your own day in Alba") }),
+    ]));
+    return wrap;
+  }
   function musicLineBlock() {
     var chart = currentPartnerMusic();
     if (!chart || !chart.length) return null;
@@ -9149,6 +9197,7 @@ const RAW = String.raw`<!doctype html>
     loadNews();
     loadHolidays();
     loadMusic();
+    loadThemeSong();
     loadMovies();
     // Pre-fetch the VAPID key and pre-register the service worker now,
     // neither of which needs a user gesture, so a later tap on "Enable
@@ -9250,6 +9299,19 @@ const RAW = String.raw`<!doctype html>
     }
     backgroundRender();
   }
+  // Song for today (see themesong.ts) — the server saves one per person per
+  // day, so this only asks Alba on the first visit of their morning.
+  async function loadThemeSong() {
+    if (!viewerKey) return;
+    try {
+      var res = await fetch(RP + "/api/theme-song");
+      var data = await res.json();
+      themeSongs = (data && data.songs) || null;
+    } catch (e) {
+      return;
+    }
+    backgroundRender();
+  }
   async function loadMovies() {
     if (!viewerKey) return;
     try {
@@ -9262,7 +9324,7 @@ const RAW = String.raw`<!doctype html>
     backgroundRender();
   }
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible") { lastNativeBadgeSync = 0; syncAppBadge(); loadWeather(); loadNews(); loadHolidays(); loadMusic(); loadMovies(); }
+    if (document.visibilityState === "visible") { lastNativeBadgeSync = 0; syncAppBadge(); loadWeather(); loadNews(); loadHolidays(); loadMusic(); loadThemeSong(); loadMovies(); }
   });
   // Picks dark or pale text, whichever reads better against BOTH ends of the
   // sky gradient (WCAG contrast), instead of assuming day = dark, night = pale.
@@ -9718,6 +9780,7 @@ export function buildPrivacyPage() {
       <li><strong>Weather (Apple WeatherKit):</strong> your registered or travel city is used to look up local weather.</li>
       <li><strong>Local stories (Google News):</strong> your city name is used to find a light local news story.</li>
       <li><strong>Popular songs and movies (Deezer and Apple charts):</strong> only the country is used.</li>
+      <li><strong>Song for today (Alba, our sister app at alba.nearune.ai):</strong> your city's approximate location (rounded to about 1 km), your language, your date and time zone, and the titles of your last few songs are sent to Alba's song engine to pick your daily song. No names, answers or photos are sent. Alba uses Anthropic's API and Apple's music catalog to pick and check the song, and does not keep this information.</li>
       <li><strong>Safety screening and place recognition (Anthropic, maker of Claude):</strong> photos and comments you share, and puzzle pictures with their questions and answers, are sent to Anthropic's API to be checked automatically for inappropriate content before they are saved. A puzzle picture with no location may also be sent to suggest where it was taken. Anthropic processes this to return a result; we don't use it for advertising.</li>
       <li><strong>Hosting (Railway):</strong> the service runs on Railway's cloud infrastructure, where room data is stored.</li>
       <li><strong>Notifications (Apple Push Notification service on iPhone, Google Firebase Cloud Messaging on Android):</strong> a device token is used to deliver reminders and room updates if you turn them on.</li>

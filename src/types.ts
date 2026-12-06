@@ -270,6 +270,9 @@ export type State = {
   // "everyday", the room's normal set.
   depthChanges?: { from: string; level: "light" | "everyday" | "deep"; by: PersonKey; at: string }[];
   pushLastMorningKey?: string;
+  // Morning reminder per person: the room-day last reminded, the answer day
+  // it counted from, and how many reminders in a row since that answer.
+  morningRemind?: Partial<Record<PersonKey, { day: string; since: string; count: number }>>;
 };
 
 export function isPerson(v: unknown): v is PersonKey {

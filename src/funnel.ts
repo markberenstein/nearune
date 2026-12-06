@@ -28,6 +28,7 @@ export const FUNNEL_STEPS: { key: string; label: string; group: string }[] = [
   { key: "partner_joined", label: "Partner / match joined", group: "Invites" },
   { key: "notif_asked", label: "Asked to turn on notifications", group: "Notifications" },
   { key: "notif_allowed", label: "Turned notifications on", group: "Notifications" },
+  { key: "notif_carried", label: "Notifications carried over from another room", group: "Notifications" },
   { key: "notif_declined", label: "Said Not now", group: "Notifications" },
   { key: "notif_blocked", label: "Blocked in phone settings", group: "Notifications" },
   { key: "answered", label: "Answered a question", group: "Using Nearune" },

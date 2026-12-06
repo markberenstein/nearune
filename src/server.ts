@@ -1331,6 +1331,10 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const given = req.headers.get("x-cron-secret") || "";
       if (!secret || given !== secret) return json({ error: "forbidden" }, { status: 403 });
       if (!anyPushConfigured) return json({ ok: true, sent: 0, note: "push not configured" });
+      // The morning reminder now goes out from morningReminderSweep() at 9 AM
+      // each person's own time. This once-a-day call (5 PM Pacific for
+      // everyone) is kept answering so the outside scheduler doesn't fail.
+      if (MORNING_IN_SERVER) return json({ ok: true, sent: 0, note: "morning reminder runs in the server at 9 AM each person's time" });
       const ids = await listRoomIds();
       let sent = 0;
       for (const id of ids) {
@@ -1506,12 +1510,15 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
             const answered = !!(a && a[other] && a[other]!.text);
             const sub = state.pushSubs[other];
             if (answered || !sub) continue;
+            // Opens this room (not whichever room the app was last on), and
+            // the tag is per room so two rooms' alerts don't replace each other.
             sendPush(sub, {
               title: answererName + " answered today's question",
               body: "Your turn on Nearune.",
               badge: count,
-              tag: "partner-answered",
-            })
+              tag: "partner-answered-" + roomId,
+              url: "/r/" + roomId + "/",
+            } as any)
               .then((res) => {
                 if (res.gone) {
                   saveState(roomId, (s) => {
@@ -3324,6 +3331,64 @@ function inviteSentAt(f: any, inv: any): number {
 function localHour(tz: string | undefined): number {
   try { return Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz || "America/Los_Angeles" }).format(new Date())); } catch { return 12; }
 }
+// Morning reminder (Dec 6): at 9 AM each person's own time (any time until
+// 9 PM if the server was down at 9), one push per person per room-day when
+// they haven't answered today's question yet. Names the other person, opens
+// that room, and has a per-room tag so several rooms don't collapse into
+// one alert. Stops after 5 reminders in a row with no answer from them,
+// and starts again once they answer.
+const MORNING_IN_SERVER = true;
+const MORNING_MAX_UNANSWERED = 5;
+async function morningReminderSweep(): Promise<void> {
+  if (!MORNING_IN_SERVER || !anyPushConfigured) return;
+  try {
+    for (const id of await listRoomIds()) {
+      let st: any;
+      try { st = await loadState(id); } catch { continue; }
+      if (!st || st.closed || st.friendWaiting || !st.pushSubs) continue;
+      const ppl: any = st.people || {};
+      if (!(ppl.mark && ppl.mark.confirmed && ppl.nikita && ppl.nikita.confirmed)) continue;
+      const today = todayKeyFor(st);
+      const a = (st.answers && st.answers[today]) || {};
+      for (const who of ["mark", "nikita"] as PersonKey[]) {
+        const sub = st.pushSubs[who];
+        if (!sub) continue;
+        const mr = (st.morningRemind && st.morningRemind[who]) || {};
+        if (mr.day === today) continue;
+        if (a[who] && a[who].text) continue;
+        const h = localHour(effectiveTz(ppl[who], today));
+        if (h < 9 || h >= 21) continue;
+        // Count reminders since this person's last answer in this room.
+        const days = Object.keys(st.answers || {}).filter((d) => st.answers[d] && st.answers[d][who] && st.answers[d][who].text).sort();
+        const lastAns = days.length ? days[days.length - 1] : "";
+        const streak = mr.since === lastAns ? (mr.count || 0) : 0;
+        if (streak >= MORNING_MAX_UNANSWERED) continue;
+        const other: PersonKey = who === "mark" ? "nikita" : "mark";
+        const otherName = String(ppl[other].name || "").trim().split(/\s+/)[0] || "Your partner";
+        const otherAnswered = !!(a[other] && a[other].text);
+        const neverAnswered = !lastAns;
+        const title = otherAnswered
+          ? otherName + " answered today's question"
+          : st.origin === "friend" && neverAnswered
+          ? otherName + " is waiting to hear from you"
+          : "Today's question with " + otherName + " is up";
+        const body = otherAnswered ? "Answer yours to see what they said." : "It takes a minute. Tap to answer.";
+        const res = await sendPush(sub, { title, body, badge: unansweredCount(st, today), tag: "morning-" + id, url: "/r/" + id + "/" } as any);
+        await saveState(id, (s: any) => {
+          if (res.gone) { if (s.pushSubs) delete s.pushSubs[who]; return; }
+          if (!s.morningRemind) s.morningRemind = {};
+          s.morningRemind[who] = { day: today, since: lastAns, count: streak + 1 };
+        });
+        console.log("[morning] room=" + id + " who=" + who + " " + (res.ok ? "sent" : res.gone ? "gone" : "failed") + " n=" + (streak + 1));
+      }
+    }
+  } catch (err) {
+    console.error("[morning] failed", err);
+  }
+}
+setTimeout(morningReminderSweep, 5 * 60 * 1000);
+setInterval(morningReminderSweep, 15 * 60 * 1000);
+
 async function inviteSweep(): Promise<void> {
   try {
     const now = Date.now();

@@ -1978,6 +1978,9 @@ const RAW = String.raw`<!doctype html>
   // worker) in between is enough to make it silently refuse with no prompt
   // and no visible error at all.
   var vapidKeyCache = null;
+  // True while carryPush() quietly checks whether this phone already allowed
+  // notifications, so the "Want a daily reminder?" question doesn't flash up.
+  var pushCarrying = false;
   var swRegistrationCache = null;
   try { if (localStorage.getItem(PUSH_LS_KEY) === "on") pushState = "on"; } catch (e) {}
 
@@ -6362,7 +6365,7 @@ const RAW = String.raw`<!doctype html>
       // isPushPromptDismissed() is set the first time this is answered,
       // either way, so it never shows again to THIS person; the persistent
       // pushToggleRow link further down stays as the ongoing way back in.
-      if (pushSupported() && pushState === "off" && !isPushPromptDismissed() && !friendFirstPending() && !inviteRevealDay) {
+      if (pushSupported() && pushState === "off" && !pushCarrying && !isPushPromptDismissed() && !friendFirstPending() && !inviteRevealDay) {
         app.appendChild(pushPromptDialog(!otherConfirmedYet)); return;
       }
 
@@ -6597,6 +6600,17 @@ const RAW = String.raw`<!doctype html>
     if (ofl) wrap.appendChild(h("p", { class: "puzzle-guess-note", style: "margin:0 0 8px;" + (oneFriendArrived ? "font-weight:700;" : ""), text: ofl }));
     var qc = questionCard(true);
     if (qc) { qc.style.margin = "0"; qc.style.padding = "0"; qc.style.border = "0"; qc.style.boxShadow = "none"; qc.style.background = "transparent"; wrap.appendChild(qc); }
+    // The usual "turn on notifications" question waits until after the first
+    // answer here, so someone who leaves without answering could never be
+    // reached. Offer it in the card instead, without getting in the way.
+    if (pushSupported() && pushState !== "on") {
+      var nb = h("button", { class: "puzzle-upload-btn", type: "button", text: pushState === "busy" ? t("Working…") : tTemplate("Let me know when {name} answers", { name: name }) });
+      nb.style.marginTop = "10px";
+      nb.disabled = pushState === "busy";
+      nb.addEventListener("click", function () { nrTrack("notif_asked"); dismissPushPrompt(); enablePush(); });
+      wrap.appendChild(nb);
+      if (pushError) wrap.appendChild(h("p", { class: "puzzle-guess-note", style: "margin:6px 0 0;", text: pushError }));
+    }
     return wrap;
   }
 
@@ -8545,9 +8559,12 @@ const RAW = String.raw`<!doctype html>
     }
   }
 
-  async function enablePush() {
+  // quiet: called on its own (not from a tap) for a phone that already
+  // allowed notifications in another room. It never shows the phone's
+  // permission question and never shows an error.
+  async function enablePush(quiet) {
     if (!pushSupported() || !viewerKey) return;
-    pushState = "busy"; pushError = ""; renderApp();
+    if (!quiet) { pushState = "busy"; pushError = ""; renderApp(); }
     if (isNativeApp()) {
       try {
         var PN = window.Capacitor.Plugins.PushNotifications;
@@ -8555,8 +8572,9 @@ const RAW = String.raw`<!doctype html>
         if (nativePlatform() === "android") {
           try { await PN.createChannel({ id: "nearune", name: "Nearune", description: "Daily question and partner updates", importance: 4, visibility: 1 }); } catch (e) {}
         }
-        var perm = await PN.requestPermissions();
+        var perm = quiet ? await PN.checkPermissions() : await PN.requestPermissions();
         if (perm.receive !== "granted") {
+          if (quiet) { pushState = "off"; return; }
           nrTrack("notif_blocked");
           pushState = "off";
           pushError = nativePlatform() === "android"
@@ -8587,16 +8605,17 @@ const RAW = String.raw`<!doctype html>
           PN.register();
         });
         pushState = "on";
-        nrTrack("notif_allowed");
+        nrTrack(quiet ? "notif_carried" : "notif_allowed");
         try { localStorage.setItem(PUSH_LS_KEY, "on"); } catch (e) {}
         syncAppBadge();
       } catch (e) {
         pushState = "off";
-        pushError = t("Couldn't enable reminders") + ": " + ((e && e.message) || String(e));
+        if (!quiet) pushError = t("Couldn't enable reminders") + ": " + ((e && e.message) || String(e));
       }
       renderApp();
       return;
     }
+    if (quiet && !(window.Notification && Notification.permission === "granted")) return;
     try {
       var keyStr = vapidKeyCache;
       if (!keyStr) {
@@ -8618,11 +8637,12 @@ const RAW = String.raw`<!doctype html>
         body: JSON.stringify({ who: viewerKey, subscription: sub.toJSON() })
       });
       pushState = "on";
-      nrTrack("notif_allowed");
+      nrTrack(quiet ? "notif_carried" : "notif_allowed");
       try { localStorage.setItem(PUSH_LS_KEY, "on"); } catch (e) {}
       syncAppBadge();
     } catch (e) {
       pushState = "off";
+      if (quiet) { renderApp(); return; }
       // NotAllowedError: permission denied (either just now, or a past
       // denial iOS won't re-prompt for — Settings > Notifications is the
       // only way back in that case). Anything else is a real bug.
@@ -8656,7 +8676,8 @@ const RAW = String.raw`<!doctype html>
       });
     } catch (e) {}
     pushState = "off";
-    try { localStorage.removeItem(PUSH_LS_KEY); } catch (e) {}
+    // "off" (not just removed) so carryPush() never turns it back on by itself.
+    try { localStorage.setItem(PUSH_LS_KEY, "off"); } catch (e) {}
     renderApp();
   }
 
@@ -9190,6 +9211,7 @@ const RAW = String.raw`<!doctype html>
       var cachedW = JSON.parse(localStorage.getItem("nearuneWeather:" + ROOM) || "null");
       if (cachedW && cachedW.w && Date.now() - cachedW.at < 12 * 3600 * 1000) weatherByPerson = cachedW.w;
     } catch (e3) {}
+    carryPush();
     renderApp();
     applyWeatherSky();
     syncAppBadge();
@@ -9206,6 +9228,20 @@ const RAW = String.raw`<!doctype html>
     // returning already-enabled device's service worker registered after a
     // browser restart or PWA reinstall-free update.
     warmPush();
+  }
+
+  // A phone that already allowed Nearune notifications (in another room)
+  // gets this room's reminders too, without being asked again. Before this,
+  // each room had to be turned on by hand, so most new rooms had none.
+  function carryPush() {
+    try {
+      if (pushState === "on" || !viewerKey || !ROOM) return;
+      try { if (localStorage.getItem(PUSH_LS_KEY) === "off") return; } catch (e) {}
+      var me = state && state.people && state.people[viewerKey];
+      if (!me || !me.confirmed) return;
+      pushCarrying = true;
+      Promise.resolve(enablePush(true)).then(function () { pushCarrying = false; renderApp(); }, function () { pushCarrying = false; renderApp(); });
+    } catch (e) { pushCarrying = false; }
   }
 
   // SANDBOX EXPERIMENT: fetches BOTH people's current weather in one call

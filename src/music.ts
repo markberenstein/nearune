@@ -130,9 +130,30 @@ export async function previewClip(title: string, artist: string, ref?: { id: str
 
 // Top `limit` songs (default 5) currently popular in whichever country a
 // free-text location resolves to.
+// Places with no Apple Music chart of their own (Apple answers HTTP 500 or
+// nothing for them, e.g. Sudan) borrow a nearby country's chart, which the
+// room still shows as "Popular near {name}" (Mark, Dec 6).
+const CHART_FALLBACK: Record<string, string> = {
+  sd: "eg", ss: "ke", so: "ke", et: "ke", er: "eg", dj: "eg", ly: "eg", sy: "lb", ye: "sa", ir: "ae", af: "pk", iq: "jo",
+  cu: "mx", ve: "co", ht: "do", kp: "kr", mm: "th", ps: "jo", cd: "ng", cf: "cm", td: "ne", gn: "sn",
+};
 export async function topSongs(location: string, limit = 5, fresh = false): Promise<MusicChart> {
   const country = await resolveCountryCode(location);
   if (!country) return null;
+  const alt = CHART_FALLBACK[country];
+  // Once a listed country's own chart has failed, go straight to the
+  // neighbor's for a day instead of waiting on Apple's retries every time.
+  const skipOwnUntil = noOwnChart.get(country) || 0;
+  if (alt && Date.now() < skipOwnUntil) return topSongsFor(alt, limit, fresh);
+  const own = await topSongsFor(country, limit, fresh);
+  if (own && own.length) return own;
+  if (!alt) return own;
+  noOwnChart.set(country, Date.now() + 24 * 60 * 60 * 1000);
+  return topSongsFor(alt, limit, fresh);
+}
+const noOwnChart = new Map<string, number>();
+
+async function topSongsFor(country: string, limit: number, fresh: boolean): Promise<MusicChart> {
   const cacheKey = country + "|" + limit;
   const cached = chartCache.get(cacheKey);
   if (cached && !fresh) {

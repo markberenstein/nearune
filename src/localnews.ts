@@ -572,6 +572,32 @@ export async function topLocalStory(location: string): Promise<LocalStory> {
       }
     }
   }
+  // US places only, after the big city also came up empty (Mark, Dec 6:
+  // Piqua, Ohio had no story even from Dayton): a light story from anywhere
+  // in the state, shown as "from Ohio". Same safety screens as above.
+  const usSt = usStateOf(q);
+  if (!value && usSt && Bun.env.ANTHROPIC_API_KEY) {
+    const stName = usSt[1];
+    const stTiers: { query: string; strict: boolean | "any" }[] = [
+      { query: '"' + stName + '" (quirky OR unusual OR funny OR heartwarming OR adorable OR "first-ever") ' + SHORT_EXCLUDE + " when:14d", strict: false },
+      { query: '"' + stName + '" (festival OR celebrates OR unveils OR "local favorite" OR tradition) ' + SHORT_EXCLUDE + " when:14d", strict: "any" },
+    ];
+    for (let si = 0; si < stTiers.length && !value; si++) {
+      const raw = await fetchCandidates(stTiers[si].query);
+      let pool = raw.filter((c) => !BAD_HEADLINE.test(c.headline) && !PAYWALLED.test(c.source) && !PAYWALLED.test(c.url) && c.headline.length >= 25 && !alreadySeen(c.headline, seen) && namesPlace(c, stName, false));
+      console.log("[localnews] " + q + " state " + stName + " step " + (si + 1) + ": " + raw.length + " found, " + pool.length + " usable");
+      for (let attempt = 0; attempt < 3 && pool.length; attempt++) {
+        const pick = await pickQuirkiest(stName, pool.map((c) => c.headline + (c.source ? " [" + c.source + "]" : "")), stTiers[si].strict);
+        if (pick === null) break;
+        const cand = pool[pick];
+        const access = await checkArticleAccess(cand.url);
+        if (access === "paywalled") { pool = pool.filter((_, i) => i !== pick); continue; }
+        value = { ...cand, access, near: stName, nearV: 2 };
+        tierNo = 110 + si;
+        break;
+      }
+    }
+  }
   console.log(
     "[localnews] " + q + " (theme=" + theme.name + ", tier=" + (value ? tierNo : 0) + ") -> " +
     (value ? "ok: " + JSON.stringify(value.headline) + " [" + value.source + "]" + (value.near ? " (nearby: " + value.near + ")" : "") : "no on-theme story found")

@@ -19,7 +19,7 @@
 // city. See resolveCountryCode in geo.ts for how a free-text location
 // becomes a chart region.
 
-import { resolveCountryCode } from "./geo";
+import { resolveCountryCode, resolveTimezoneFromLocation } from "./geo";
 
 export type SongEntry = {
   rank: number;
@@ -136,11 +136,20 @@ export async function previewClip(title: string, artist: string, ref?: { id: str
 const CHART_FALLBACK: Record<string, string> = {
   sd: "eg", ss: "ke", so: "ke", et: "ke", er: "eg", dj: "eg", ly: "eg", sy: "lb", ye: "sa", ir: "ae", af: "pk", iq: "jo",
   cu: "mx", ve: "co", ht: "do", kp: "kr", mm: "th", ps: "jo", cd: "ng", cf: "cm", td: "ne", gn: "sn",
+  ls: "za", sz: "za",
 };
+// Any other country with no chart (Mark, Dec 7: Lesotho) borrows a big
+// chart from its part of the world, read off the place's time zone.
+const REGION_CHART: Record<string, string> = { Africa: "za", Asia: "in", Europe: "gb", America: "us", Australia: "au", Pacific: "au", Atlantic: "gb", Indian: "in" };
 export async function topSongs(location: string, limit = 5, fresh = false): Promise<MusicChart> {
   const country = await resolveCountryCode(location);
   if (!country) return null;
-  const alt = CHART_FALLBACK[country];
+  let alt = CHART_FALLBACK[country];
+  if (!alt) {
+    const tz = await resolveTimezoneFromLocation(location).catch(() => null);
+    const reg = tz ? REGION_CHART[tz.split("/")[0]] : undefined;
+    if (reg && reg !== country) alt = reg;
+  }
   // Once a listed country's own chart has failed, go straight to the
   // neighbor's for a day instead of waiting on Apple's retries every time.
   const skipOwnUntil = noOwnChart.get(country) || 0;

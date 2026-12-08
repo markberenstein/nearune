@@ -580,7 +580,8 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         // friend opened the link in Chrome, went and installed the app on
         // their own, and the app had nothing to send them to, so they
         // started a new room instead of joining.
-        if (!bot && sWho) { deferredInvites.set(deferredKey(clientIp(req, server)), { dest, at: Date.now() }); saveDeferredSoon(); }
+        // Opening the link again keeps an answer already held for this same invite.
+        if (!bot && sWho) { const dk0 = deferredKey(clientIp(req, server)); const prev: any = deferredInvites.get(dk0); deferredInvites.set(dk0, { dest, at: Date.now(), ...(prev && prev.dest === dest && prev.ans ? { ans: prev.ans } : {}) } as any); saveDeferredSoon(); }
       } catch {}
       // The inviter's first name is shown on the landing page and in the link
       // preview ("Mark invited you to Nearune").
@@ -664,7 +665,10 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const dest = typeof db?.dest === "string" ? db.dest : "";
       // an invite still to accept, or (after joining in the browser) the room itself with who they are in it
       if (!/^\/r\/[a-z0-9]{1,40}\/\?invite=(mark|nikita)&token=[a-zA-Z0-9-]{6,64}$/.test(dest) && !/^\/r\/[a-z0-9]{1,40}\/\?viewer=(mark|nikita)$/.test(dest)) return json({ ok: false }, { status: 400 });
-      deferredInvites.set(deferredKey(clientIp(req, server)), { dest, at: Date.now() });
+      // The answer they typed on the invite page, so the app can save it after they join.
+      const ansText = typeof db?.ans?.text === "string" ? db.ans.text.trim().slice(0, 2000) : "";
+      const ansKey = typeof db?.ans?.qKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(db.ans.qKey) ? db.ans.qKey : "";
+      deferredInvites.set(deferredKey(clientIp(req, server)), { dest, at: Date.now(), ...(ansText ? { ans: { text: ansText, qKey: ansKey } } : {}) } as any);
       saveDeferredSoon();
       return json({ ok: true });
     }
@@ -684,7 +688,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
             slackPost(":white_check_mark: FIX WORKED: an invited friend installed the app and it opened straight into " + inviter + "'s room (room " + dm[1] + "), instead of a new room.", "fix-worked");
           }).catch(() => {});
         }
-        return json({ dest: hit.dest });
+        return json({ dest: hit.dest, ...((hit as any).ans ? { ans: (hit as any).ans } : {}) });
       }
       return json({ dest: null });
     }

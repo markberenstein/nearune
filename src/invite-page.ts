@@ -46,6 +46,11 @@ export const INVITE_STRINGS = [
   "Your answer",
   "Answer and join",
   "Only {0} will see it.",
+  "Get the app and join",
+  "Answer and get the app",
+  "It opens right into {0}'s room, with your answer.",
+  "It opens right into the room, with your answer.",
+  "Or join in the browser",
 ];
 type Tr = Record<string, string>;
 function T(tr: Tr | undefined, en: string, who?: string): string {
@@ -214,9 +219,10 @@ body{margin:0;background:var(--cream);color:var(--ink);font-family:'Manrope',sys
   ${opts.preview ? previewBlock(opts.preview, who, tr) : ""}
   <a class="accept" id="acceptBtn" href="${dest}" data-web="1">${esc(T(tr, "Accept invite"))}</a>
   <p class="acc-note" id="accNote">${esc(T(tr, "Join right here, no download needed. You can get the app later."))}</p>
+  <a class="web" id="webJoin" href="${dest}" data-web="1" style="display:none">${esc(T(tr, "Or join in the browser"))}</a>
   <p class="safe">&#x1F512; ${esc(opts.inviter ? T(tr, "No password, no phone number, and it's free. Your answers are shared only with {0}. Leave anytime.", who) : T(tr, "No password, no phone number, and it's free. Your answers are shared only with the person who invited you. Leave anytime."))}</p>
-  <p class="get" style="margin-top:18px">${esc(T(tr, "Prefer the app?"))}</p>
-  <div class="badges">
+  <p class="get" id="getHead" style="margin-top:18px">${esc(T(tr, "Prefer the app?"))}</p>
+  <div class="badges" id="badgeRow">
     <a class="badge" href="${esc(appStoreUrl)}" aria-label="Download Nearune on the App Store"><img src="/app-store-badge.png" alt="Download on the App Store"></a>
     <a class="badge2" href="https://play.google.com/store/apps/details?id=com.nearune.app" aria-label="Get Nearune on Google Play"><img src="/google-play-badge.svg" alt="Get it on Google Play"></a>
   </div>
@@ -249,6 +255,31 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
 </script>
 <script>var DEST = ${JSON.stringify(opts.dest).replace(/</g, "\\u003c")};</script>
 <script>
+// App first on phones (Mark, Dec 8): the big button goes to this phone's app
+// store, and joining in the browser is the small link under it. The invite and
+// any answer they typed are held so the app opens straight into the room.
+// Computers keep joining in the browser (there's no app for them).
+(function () {
+  try {
+    var ua = navigator.userAgent || "";
+    var ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    var android = /Android/i.test(ua);
+    if (!ios && !android) return;
+    var acc = document.getElementById("acceptBtn");
+    if (!acc) return;
+    acc.href = ios ? ${JSON.stringify(appStoreUrl).replace(/</g, "\\u003c")} : "https://play.google.com/store/apps/details?id=com.nearune.app";
+    acc.removeAttribute("data-web");
+    acc.textContent = ${JSON.stringify(T(tr, "Get the app and join")).replace(/</g, "\\u003c")};
+    acc.setAttribute("data-answer-label", ${JSON.stringify(T(tr, "Answer and get the app")).replace(/</g, "\\u003c")});
+    var note = document.getElementById("accNote");
+    if (note) note.textContent = ${JSON.stringify(opts.inviter ? T(tr, "It opens right into {0}'s room, with your answer.", who) : T(tr, "It opens right into the room, with your answer.")).replace(/</g, "\\u003c")};
+    var wj = document.getElementById("webJoin"); if (wj) wj.style.display = "inline-block";
+    var gh = document.getElementById("getHead"); if (gh) gh.style.display = "none";
+    var br = document.getElementById("badgeRow"); if (br) br.style.display = "none";
+  } catch (e) {}
+})();
+</script>
+<script>
 // Anonymous funnel: the invited partner opened the invite, and whether they
 // went to the App Store. Random device ID only.
 (function () {
@@ -272,7 +303,7 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
     var accB = document.getElementById("acceptBtn");
     var ANS_KEY = "nearuneInviteAnswer:" + ${JSON.stringify(opts.roomId || "").replace(/</g, "\\u003c")};
     var acceptLabel = accB ? accB.textContent : "";
-    var answerLabel = ${JSON.stringify(T(tr, "Answer and join")).replace(/</g, "\\u003c")};
+    var answerLabel = (accB && accB.getAttribute("data-answer-label")) || ${JSON.stringify(T(tr, "Answer and join")).replace(/</g, "\\u003c")};
     if (ans) {
       try { var old = JSON.parse(localStorage.getItem(ANS_KEY) || "null"); if (old && old.text) ans.value = old.text; } catch (e) {}
       var sync = function () {
@@ -304,7 +335,9 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
       tell(this.classList && this.classList.contains("accept") ? "accept" : "store");
       send(this.classList && this.classList.contains("accept") ? "invite_accept" : "invite_to_store");
       // Hold this invite so the app opens straight to it after install.
-      try { fetch("/api/deferred-invite", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ dest: DEST }) }).catch(function () {}); } catch (e) {}
+      var held = { dest: DEST };
+      try { if (ans && ans.value.trim()) held.ans = { text: ans.value.trim().slice(0, 2000), qKey: ans.getAttribute("data-qkey") || "" }; } catch (e) {}
+      try { fetch("/api/deferred-invite", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(held) }).catch(function () {}); } catch (e) {}
       try { if (navigator.clipboard) navigator.clipboard.writeText(location.href).catch(function () {}); } catch (e) {}
     });
   } catch (e) {}

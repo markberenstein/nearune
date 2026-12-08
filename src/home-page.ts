@@ -177,7 +177,12 @@ export function buildHomePage(): string {
       if (!native || rooms.length || localStorage.getItem("nearuneDeferredChecked")) return;
       localStorage.setItem("nearuneDeferredChecked", "1");
       fetch("/api/deferred-invite").then(function (r) { return r.json(); }).then(function (d) {
-        if (d && typeof d.dest === "string" && d.dest.indexOf("/r/") === 0) location.href = d.dest;
+        if (d && typeof d.dest === "string" && d.dest.indexOf("/r/") === 0) {
+          // The answer they typed on the invite page before getting the app: the room saves it once they join.
+          var rm = d.dest.match(new RegExp("^/r/([a-z0-9]+)/"));
+          if (rm && d.ans && d.ans.text) { try { localStorage.setItem("nearuneInviteAnswer:" + rm[1], JSON.stringify({ text: String(d.ans.text), qKey: String(d.ans.qKey || ""), at: Date.now() })); } catch (e) {} }
+          location.href = d.dest;
+        }
         else showInvitePaste();
       }).catch(function () { showInvitePaste(); });
     } catch (e) {}

@@ -70,13 +70,17 @@ const INDIA_STATE_LANGUAGE: Record<string, string> = {
 
 const norm = (s: string) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
 
+// Counts failed lookups (network error, timeout, non-200), so the city check can
+// tell "the place index said no" from "we couldn't ask it" and never block a
+// sign-up just because the lookup service is down.
+let placeLookupFailures = 0;
 async function fetchPlaces(name: string, count: number): Promise<any[]> {
   try {
-    const res = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=" + count + "&language=en&format=json&name=" + encodeURIComponent(name));
-    if (!res.ok) return [];
+    const res = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=" + count + "&language=en&format=json&name=" + encodeURIComponent(name), { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) { placeLookupFailures++; return []; }
     const data: any = await res.json();
     return (data && Array.isArray(data.results)) ? data.results : [];
-  } catch { return []; }
+  } catch { placeLookupFailures++; return []; }
 }
 
 // Does a result match the qualifiers typed after the city name ("TX", "Texas", "France", "US")?
@@ -306,6 +310,7 @@ export async function isCityLevelLocation(location: string): Promise<boolean> {
   if (expandUsState(q) !== q) return false;
   if (CITY_STATES.has(q.toLowerCase())) return true;
   if (notACityName(q)) { console.log("[city-check] " + JSON.stringify({ q, ok: false, why: "country or too short" })); return false; }
+  const failuresBefore = placeLookupFailures;
   let { first } = await geocodeFull(q);
   if (!first) { await new Promise((r) => setTimeout(r, 400)); first = (await geocodeFull(q)).first; }
   // Names like "Haidian District" (what "Use my current location" returns in some
@@ -325,8 +330,12 @@ export async function isCityLevelLocation(location: string): Promise<boolean> {
     const parts = q.split(",").map((x) => x.trim()).filter(Boolean);
     const lastPart = parts.length > 1 ? parts[parts.length - 1] : "";
     const okLabel = parts[0].length >= 3 && /^[A-Za-z]{2}$/.test(lastPart);
-    console.log("[city-check] " + JSON.stringify({ q, found: false, ok: okLabel }));
-    return okLabel;
+    // The lookup itself failed (service down or timed out): let them in rather
+    // than tell them their real city isn't a city. States and countries are
+    // already caught above without the lookup.
+    const lookupDown = placeLookupFailures > failuresBefore && parts[0].length >= 3;
+    console.log("[city-check] " + JSON.stringify({ q, found: false, ok: okLabel || lookupDown, ...(lookupDown ? { why: "lookup failed, allowed" } : {}) }));
+    return okLabel || lookupDown;
   }
   const fc = typeof first.feature_code === "string" ? first.feature_code : "";
   const nm = typeof first.name === "string" ? first.name.trim().toLowerCase() : "";

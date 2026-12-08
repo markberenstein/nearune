@@ -4068,7 +4068,10 @@ const RAW = String.raw`<!doctype html>
   }
   function suggestLanguageFromLocation(draft, locationText) {
     if (geoSuggestTimer) clearTimeout(geoSuggestTimer);
-    if (!locationText.trim()) { setLocNote(""); showLocChoices(draft, []); return; }
+    // A note about the old text (e.g. "Please enter a city…") must not block a tap
+    // on the new text while its lookup is still running (Mark, Dec 8).
+    setLocNote("");
+    if (!locationText.trim()) { showLocChoices(draft, []); return; }
     geoSuggestTimer = setTimeout(function () {
       fetch(RP + "/api/geo?location=" + encodeURIComponent(locationText.trim()))
         .then(function (r) { return r.json(); })
@@ -5481,6 +5484,9 @@ const RAW = String.raw`<!doctype html>
   // Most people from ads have no one in mind (38 of 45 invite links were
   // never put in a message), so Make a friend is an equal choice here.
   var inviteStepMode = "";
+  // They already tapped "Invite someone you know" on the Rooms screen: don't ask
+  // "How would you like to start?" again (Mark, Dec 8).
+  try { if (sessionStorage.getItem("nearuneStartInvite") === "1") inviteStepMode = "invite"; } catch (e) {}
   // HEADS-UP: people are trained to ignore unexpected invites, even from
   // friends. Once the invite has really gone out, the invite card reminds the
   // inviter to tell them it's coming (sentNowLine below).
@@ -5504,7 +5510,7 @@ const RAW = String.raw`<!doctype html>
       : rel === "its_complicated" ? t("To be sure it isn't ignored, let them (whatever you want to call them) know to expect it, and that you'd love to make Nearune a daily habit together.")
       : t("To be sure it isn't ignored, let them know to expect it, and that you'd love to make Nearune a daily habit together.");
   }
-  var inviteEmailMsg = "", inviteEmailBusy = false;
+  var inviteEmailMsg = "", inviteEmailBusy = false, inviteStepPinged = false;
   function sendInviteStep() {
     if (!state || state.origin === "friend") return null;
     // The "Didn't send it?" card takes over; two see-through cards stacked
@@ -5513,6 +5519,7 @@ const RAW = String.raw`<!doctype html>
     if (!isConfirmedKey(viewerKey) || inviteWasShared()) return null;
     funnelPing("invite_step");
     if (!state.relationship && inviteStepMode !== "invite") return startChoiceCard();
+    if (!state.relationship && !inviteStepPinged) { inviteStepPinged = true; funnelPing("start_choice_invite"); }
     var envelope = h("div", { style: "position:relative;width:84px;height:62px;margin:0 auto 12px;", html: ENVELOPE_SVG + '<div style="position:absolute;left:50%;top:54%;width:36px;height:36px;transform:translate(-50%,-50%);">' + LOGO_MARK_SVG.replace(/wmSky/g, "envSky").replace(/wmHeartClip/g, "envHeartClip") + '</div>' });
     // One card: who the invite is for (it picks the daily questions), then
     // send. Both sign-ups on Nov 22 stopped on the "who" choice when it was
@@ -6365,7 +6372,11 @@ const RAW = String.raw`<!doctype html>
       // isPushPromptDismissed() is set the first time this is answered,
       // either way, so it never shows again to THIS person; the persistent
       // pushToggleRow link further down stays as the ongoing way back in.
-      if (pushSupported() && pushState === "off" && !pushCarrying && !isPushPromptDismissed() && !friendFirstPending() && !inviteRevealDay) {
+      // Whoever starts the room is asked only after their invite is out (Mark, Dec 8):
+      // asking first added a step before the invite and promised news of an
+      // invite that didn't exist yet. Matched ("friend") rooms still ask right away.
+      var pushAskNow = otherConfirmedYet || inviteWasShared() || state.origin === "friend";
+      if (pushAskNow && pushSupported() && pushState === "off" && !pushCarrying && !isPushPromptDismissed() && !friendFirstPending() && !inviteRevealDay) {
         app.appendChild(pushPromptDialog(!otherConfirmedYet)); return;
       }
 

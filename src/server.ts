@@ -2391,6 +2391,14 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         email,
         inviterName + " invited you to Nearune",
         "<p style=\"font-size:16px\">" + inviterName + " invited you to Nearune: one question a day, just for the two of you. It's free.</p>" +
+          // Today's question, the same as the text invite (answer first).
+          (() => {
+            const pq: any = (state.pendingInvite as any)?.[other];
+            if (!pq || !pq.q) return "";
+            const qs = String(pq.q).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as any)[c]);
+            const ans = !!(state.answers && pq.qKey && (state.answers as any)[pq.qKey] && (state.answers as any)[pq.qKey][who] && (state.answers as any)[pq.qKey][who].text);
+            return "<p style=\"font-size:16px\">" + (ans ? inviterName + " answered today's question for you: " : "Today's question: ") + "<b>\u201c" + qs + "\u201d</b>" + (ans ? " Answer yours to see " + inviterName + "'s." : "") + "</p>";
+          })() +
           // App first (Mark, Dec 8): the store badges are the invite; each goes
           // to its store and then straight into this room (see /a/ and /g/).
           "<p style=\"font-size:16px;margin:18px 0 10px\"><b>Get the app to join " + inviterName + ".</b> It opens right into your room.</p>" +

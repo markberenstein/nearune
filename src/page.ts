@@ -5094,6 +5094,54 @@ const RAW = String.raw`<!doctype html>
     var ua = navigator.userAgent || "";
     return noShareSheet() || /Android/i.test(ua);
   }
+  // Email invite (Mark, Dec 8): a visible button on every invite screen.
+  // Nearune sends the email itself, so it carries real App Store and Google
+  // Play badges that go straight into this room (a share into Gmail is plain
+  // text and can't show pictures).
+  var emailInvOpen = false, emailInvDraft = "", emailInvBusy = false, emailInvMsg = "";
+  function emailInviteBlock() {
+    if (!lastInviteUrl || !viewerKey) return null;
+    var wrap = h("div", { style: "margin-top:10px;" });
+    if (!emailInvOpen) {
+      var open = h("button", { type: "button", class: "picker-btn", text: "\u2709\uFE0F " + t("Email invite") });
+      open.style.cssText = "display:block;width:100%;box-sizing:border-box;text-align:center;font-weight:800;";
+      open.addEventListener("click", function () { emailInvOpen = true; emailInvMsg = ""; funnelPing("invite_email_open"); renderApp(); });
+      wrap.appendChild(open);
+      return wrap;
+    }
+    var inp = h("input", { type: "email", placeholder: t("Their email address"), value: emailInvDraft });
+    inp.setAttribute("autocapitalize", "off"); inp.setAttribute("autocorrect", "off"); inp.setAttribute("autocomplete", "off");
+    inp.style.cssText = "width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #D9B99B;border-radius:14px;background:#F6E6D6;color:#1F1A17;font:inherit;font-size:16px;";
+    inp.addEventListener("input", function () { emailInvDraft = inp.value; });
+    var send = h("button", { type: "button", class: "puzzle-upload-btn reg-cta", text: emailInvBusy ? t("Sending…") : "\u2709\uFE0F " + t("Send email invite") });
+    send.disabled = emailInvBusy;
+    send.style.cssText = "width:100%;margin-top:8px;";
+    send.addEventListener("click", function () {
+      var em = (inp.value || "").trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { emailInvMsg = t("Enter their email address."); renderApp(); return; }
+      emailInvBusy = true; emailInvMsg = ""; renderApp();
+      fetch(RP + "/api/invite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(withInviteQuestion({ who: viewerKey, contact: em })) })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+        .then(function (res) {
+          emailInvBusy = false;
+          if (res.ok && !(res.data && res.data._emailSent === false)) {
+            if (res.data && res.data.people) state = res.data;
+            nrTrack("invite_sent"); funnelPing("invite_emailed"); funnelPing("invite_via_email"); metaInviteSent();
+            emailInvMsg = t("Sent! We emailed your invite to ") + em + "."; emailInvDraft = "";
+            markInviteShared(); headsUpLater();
+          } else {
+            var er = res.data && res.data.error;
+            emailInvMsg = er === "email_unverified" ? t("Confirm your own email first (check your inbox), then send this.") : er === "rate_limited" ? t("Too many invites just now. Try again in an hour.") : t("Couldn't send the email. Check the address and try again.");
+          }
+          renderApp();
+        })
+        .catch(function () { emailInvBusy = false; emailInvMsg = t("Couldn't send the email. Check the address and try again."); renderApp(); });
+    });
+    wrap.appendChild(inp); wrap.appendChild(send);
+    wrap.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin:6px 0 0;font-size:0.82rem;", text: t("Nearune emails them App Store and Google Play buttons that open right into your room.") }));
+    if (emailInvMsg) wrap.appendChild(h("p", { style: "text-align:center;font-weight:700;margin:6px 0 0;", text: emailInvMsg }));
+    return wrap;
+  }
   function directSendRow(url) {
     if (!directSendWanted() || !url) return null;
     var msg = inviteMessage(url);
@@ -5462,6 +5510,7 @@ const RAW = String.raw`<!doctype html>
       var cp = copyLinkButton(lastInviteUrl, t("Copy link"), "picker-btn"); cp.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;";
       cp.addEventListener("click", function () { funnelPing("share_catch_sent"); headsUpLater(); });
       kids.push(cp);
+      var emCatch = emailInviteBlock(); if (emCatch) kids.push(emCatch);
       var slot = remindSlot();
       var rm = h("button", { class: "switch-link", type: "button", text: "⏰ " + slot.label });
       rm.style.cssText = "display:block;margin:14px auto 0;font-size:0.95rem;font-weight:700;";
@@ -5607,6 +5656,7 @@ const RAW = String.raw`<!doctype html>
     }
     var dsStep = chosen && lastInviteUrl ? directSendRow(lastInviteUrl) : null;
     if (dsStep) kids.push(dsStep);
+    var emStep = chosen && lastInviteUrl ? emailInviteBlock() : null;
     main.style.marginTop = "10px";
     // An email address typed in the line above (Mark, Dec 2): people expect
     // the invite to go to that address, so offer to email it instead of
@@ -5653,6 +5703,7 @@ const RAW = String.raw`<!doctype html>
     if (emailBtn) kids.push(emailBtn);
     kids.push(main);
     if (copy) kids.push(copy);
+    if (emStep) kids.push(emStep);
     kids.push(stepHead(chosen ? 4 : 3, t("Let them know your invite is coming")));
     kids.push(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin:4px 0 0;", text: t("Text or call them so they watch for your invite.") }));
     kids.push(stepHead(chosen ? 5 : 4, t("Greet your new Nearune partner when they join")));

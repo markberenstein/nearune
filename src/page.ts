@@ -4865,7 +4865,8 @@ const RAW = String.raw`<!doctype html>
   // an invite should feel like a chance to stay close, not a favor). No app
   // name in the text: the link preview card under it already shows Nearune.
   var INVITE_OPENER = "I'd love to hear from you more. I saved us a spot where we each answer one question a day and see each other's answers.";
-  var INVITE_LINK_LINE = "Here's your spot:";
+  // App first (Mark, Dec 8): the message itself says to get the app from the link.
+  var INVITE_LINK_LINE = "Get the Nearune app from this link and it opens right into our spot:";
   var INVITE_ANSWERED_LINE = "I answered today's question for you:";
   var INVITE_UNLOCK_LINE = "Answer yours to see mine.";
   var INVITE_MSG_STRINGS = [INVITE_OPENER, "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers.", "Today's question:", INVITE_LINK_LINE, INVITE_ANSWERED_LINE, INVITE_UNLOCK_LINE].concat(FOLLOWUP_LINES);

@@ -1,0 +1,111 @@
+# Nearune: read this first
+
+Notes for any Claude session working on this repo. Keep it current: when
+something here changes, update this file in the same commit.
+
+## How Mark wants work done
+
+1. **Restate the request in one line before building.** Build exactly what he asked,
+   not a "safer" version of it. If something he asks for isn't possible (for example,
+   images in a text message), say so up front and offer the closest real option.
+2. **Test it the way he will see it**: every path a user can take, on the screen he
+   uses (phone, dark mode, the share sheet into Gmail, WhatsApp, and so on). Show
+   screenshots of what the other person receives. Say plainly what could not be
+   checked (a real install, a real inbox, a chat preview card).
+3. **Never call something done unless it is live and checked.** "Built" and "live" are
+   different words.
+4. **Check the code before answering how something works** (for example, push
+   notifications are already translated; see `src/push.ts` `localize`).
+5. **Delivery:** zip of only the changed files, put in `C:\Users\markb\Downloads`.
+   Then one PowerShell block, starting with `cd C:\Users\markb\nearune`:
+   `git pull`, `Expand-Archive`, `git status`, `git add <files>`, `git commit -m`,
+   `git push`. State the expected file count and insertions/deletions, and give the
+   line numbers changed.
+6. End every set of steps with a **"Checked:"** line saying what was verified and
+   what was assumed.
+7. Before any app build or store submission, give a **pre-flight** list (what's open,
+   limited or about to change) and ask whether to fold it in.
+8. **Communications are drafts.** Never send email, Slack or messages for him; save
+   drafts and tell him. User-facing pushes or alerts: show him the wording and the
+   count first, and send only after he says "send".
+9. Steps strictly in the order he does them. Forward-looking: give the best full
+   solution up front, not a patch that gets replaced later.
+
+## How it's built
+
+- **Server:** Bun + TypeScript, `src/server.ts`. Pages are HTML strings with client JS
+  inside `String.raw` templates: `src/page.ts` (room), `src/home-page.ts` (Rooms
+  screen), `src/invite-page.ts` (/j/ invite page).
+- **Hosting:** Railway project `885dc4ef-3864-4b9a-bbc7-179fce9ed20d`, service
+  `same-sky-rooms` (`9003c841-a255-4701-8fe2-c9c9263606a2`), production env
+  `980ecd7d-13de-4cb8-970a-8af24cf55adb`. Pushing to `main` deploys it automatically.
+  The admin site is the separate `nearune-admin` service.
+- **Storage:** S3 bucket, one `state.json` per room (`src/storage.ts`). After a restart
+  the room cache is empty, so anything that reads every room is slow (~30 s). Never
+  make a user's tap wait on a full room scan (see `roomsCreatedTodayQuick`).
+- **Apps:** `ios-app/`, a Capacitor shell that loads https://nearune.ai. Screen changes
+  ship with a push and need no app build. Only native changes (`AndroidManifest.xml`,
+  iOS project, plugins) need a build. Builds run in Codemagic (`codemagic.yaml`);
+  Android `.aab` files are uploaded to Play by hand. See `ios-app/ANDROID.md`.
+- **Daily self-check:** `src/qa.ts` runs after each boot and logs `[qa] PASS/FAIL`. It
+  checks color contrast, including light inline boxes, which must set their own dark
+  text color.
+
+## Checks before handing anything over
+
+- Server build: `bun build src/server.ts --target=bun --outdir <tmp> --external @resvg/resvg-wasm`
+- Page scripts: extract the `<script>` blocks from `buildPageHtml`, `buildHomePage` and
+  `buildInvitePage`, then `node --check` each.
+- Local server: `PORT=xxxx bun src/server.ts` (local files, no network geocoding),
+  driven with Playwright at phone sizes. To test Android-app behavior, add `; wv)` to
+  the user agent. To test the iOS/Android app shell, inject `window.Capacitor`.
+
+## Invites (as of Dec 8, 2026: app first)
+
+- **Invite message** (WhatsApp, text, share sheet, copy): ends with
+  "Get Nearune and it opens right into our spot:", followed by an `iPhone:` link
+  `/a/<room>/<token>` and an `Android:` link `/g/<room>/<token>`. No page link.
+- **/a/ and /g/** (`src/server.ts`): the invite is held for the visitor's network
+  (deferred invite, 48 h), then the visitor goes to their phone's store. Chat preview
+  robots are sent to the store, so the card shows App Store / Google Play. Inside the
+  app, these links forward straight to the join screen. On Android an `intent://`
+  opens the app if it's installed.
+- **Email invite** (the "✉️ Email invite" button): Nearune sends the email itself, with
+  today's question plus App Store and Google Play badges linking to /a/ and /g/.
+  Sharing into Gmail is plain text and can't show badges.
+- **/j/ page** (`src/invite-page.ts`): phones go straight on to their store; computers
+  and `?web=1` see a badges-first page with "Or join in the browser".
+- **App's first open** (`src/home-page.ts`): fetches `/api/deferred-invite` and goes to
+  the room, carrying any answer typed on the invite page. Fallback: a "Paste your
+  invite link" box.
+- **Reminders to inviters:** `inviteSweep` (1 hour, then days 1, 2 and 3). Invited
+  friends can't be contacted directly; Nearune keeps no contact details for them.
+- **Universal links:** apple-app-site-association covers `/j/*`, `/a/*`, `/g/*`; the
+  Android manifest has /a/ and /g/ from the next Android build on.
+
+## Railway switches
+
+- `BLOCKED_COUNTRIES`: comma list of country codes blocked at sign-up and join.
+  Without the variable the default is `BT,IR,KP`.
+- `INVITE_EASIER`: the one-time "your invite just got easier" push. `dry` logs who
+  would get it; `send` sends it (once per room, 9 AM to 9 PM local time). It ends by
+  itself after Dec 11, 2026. Set to `send` on Dec 8.
+- `REGISTRATIONS_PAUSED`, `REGISTRATION_DAILY_CAP` (default 50): limits on new rooms.
+
+## Open items (update as they close)
+
+- **Google Play:** appeal accepted Dec 8. Submit a new Android build (Codemagic, then
+  Production, then 100% rollout, then Send for review). The build picks up the /a/ and
+  /g/ manifest change.
+- **Iraq:** Mark asked to unblock it on Dec 8, which means removing `IQ` from
+  `BLOCKED_COUNTRIES` in Railway. Confirm it's done.
+- **Invite-easier push:** the rest go out on their morning of Dec 9. Afterwards, unset
+  `INVITE_EASIER`.
+- **Next Android build idea:** read the room from Google Play's install referrer
+  (`utm_content=<room>.<token>` is already on the Play links), so installs land in the
+  room even after a network change.
+- **Japanese push wording:** one machine translation was off. Consider hand-checked
+  wording for alerts that are important.
+- **Blitz goal:** a marketing blitz once 12 invited people have joined from invites.
+  Mark's own tests (Test… names, tester1, cosmicyarrow60, mossyraven11, tidydune93)
+  and Sam (dandypebble86) don't count.

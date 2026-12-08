@@ -77,6 +77,24 @@ export async function runQa(): Promise<Report> {
     }
   } catch (e: any) { failures.push("contrast on-sky text: " + (e?.message || e)); }
 
+  // 1c) A light box drawn inline (cream/light background) must set its own dark
+  // text color; otherwise in dark mode it inherits near-white text (Dec 8: the
+  // "They haven't joined yet" message preview was white on cream).
+  try {
+    const html = buildPageHtml("", "qa");
+    const re = /style: "([^"]*background:(?:var\(--cream[^;"]*|#F[0-9A-Fa-f]{5}|#fff\b|#FFF\b|#ffffff|#FFFFFF)[^"]*)"/g;
+    let m: RegExpExecArray | null, n = 0;
+    while ((m = re.exec(html))) {
+      contrast++; n++;
+      if (!/(^|;)\s*color:/.test(m[1])) {
+        const snip = m[1].slice(0, 70);
+        tokenItems.push({ label: "light inline box", ok: false, note: "no text color: " + snip });
+        failures.push("contrast light inline box without its own text color (white on cream in dark mode): " + snip);
+      }
+    }
+    tokenItems.push({ label: "light inline boxes", ok: true, note: n + " checked" });
+  } catch (e: any) { failures.push("contrast light inline boxes: " + (e?.message || e)); }
+
   const tokenChecks = contrast;
   // 2) Every sky the app can show (day, night, dawn, dusk for each weather).
   // The live-sky look always uses WHITE text, written straight onto the sky

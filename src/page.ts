@@ -4956,7 +4956,7 @@ const RAW = String.raw`<!doctype html>
   function reachQuestion() {
     var ans = "";
     try { ans = localStorage.getItem(REACH_KEY) || ""; } catch (e) {}
-    var box = h("div", { style: "background:var(--cream,#FFF7EC);border:1px solid var(--line,#E8D9C8);border-radius:14px;padding:12px 14px;margin:12px 0 0;text-align:center;" });
+    var box = h("div", { style: "background:var(--cream,#FFF7EC);color:#1F1A17;text-shadow:none;border:1px solid var(--line,#E8D9C8);border-radius:14px;padding:12px 14px;margin:12px 0 0;text-align:center;" });
     if (ans) {
       box.appendChild(h("p", { style: "margin:0;font-size:0.92rem;", text: ans === "unsure" ? t("Thanks! A quick follow-up often helps. Tap Send it again below.") : ans === "notsent" ? t("Thanks! Tap Send it again below whenever you're ready.") : t("Thanks! We'll let you know as soon as they join.") }));
       return box;
@@ -4998,7 +4998,7 @@ const RAW = String.raw`<!doctype html>
   function inviteAnswerBlock() {
     var q = todaysQuestionText();
     if (!q) return null;
-    var box = h("div", { style: "margin-top:8px;padding:14px;border-radius:16px;background:#F6E6D6;text-align:left;" });
+    var box = h("div", { style: "margin-top:8px;padding:14px;border-radius:16px;background:#F6E6D6;color:#1F1A17;text-shadow:none;text-align:left;" });
     box.appendChild(h("p", { style: "margin:0 0 8px;font-weight:800;font-size:1.05rem;color:#1F1A17;", text: t(q) }));
     if (iAnsweredToday()) {
       box.appendChild(h("p", { style: "margin:0;color:#5C3A28;", text: "\u2713 " + t("Your answer is in. They'll see it once they answer theirs.") }));
@@ -5433,7 +5433,7 @@ const RAW = String.raw`<!doctype html>
     var kids = [envelope, h("h2", { text: t("They haven't joined yet") }),
       h("p", { text: t("Unexpected invites are easy to ignore, even from friends. Send a quick follow-up so they know it's really you.") })];
     if (lastInviteUrl && !email) {
-      kids.push(h("div", { style: "background:var(--cream,#FFF7EC);border:1px solid var(--line,#E8D9C8);border-radius:16px;padding:12px 14px;margin:10px 0 4px;text-align:left;font-size:0.92rem;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere;", text: inviteMessage(lastInviteUrl) }));
+      kids.push(h("div", { style: "background:var(--cream,#FFF7EC);color:#1F1A17;text-shadow:none;border:1px solid var(--line,#E8D9C8);border-radius:16px;padding:12px 14px;margin:10px 0 4px;text-align:left;font-size:0.92rem;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere;", text: inviteMessage(lastInviteUrl) }));
     }
     if (resendDone) {
       kids.push(h("p", { style: "font-weight:700;margin-top:10px;", text: resendDone }));

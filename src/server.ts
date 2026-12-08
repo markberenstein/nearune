@@ -3657,14 +3657,27 @@ async function inviteEasierSweep(): Promise<void> {
         const hr = localHour(inviter.tz);
         const inWindow = hr >= 9 && hr < 21;
         if (inWindow) nowOk++;
-        lines.push(id + " (" + String(inviter.name || "?").split(" ")[0] + ", " + (inviter.tz || "?") + " " + hr + "h" + (inWindow ? "" : ", later") + ")");
-        if (mode !== "send" || !inWindow) continue;
+        // In the inviter's own app language (Mark, Dec 8). sendPush translates
+        // title and body into payload.lang (cached after the first one).
+        let pLang = inviter.language ? langCodeForName(String(inviter.language)) : null;
+        if (pLang === "pt" && /Portugal$/i.test(String(inviter.location || ""))) pLang = "pt-PT";
+        if (pLang && /^(gib|tlh)$/.test(pLang)) pLang = null;
         const w = invitedLabel(st.relationship);
+        const eTitle = "Your invite just got easier to accept";
+        const eBody = cap(w) + " can now get Nearune straight from your link, and it opens right into your room. Tap to send it again.";
+        let preview = "";
+        if (mode === "dry" && pLang && pLang !== "en") {
+          const tr = await Promise.race([uiTranslateBatch([eTitle, eBody], pLang).catch(() => [] as string[]), new Promise<string[]>((r) => setTimeout(() => r([]), 15000))]);
+          preview = tr[0] ? " \u2192 " + tr[0] + " / " + (tr[1] || "") : " (translation not ready)";
+        }
+        lines.push(id + " (" + String(inviter.name || "?").split(" ")[0] + ", " + (inviter.tz || "?") + " " + hr + "h" + (inWindow ? "" : ", later") + ", " + (pLang || "en") + preview + ")");
+        if (mode !== "send" || !inWindow) continue;
         const res = await sendPush(sub, {
-          title: "Your invite just got easier to accept",
-          body: cap(w) + " can now get Nearune straight from your link, and it opens right into your room. Tap to send it again.",
+          title: eTitle,
+          body: eBody,
           tag: "invite-easier",
           url: "/r/" + id + "/?resend=1&n=0",
+          ...(pLang && pLang !== "en" ? { lang: pLang } : {}),
         } as any);
         // A failed send (not "app removed") is tried again on the next run.
         if (res.ok || res.gone) await saveState(id, (s: any) => {
@@ -3675,7 +3688,7 @@ async function inviteEasierSweep(): Promise<void> {
         console.log("[invite-easier] room=" + id + " " + (res.ok ? "sent" : res.gone ? "gone (app removed)" : "failed"));
       }
     }
-    console.log("[invite-easier] " + mode + ": " + eligible + " waiting invites with notifications on, " + nowOk + " in their 9 AM-9 PM window now" + (mode === "send" ? "; sent " + sent + ", gone " + gone + ", failed " + failed : "") + ". " + lines.slice(0, 60).join("; "));
+    console.log("[invite-easier] " + mode + ": " + eligible + " waiting invites with notifications on, " + nowOk + " in their 9 AM-9 PM window now" + (mode === "send" ? "; sent " + sent + ", gone " + gone + ", failed " + failed : "") + ". " + lines.slice(0, 60).join(" | "));
   } catch (err) {
     console.error("[invite-easier] failed", err);
   }

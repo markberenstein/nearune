@@ -304,25 +304,45 @@ function notifyInviteEvent(room: string, step: string, st: any, extra: string): 
     .catch((e) => console.error("[slack] invite-event post error", e));
 }
 
+// Counting reads every room, which right after a restart means hundreds of
+// storage reads (about 30 seconds). Dec 8: that made "Start a new room" hang
+// after each deploy until the phone gave up. One count runs at a time, and
+// creating a room waits at most a moment for it (see roomsCreatedTodayQuick).
+let regCountRun: Promise<number> | null = null;
 async function roomsCreatedToday(): Promise<number> {
   const day = pacificDay(new Date());
-  if (regToday.day !== day) {
-    let n = 0;
-    try {
-      for (const id of await listRoomIds()) {
-        if (!id) continue;
-        const st = await loadState(id);
-        // Only rooms someone actually signed up in count toward the cap;
-        // a tap on "Invite your first Nearune partner" that went nowhere doesn't.
-        const signedUp = Object.values(st.people || {}).some((p: any) => p && p.name);
-        if (signedUp && st.createdAt && pacificDay(new Date(st.createdAt)) === day) n++;
-      }
-    } catch {}
-    regToday.day = day;
-    regToday.n = n;
+  if (regToday.day === day) return regToday.n;
+  if (!regCountRun) {
+    regCountRun = (async () => {
+      let n = 0;
+      try {
+        for (const id of await listRoomIds()) {
+          if (!id) continue;
+          const st = await loadState(id);
+          // Only rooms someone actually signed up in count toward the cap;
+          // a tap on "Invite your first Nearune partner" that went nowhere doesn't.
+          const signedUp = Object.values(st.people || {}).some((p: any) => p && p.name);
+          if (signedUp && st.createdAt && pacificDay(new Date(st.createdAt)) === day) n++;
+        }
+      } catch {}
+      regToday.day = day;
+      regToday.n = n;
+      return n;
+    })().finally(() => { regCountRun = null; });
   }
-  return regToday.n;
+  return regCountRun;
 }
+// For the create-room check: never keep a person waiting on a full count.
+// If it isn't ready within 1.5s, use the last known number (the daily cap
+// is a soft guardrail; being a room or two over is fine).
+async function roomsCreatedTodayQuick(): Promise<number> {
+  const day = pacificDay(new Date());
+  if (regToday.day === day) return regToday.n;
+  const quick = await Promise.race([roomsCreatedToday(), new Promise<null>((r) => setTimeout(() => r(null), 1500))]);
+  return quick === null ? (regToday.day === day ? regToday.n : 0) : quick;
+}
+// Warm the count (and the room cache) shortly after boot, not on someone's tap.
+setTimeout(() => { roomsCreatedToday().catch(() => {}); }, 5000);
 
 
 const FUNNEL_STEPS = new Set([
@@ -740,7 +760,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         return json({ error: "registrations_paused", message: waitMsg }, { status: 503 });
       }
       const cap = parseInt(Bun.env.REGISTRATION_DAILY_CAP || "50", 10) || 50;
-      if ((await roomsCreatedToday()) >= cap) {
+      if ((await roomsCreatedTodayQuick()) >= cap) {
         return json({ error: "registrations_paused", message: waitMsg }, { status: 503 });
       }
       // Optional room name from the first partner ("Our Sky" -> oursky, or oursky47 if taken).

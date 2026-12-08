@@ -274,6 +274,25 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
     var note = document.getElementById("accNote");
     if (note) note.textContent = ${JSON.stringify(opts.inviter ? T(tr, "It opens right into {0}'s room, with your answer.", who) : T(tr, "It opens right into the room, with your answer.")).replace(/</g, "\\u003c")};
     var wj = document.getElementById("webJoin"); if (wj) wj.style.display = "inline-block";
+    // The link IS the app (Mark, Dec 8): a phone without Nearune goes straight
+    // on to its app store. (A phone with the app never sees this page: the link
+    // opens the app, and inside the app the script above forwards to the room.)
+    // The server already held this invite for this network when the page was
+    // asked for, so the app's first open goes right into the room. ?web=1, from
+    // a store-less browser or the "join in the browser" fallback, stays here.
+    var isApp = false;
+    try { isApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) {}
+    if (!isApp && !/[?&]web=1/.test(location.search)) {
+      var storeUrl = acc.href;
+      // Android: ask Chrome to open the app if it's installed (this catches
+      // links tapped inside Instagram, Slack and other apps, where app links
+      // don't fire), and fall back to Google Play if it isn't.
+      if (android) storeUrl = "intent://" + location.host + location.pathname + "#Intent;scheme=https;package=com.nearune.app;S.browser_fallback_url=" + encodeURIComponent(acc.href) + ";end";
+      setTimeout(function () {
+        try { fetch("/api/invite-event", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ room: ${JSON.stringify(opts.roomId || "").replace(/</g, "\\u003c")}, step: "store" }) }).catch(function () {}); } catch (e) {}
+        location.replace(storeUrl);
+      }, 400);
+    }
     var gh = document.getElementById("getHead"); if (gh) gh.style.display = "none";
     var br = document.getElementById("badgeRow"); if (br) br.style.display = "none";
   } catch (e) {}

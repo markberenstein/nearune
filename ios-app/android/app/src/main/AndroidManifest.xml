@@ -40,6 +40,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="nearune.ai" android:pathPrefix="/j/" />
+                <data android:scheme="https" android:host="nearune.ai" android:pathPrefix="/a/" />
+                <data android:scheme="https" android:host="nearune.ai" android:pathPrefix="/g/" />
                 <data android:scheme="https" android:host="nearune.ai" android:pathPrefix="/r/" />
             </intent-filter>
 

@@ -51,6 +51,9 @@ export const INVITE_STRINGS = [
   "It opens right into {0}'s room, with your answer.",
   "It opens right into the room, with your answer.",
   "Or join in the browser",
+  "Get the app to join",
+  "Tap your store. After you install, Nearune opens right into {0}'s room.",
+  "Tap your store. After you install, Nearune opens right into the room.",
 ];
 type Tr = Record<string, string>;
 function T(tr: Tr | undefined, en: string, who?: string): string {
@@ -193,6 +196,8 @@ body{margin:0;background:var(--cream);color:var(--ink);font-family:'Manrope',sys
 .accept{display:block;width:100%;background:var(--rust);color:#fff;text-decoration:none;font-weight:800;font-size:1.15rem;padding:16px;border-radius:999px;box-shadow:0 8px 20px rgba(168,82,42,.3)}
 .acc-note{color:var(--muted);font-size:.85rem;margin:10px 0 0}
 .badge img,.badge2 img{height:40px!important}
+.badges.big{margin:4px 0 2px}
+.badges.big .badge img,.badges.big .badge2 img{height:54px!important}
 .brand{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;color:var(--rust);font-size:1rem;margin:0 0 14px}
 .brand img{width:28px;height:28px;border-radius:8px}
 .who{font-size:1.6rem;font-weight:800;letter-spacing:-.02em;margin:0 0 6px;line-height:1.2}
@@ -217,15 +222,17 @@ body{margin:0;background:var(--cream);color:var(--ink);font-family:'Manrope',sys
   <h1 class="who">${esc(opts.inviter ? T(tr, "{0} invited you", who) : T(tr, "Someone invited you"))}</h1>
   <p class="sub">${esc(T(tr, "One question a day, just for the two of you. Answer it, then see each other's answers."))}</p>
   ${opts.preview ? previewBlock(opts.preview, who, tr) : ""}
-  <a class="accept" id="acceptBtn" href="${dest}" data-web="1">${esc(T(tr, "Accept invite"))}</a>
-  <p class="acc-note" id="accNote">${esc(T(tr, "Join right here, no download needed. You can get the app later."))}</p>
-  <a class="web" id="webJoin" href="${dest}" data-web="1" style="display:none">${esc(T(tr, "Or join in the browser"))}</a>
-  <p class="safe">&#x1F512; ${esc(opts.inviter ? T(tr, "No password, no phone number, and it's free. Your answers are shared only with {0}. Leave anytime.", who) : T(tr, "No password, no phone number, and it's free. Your answers are shared only with the person who invited you. Leave anytime."))}</p>
-  <p class="get" id="getHead" style="margin-top:18px">${esc(T(tr, "Prefer the app?"))}</p>
-  <div class="badges" id="badgeRow">
+  <!-- App first (Mark, Dec 8): the store badges ARE the invite. Tapping one
+       holds this invite, so the app's first open goes straight into the room.
+       Joining in the browser is the small link under them. -->
+  <p class="get" id="getHead">${esc(T(tr, "Get the app to join"))}</p>
+  <div class="badges big" id="badgeRow">
     <a class="badge" href="${esc(appStoreUrl)}" aria-label="Download Nearune on the App Store"><img src="/app-store-badge.png" alt="Download on the App Store"></a>
-    <a class="badge2" href="https://play.google.com/store/apps/details?id=com.nearune.app" aria-label="Get Nearune on Google Play"><img src="/google-play-badge.svg" alt="Get it on Google Play"></a>
+    <a class="badge2" href="https://play.google.com/store/apps/details?id=com.nearune.app&amp;referrer=${esc(encodeURIComponent("utm_source=invite&utm_content=" + (opts.dest.match(/^\/r\/([a-z0-9]+)\//) || ["", ""])[1]))}" aria-label="Get Nearune on Google Play"><img src="/google-play-badge.svg" alt="Get it on Google Play"></a>
   </div>
+  <p class="acc-note" id="accNote">${esc(opts.inviter ? T(tr, "Tap your store. After you install, Nearune opens right into {0}'s room.", who) : T(tr, "Tap your store. After you install, Nearune opens right into the room."))}</p>
+  <a class="web" id="acceptBtn" href="${dest}" data-web="1">${esc(T(tr, "Or join in the browser"))}</a>
+  <p class="safe">&#x1F512; ${esc(opts.inviter ? T(tr, "No password, no phone number, and it's free. Your answers are shared only with {0}. Leave anytime.", who) : T(tr, "No password, no phone number, and it's free. Your answers are shared only with the person who invited you. Leave anytime."))}</p>
   <div class="foot"><a href="/privacy">${esc(T(tr, "Privacy"))}</a></div>
 </main>
 <script>
@@ -255,10 +262,8 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
 </script>
 <script>var DEST = ${JSON.stringify(opts.dest).replace(/</g, "\\u003c")};</script>
 <script>
-// App first on phones (Mark, Dec 8): the big button goes to this phone's app
-// store, and joining in the browser is the small link under it. The invite and
-// any answer they typed are held so the app opens straight into the room.
-// Computers keep joining in the browser (there's no app for them).
+// App first (Mark, Dec 8): on a phone the invite link goes straight on to the
+// app (or its store); see below.
 (function () {
   try {
     var ua = navigator.userAgent || "";
@@ -267,13 +272,7 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
     if (!ios && !android) return;
     var acc = document.getElementById("acceptBtn");
     if (!acc) return;
-    acc.href = ios ? ${JSON.stringify(appStoreUrl).replace(/</g, "\\u003c")} : "https://play.google.com/store/apps/details?id=com.nearune.app";
-    acc.removeAttribute("data-web");
-    acc.textContent = ${JSON.stringify(T(tr, "Get the app and join")).replace(/</g, "\\u003c")};
-    acc.setAttribute("data-answer-label", ${JSON.stringify(T(tr, "Answer and get the app")).replace(/</g, "\\u003c")});
-    var note = document.getElementById("accNote");
-    if (note) note.textContent = ${JSON.stringify(opts.inviter ? T(tr, "It opens right into {0}'s room, with your answer.", who) : T(tr, "It opens right into the room, with your answer.")).replace(/</g, "\\u003c")};
-    var wj = document.getElementById("webJoin"); if (wj) wj.style.display = "inline-block";
+    var playBadge = document.querySelector("a.badge2"), appleBadge = document.querySelector("a.badge");
     // The link IS the app (Mark, Dec 8): a phone without Nearune goes straight
     // on to its app store. (A phone with the app never sees this page: the link
     // opens the app, and inside the app the script above forwards to the room.)
@@ -283,18 +282,17 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
     var isApp = false;
     try { isApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) {}
     if (!isApp && !/[?&]web=1/.test(location.search)) {
-      var storeUrl = acc.href;
+      var storeUrl = ios ? (appleBadge && appleBadge.href) : (playBadge && playBadge.href);
+      if (!storeUrl) return;
       // Android: ask Chrome to open the app if it's installed (this catches
       // links tapped inside Instagram, Slack and other apps, where app links
       // don't fire), and fall back to Google Play if it isn't.
-      if (android) storeUrl = "intent://" + location.host + location.pathname + "#Intent;scheme=https;package=com.nearune.app;S.browser_fallback_url=" + encodeURIComponent(acc.href) + ";end";
+      if (android) storeUrl = "intent://" + location.host + location.pathname + "#Intent;scheme=https;package=com.nearune.app;S.browser_fallback_url=" + encodeURIComponent(playBadge.href) + ";end";
       setTimeout(function () {
         try { fetch("/api/invite-event", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ room: ${JSON.stringify(opts.roomId || "").replace(/</g, "\\u003c")}, step: "store" }) }).catch(function () {}); } catch (e) {}
         location.replace(storeUrl);
       }, 400);
     }
-    var gh = document.getElementById("getHead"); if (gh) gh.style.display = "none";
-    var br = document.getElementById("badgeRow"); if (br) br.style.display = "none";
   } catch (e) {}
 })();
 </script>
@@ -322,7 +320,7 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
     var accB = document.getElementById("acceptBtn");
     var ANS_KEY = "nearuneInviteAnswer:" + ${JSON.stringify(opts.roomId || "").replace(/</g, "\\u003c")};
     var acceptLabel = accB ? accB.textContent : "";
-    var answerLabel = (accB && accB.getAttribute("data-answer-label")) || ${JSON.stringify(T(tr, "Answer and join")).replace(/</g, "\\u003c")};
+    var answerLabel = ${JSON.stringify(T(tr, "Answer and join")).replace(/</g, "\\u003c")};
     if (ans) {
       try { var old = JSON.parse(localStorage.getItem(ANS_KEY) || "null"); if (old && old.text) ans.value = old.text; } catch (e) {}
       var sync = function () {
@@ -340,7 +338,7 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
       if (!ROOM) return;
       try { fetch("/api/invite-event", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ room: ROOM, step: step }) }).catch(function () {}); } catch (e) {}
     };
-    var webs = document.querySelectorAll("a.web, a.accept[data-web]");
+    var webs = document.querySelectorAll("a.web");
     for (var wi = 0; wi < webs.length; wi++) webs[wi].addEventListener("click", function () { tell("web"); });
     // On a computer there's no app to offer, so skip this page and go
     // straight to joining (Mark, Dec 2: three clicks was too many). Phones
@@ -348,11 +346,12 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
     var uaC = navigator.userAgent || "";
     var phoneOrTablet = /Android|iPhone|iPad|iPod|Mobile/i.test(uaC) || (/Macintosh/.test(uaC) && navigator.maxTouchPoints > 1);
     var acc = document.getElementById("acceptBtn");
-    if (!phoneOrTablet && !ans && acc && acc.getAttribute("data-web") && acc.href) { tell("web"); location.replace(acc.href); }
-    var bs = document.querySelectorAll("a.badge, a.badge2, a.accept:not([data-web])");
+    // (Computers used to skip straight to joining in the browser; app first
+    // now, so they see the store badges too. Mark, Dec 8.)
+    var bs = document.querySelectorAll("a.badge, a.badge2");
     for (var bi = 0; bi < bs.length; bi++) bs[bi].addEventListener("click", function () {
-      tell(this.classList && this.classList.contains("accept") ? "accept" : "store");
-      send(this.classList && this.classList.contains("accept") ? "invite_accept" : "invite_to_store");
+      tell("store");
+      send("invite_to_store");
       // Hold this invite so the app opens straight to it after install.
       var held = { dest: DEST };
       try { if (ans && ans.value.trim()) held.ans = { text: ans.value.trim().slice(0, 2000), qKey: ans.getAttribute("data-qkey") || "" }; } catch (e) {}

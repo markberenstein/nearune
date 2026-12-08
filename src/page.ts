@@ -4866,10 +4866,14 @@ const RAW = String.raw`<!doctype html>
   // name in the text: the link preview card under it already shows Nearune.
   var INVITE_OPENER = "I'd love to hear from you more. I saved us a spot where we each answer one question a day and see each other's answers.";
   // App first (Mark, Dec 8): the message itself says to get the app from the link.
-  var INVITE_LINK_LINE = "Get the Nearune app from this link and it opens right into our spot:";
+  var INVITE_LINK_LINE = "Get Nearune and it opens right into our spot:";
+  // Store links instead of a page link (Mark, Dec 8): /a/ goes to the App
+  // Store, /g/ to Google Play, each then straight into this room.
+  var INVITE_IPHONE = "iPhone:", INVITE_ANDROID = "Android:";
+  function storeLink(url, kind) { return String(url || "").replace("/j/", "/" + kind + "/"); }
   var INVITE_ANSWERED_LINE = "I answered today's question for you:";
   var INVITE_UNLOCK_LINE = "Answer yours to see mine.";
-  var INVITE_MSG_STRINGS = [INVITE_OPENER, "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers.", "Today's question:", INVITE_LINK_LINE, INVITE_ANSWERED_LINE, INVITE_UNLOCK_LINE].concat(FOLLOWUP_LINES);
+  var INVITE_MSG_STRINGS = [INVITE_OPENER, "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers.", "Today's question:", INVITE_LINK_LINE, INVITE_IPHONE, INVITE_ANDROID, INVITE_ANSWERED_LINE, INVITE_UNLOCK_LINE].concat(FOLLOWUP_LINES);
   function myLanguageName() {
     var me = state && state.people && state.people[viewerKey];
     return (me && me.language && LANG_NAME_TO_CODE[String(me.language).toLowerCase()] && !/^(gib|tlh)$/.test(LANG_NAME_TO_CODE[String(me.language).toLowerCase()])) ? me.language : "English";
@@ -4979,7 +4983,7 @@ const RAW = String.raw`<!doctype html>
     return (own ? own + "\n\n" : "") + (resendOpen ? tInvite(FOLLOWUP_LINES[resendN] || FOLLOWUP_LINES[0]) + "\n\n" : "") +
       tInvite(thanksgivingNow() ? "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers." : INVITE_OPENER) +
       (q ? "\n\n" + tInvite(answered ? INVITE_ANSWERED_LINE : "Today's question:") + " \u201c" + tInvite(q) + "\u201d" + (answered ? " " + tInvite(INVITE_UNLOCK_LINE) : "") : "") +
-      "\n\n" + tInvite(INVITE_LINK_LINE) + " " + url;
+      "\n\n" + tInvite(INVITE_LINK_LINE) + "\n" + tInvite(INVITE_IPHONE) + " " + storeLink(url, "a") + "\n" + tInvite(INVITE_ANDROID) + " " + storeLink(url, "g");
   }
   function iAnsweredToday() {
     try {
@@ -5124,10 +5128,12 @@ const RAW = String.raw`<!doctype html>
         // message (see NearuneSharePlugin in SceneDelegate.swift).
         var NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NearuneShare;
         if (iosApp && url === lastInviteUrl && NS && NS.share) {
-          NS.share({ text: inviteMessage(url) }).then(function (r) { funnelPing(r && r.completed ? "invite_share_done" : "invite_share_cancel"); if (!(r && r.completed)) shareCancelled(url); if (r && r.completed) { headsUpLater(); metaInviteSent(); funnelPing("invite_via_" + shareActivityName(r.activity)); } }, function () { navigator.share({ url: url }).then(function () { funnelPing("invite_share_done"); metaInviteSent(); headsUpLater(); }, function () {}); });
+          NS.share({ text: inviteMessage(url) }).then(function (r) { funnelPing(r && r.completed ? "invite_share_done" : "invite_share_cancel"); if (!(r && r.completed)) shareCancelled(url); if (r && r.completed) { headsUpLater(); metaInviteSent(); funnelPing("invite_via_" + shareActivityName(r.activity)); } }, function () { navigator.share({ text: inviteMessage(url) }).then(function () { funnelPing("invite_share_done"); metaInviteSent(); headsUpLater(); }, function () {}); });
           return;
         }
-        var shareObj = url === lastInviteUrl && !iosApp
+        // The invite always goes out as the message with its two store links,
+        // never as a bare page link (Mark, Dec 8).
+        var shareObj = url === lastInviteUrl
           ? { text: inviteMessage(url) }
           : { url: url };
         navigator.share(shareObj).then(function () { funnelPing("invite_share_done"); metaInviteSent(); funnelPing("invite_via_sheet"); if (url === lastInviteUrl) headsUpLater(); }, function (e) { if (e && e.name === "AbortError") { funnelPing("invite_share_cancel"); shareCancelled(url); } });

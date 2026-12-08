@@ -570,6 +570,53 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         return new Response(png, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
       } catch { return fallback(); }
     }
+    // Store-link invites (Mark, Dec 8): the invite message carries an iPhone
+    // link (/a/...) and an Android link (/g/...) instead of a page link.
+    // Each goes straight to its app store (link-preview robots are sent there
+    // too, so the chat shows an App Store / Google Play card), after holding
+    // the invite for this network so the app's first open lands in the room.
+    // A phone that already has Nearune opens the app (universal links / app
+    // links), and inside the app this page forwards straight to the invite.
+    const storeInvite = url.pathname.match(/^\/(a|g)\/([a-zA-Z0-9]{1,40})\/([a-zA-Z0-9-]{6,64})\/?$/);
+    if (req.method === "GET" && storeInvite) {
+      const [, sKind, gRoom0, gToken] = storeInvite;
+      const gRoom = gRoom0.toLowerCase();
+      const gUa = req.headers.get("user-agent") || "";
+      const gIos = /iPhone|iPad|iPod|Macintosh/i.test(gUa) && !/Android/i.test(gUa);
+      const gAndroid = /Android/i.test(gUa);
+      const appleUrl = Bun.env.APP_STORE_URL || "https://apps.apple.com/app/id6815887440";
+      const playUrl = GOOGLE_PLAY_URL + "&referrer=" + encodeURIComponent("utm_source=invite&utm_content=" + gRoom + "." + gToken);
+      // The phone's own store wins; otherwise the store the link was for.
+      const gStore = gAndroid ? playUrl : gIos ? appleUrl : sKind === "g" ? playUrl : appleUrl;
+      const gBot = previewBotName(gUa);
+      if (gBot) return new Response(null, { status: 302, headers: { location: sKind === "g" ? GOOGLE_PLAY_URL : appleUrl, "cache-control": "no-store" } });
+      if (!(await roomExists(gRoom))) return new Response(null, { status: 302, headers: { location: gStore } });
+      const gState = await loadState(gRoom);
+      let gWho: PersonKey | null = null;
+      for (const k of ["mark", "nikita"] as PersonKey[]) {
+        const pi = gState.pendingInvite && gState.pendingInvite[k];
+        if (pi && pi.token === gToken && inviteLive(pi)) gWho = k;
+      }
+      // Expired or used link: the invite page explains it.
+      if (!gWho) return new Response(null, { status: 302, headers: { location: "/j/" + gRoom + "/" + gToken } });
+      const gDest = "/r/" + gRoom + "/?invite=" + gWho + "&token=" + gToken;
+      try {
+        notifyInviteEvent(gRoom, "opened", gState, inviteDevice(gUa) + ", " + (sKind === "a" ? "iPhone" : "Android") + " store link");
+        const dk = deferredKey(clientIp(req, server)); const prev: any = deferredInvites.get(dk);
+        deferredInvites.set(dk, { dest: gDest, at: Date.now(), ...(prev && prev.dest === gDest && prev.ans ? { ans: prev.ans } : {}) } as any); saveDeferredSoon();
+        console.log("[invite-event] room=" + gRoom + " step=store \"" + inviteDevice(gUa) + "\"");
+      } catch {}
+      const J = (v: string) => JSON.stringify(v).replace(/</g, "\\u003c");
+      const gIntent = "intent://" + new URL(publicOrigin).host + "/j/" + gRoom + "/" + gToken + "#Intent;scheme=https;package=com.nearune.app;S.browser_fallback_url=" + encodeURIComponent(playUrl) + ";end";
+      const gHtml = "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>Nearune</title>" +
+        "<style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#FFF7EC;color:#1F1A17;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:24px}a{color:#A8522A;font-weight:700}</style></head><body>" +
+        "<p>Opening Nearune\u2026<br><br><a id=\"go\" href=\"" + gStore.replace(/&/g, "&amp;") + "\">Tap here if nothing happens</a></p>" +
+        "<script>(function(){var dest=" + J(gDest) + ",store=" + J(gStore) + ",intent=" + J(gIntent) + ";" +
+        "try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()){location.replace(dest);return;}}catch(e){}" +
+        "location.replace(/Android/i.test(navigator.userAgent||\"\")?intent:store);})();</script></body></html>";
+      return new Response(gHtml, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
+
     const shortInvite = url.pathname.match(/^\/j\/([a-zA-Z0-9]{1,40})\/([a-zA-Z0-9-]{6,64})\/?$/);
     if (req.method === "GET" && shortInvite) {
       const [, sRoom, sToken] = shortInvite;
@@ -2344,18 +2391,12 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         email,
         inviterName + " invited you to Nearune",
         "<p style=\"font-size:16px\">" + inviterName + " invited you to Nearune: one question a day, just for the two of you. It's free.</p>" +
-          "<p style=\"margin:20px 0\"><a href=\"" + inviteUrl + "\" style=\"background:#A9532C;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:700;display:inline-block\">Accept " + inviterName + "'s invite</a></p>" +
-          (roomId ? "<p style=\"font-size:15px\">Your room code: <b>" + roomId + "</b><br><span style=\"font-size:14px\">If the link doesn't open the app, open Nearune, tap <b>Open an existing room</b> and enter this code.</span></p>" : "") +
-          (Bun.env.APP_STORE_URL
-            ? "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:18px 0\"><tr>" +
-              "<td style=\"padding-right:14px;vertical-align:middle\"><a href=\"" + Bun.env.APP_STORE_URL + "\"><img src=\"" + publicOrigin + "/apple-touch-icon.png\" width=\"64\" height=\"64\" alt=\"Nearune\" style=\"border-radius:14px;display:block;border:0\"></a></td>" +
-              "<td style=\"vertical-align:middle\"><div style=\"font-size:15px;margin-bottom:8px\">Get the Nearune app</div>" +
-              "<a href=\"" + Bun.env.APP_STORE_URL + "\" style=\"display:inline-block;margin:0 8px 6px 0\"><img src=\"" + publicOrigin + "/app-store-badge.png\" width=\"160\" alt=\"Download on the App Store\" style=\"display:block;border:0;height:auto\"></a>" +
-              "<a href=\"" + GOOGLE_PLAY_URL + "\" style=\"display:inline-block;margin:0 0 6px 0\"><img src=\"" + publicOrigin + "/google-play-badge.png\" width=\"182\" alt=\"Get it on Google Play\" style=\"display:block;border:0;height:auto\"></a></td>" +
-              "</tr></table>"
-            : "") +
-          "<p style=\"font-size:14px\">Already have the app? Copy the link above, open Nearune and tap <b>Paste my invite</b>. Nearune only reads the link you just copied.</p>" +
-          "<p>Prefer not to install anything? Use Nearune in your browser at <a href=\"https://nearune.ai\">nearune.ai</a>.</p>" +
+          // App first (Mark, Dec 8): the store badges are the invite; each goes
+          // to its store and then straight into this room (see /a/ and /g/).
+          "<p style=\"font-size:16px;margin:18px 0 10px\"><b>Get the app to join " + inviterName + ".</b> It opens right into your room.</p>" +
+          "<p style=\"margin:0 0 6px\"><a href=\"" + inviteUrl.replace("/j/", "/a/") + "\" style=\"display:inline-block;margin:0 10px 8px 0\"><img src=\"" + publicOrigin + "/app-store-badge.png\" width=\"160\" alt=\"Download on the App Store\" style=\"display:block;border:0;height:auto\"></a>" +
+          "<a href=\"" + inviteUrl.replace("/j/", "/g/") + "\" style=\"display:inline-block;margin:0 0 8px 0\"><img src=\"" + publicOrigin + "/google-play-badge.png\" width=\"182\" alt=\"Get it on Google Play\" style=\"display:block;border:0;height:auto\"></a></p>" +
+          (roomId ? "<p style=\"font-size:14px\">Your room code: <b>" + roomId + "</b> (if the app doesn't open your room, tap <b>Join a room</b> and enter it).</p>" : "") +
           "<p style=\"color:#888;font-size:0.9em\">Don't see this arriving right away next time? Check your spam folder.</p>"
       );
       console.log("[invite] room=" + (roomId || "main") + " via=email sent=" + r.ok + (r.ok ? "" : " error=" + JSON.stringify(String(r.error || "").slice(0, 200))));
@@ -3211,7 +3252,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const body = {
         applinks: {
           details: [
-            { appIDs: [teamId + ".com.nearune.app"], components: [{ "/": "/j/*" }, { "/": "/r/*/api/confirm" }] },
+            { appIDs: [teamId + ".com.nearune.app"], components: [{ "/": "/j/*" }, { "/": "/a/*" }, { "/": "/g/*" }, { "/": "/r/*/api/confirm" }] },
           ],
         },
       };

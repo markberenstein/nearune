@@ -3627,6 +3627,62 @@ setTimeout(inviteSweep, 4 * 60 * 1000);
 // Every 10 minutes, so the 1-hour reminder goes out close to the hour.
 setInterval(inviteSweep, 10 * 60 * 1000);
 
+// One-time "your invite just got easier" push (Mark, Dec 8), to everyone whose
+// invite is still waiting, after invites switched to store links that open the
+// room. Off unless the Railway variable INVITE_EASIER is set:
+//   INVITE_EASIER=dry  -> only logs who would get it ("[invite-easier] dry ...")
+//   INVITE_EASIER=send -> sends it, once per room, 9 AM-9 PM in the inviter's
+//                         own time (later runs pick up anyone outside that window)
+// It stops by itself after Dec 11, 2026.
+const INVITE_EASIER_UNTIL = Date.parse("2026-12-12T08:00:00Z");
+async function inviteEasierSweep(): Promise<void> {
+  const mode = (Bun.env.INVITE_EASIER || "").trim().toLowerCase();
+  if ((mode !== "dry" && mode !== "send") || Date.now() > INVITE_EASIER_UNTIL) return;
+  try {
+    let eligible = 0, nowOk = 0, sent = 0, gone = 0, failed = 0;
+    const lines: string[] = [];
+    for (const id of await listRoomIds()) {
+      let st: any;
+      try { st = await loadState(id); } catch { continue; }
+      if (!id || st.origin === "friend" || st.closed || !st.pendingInvite || st.inviteEasierSent) continue;
+      for (const other of ["mark", "nikita"] as PersonKey[]) {
+        const inv = st.pendingInvite[other];
+        if (!inv || !inv.token || !inviteLive(inv)) continue;
+        if (st.people && st.people[other] && st.people[other].confirmed) continue;
+        const inviterKey: PersonKey = other === "mark" ? "nikita" : "mark";
+        const inviter = st.people && st.people[inviterKey];
+        const sub = st.pushSubs && st.pushSubs[inviterKey];
+        if (!inviter || !inviter.confirmed || !sub) continue;
+        eligible++;
+        const hr = localHour(inviter.tz);
+        const inWindow = hr >= 9 && hr < 21;
+        if (inWindow) nowOk++;
+        lines.push(id + " (" + String(inviter.name || "?").split(" ")[0] + ", " + (inviter.tz || "?") + " " + hr + "h" + (inWindow ? "" : ", later") + ")");
+        if (mode !== "send" || !inWindow) continue;
+        const w = invitedLabel(st.relationship);
+        const res = await sendPush(sub, {
+          title: "Your invite just got easier to accept",
+          body: cap(w) + " can now get Nearune straight from your link, and it opens right into your room. Tap to send it again.",
+          tag: "invite-easier",
+          url: "/r/" + id + "/?resend=1&n=0",
+        } as any);
+        // A failed send (not "app removed") is tried again on the next run.
+        if (res.ok || res.gone) await saveState(id, (s: any) => {
+          s.inviteEasierSent = new Date().toISOString();
+          if (res.gone && s.pushSubs) delete s.pushSubs[inviterKey];
+        });
+        if (res.ok) sent++; else if (res.gone) gone++; else failed++;
+        console.log("[invite-easier] room=" + id + " " + (res.ok ? "sent" : res.gone ? "gone (app removed)" : "failed"));
+      }
+    }
+    console.log("[invite-easier] " + mode + ": " + eligible + " waiting invites with notifications on, " + nowOk + " in their 9 AM-9 PM window now" + (mode === "send" ? "; sent " + sent + ", gone " + gone + ", failed " + failed : "") + ". " + lines.slice(0, 60).join("; "));
+  } catch (err) {
+    console.error("[invite-easier] failed", err);
+  }
+}
+setTimeout(inviteEasierSweep, 2 * 60 * 1000);
+setInterval(inviteEasierSweep, 15 * 60 * 1000);
+
 // Rooms nobody ever signed up in (someone tapped "Invite your first Nearune
 // partner" and left the form) are removed 24 hours after the last sign-up
 // activity in them. Nothing was entered, so nothing is lost; if the person

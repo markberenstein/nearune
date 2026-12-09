@@ -4266,7 +4266,7 @@ const RAW = String.raw`<!doctype html>
     btn.disabled = regBusy;
     btn.addEventListener("click", function () {
       inviteEventLog("join_tap");
-      if (!acceptDraft.name.trim()) { regError = "Enter your name."; renderApp(); return; }
+      if (!acceptDraft.name.trim()) { regError = "Type your first name above so your friend knows it's you."; renderApp(); return; }
       if (!acceptDraft.location.trim()) { acceptDraft.cityEditing = true; regError = t("Enter the city where you're based."); renderApp(); return; }
       if (locCityBlocks) { acceptDraft.cityEditing = true; regError = locCityError; renderApp(); return; }
       regBusy = true; regError = ""; renderApp();
@@ -4446,7 +4446,7 @@ const RAW = String.raw`<!doctype html>
     // gets a red outline and focus, and the button says what's missing, so a
     // tap on Continue never looks like nothing happened.
     regErrField = "";
-    if (!name) { funnelPing("reg_err_name"); regErrField = "name"; regError = t("Enter your name."); renderApp(); return; }
+    if (!name) { funnelPing("reg_err_name"); regErrField = "name"; regError = t("Type your first name above so your friend knows it's you."); renderApp(); return; }
     // Filler words the phone keyboard suggests in an empty box ("I", "I'm",
     // "The"...). Several people tapped one to get past the name box, and their
     // invite then read "I'm invited you to Nearune". Ask for a real name.
@@ -4720,8 +4720,9 @@ const RAW = String.raw`<!doctype html>
     // the city and the phone; who the room is for is asked on the invite
     // card; military time is a setting in the room.
     form.appendChild(h("div", { class: "reg-label", text: t("Your name") }));
-    var nameInputEl = textField(registerDraft.name, "Your name", function (v) { registerDraft.name = v; if (v) funnelPing("reg_name"); if (v && regErrField === "name") { regErrField = ""; regError = ""; clearRegErrorShown(); } });
+    var nameInputEl = textField(registerDraft.name, "Your first name", function (v) { registerDraft.name = v; if (v) funnelPing("reg_name"); if (v && regErrField === "name") { regErrField = ""; regError = ""; clearRegErrorShown(); } });
     form.appendChild(nameInputEl);
+    if (!registerDraft.name && !registerDraft.nameFocusTried) { registerDraft.nameFocusTried = true; setTimeout(function () { try { nameInputEl.focus(); } catch (e) {} }, 150); }
     form.appendChild(h("div", { class: "reg-label", text: t("Your city") }));
     lastLocInputEl = textField(registerDraft.location, "City (e.g. Los Angeles, CA)", function (v) { registerDraft.location = v; registerDraft.locationTouched = true; if (v) funnelPing("reg_city"); if (v && regErrField === "city") { regErrField = ""; regError = ""; clearRegErrorShown(); } suggestLanguageFromLocation(registerDraft, v); });
     form.appendChild(lastLocInputEl);

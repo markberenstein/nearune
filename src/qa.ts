@@ -93,6 +93,16 @@ export async function runQa(): Promise<Report> {
       }
     }
     tokenItems.push({ label: "light inline boxes", ok: true, note: n + " checked" });
+    // A button on the accent color must use --on-accent for its text: in the
+    // live-sky look the accent is white, so white text vanishes (Dec 8: the
+    // "Open Instagram" button was blank).
+    const accentWhite = html.match(/[^{}]*\{[^}]*background:\s*var\(--accent\)[^}]*color:\s*#fff(?:fff)?\b[^}]*\}/gi) || [];
+    contrast++;
+    for (const rule of accentWhite) {
+      const sel = rule.split("{")[0].trim().slice(0, 70);
+      tokenItems.push({ label: "accent button text", ok: false, note: sel });
+      failures.push("contrast " + sel + ": white text on the accent color (blank in the live-sky look); use var(--on-accent)");
+    }
   } catch (e: any) { failures.push("contrast light inline boxes: " + (e?.message || e)); }
 
   const tokenChecks = contrast;

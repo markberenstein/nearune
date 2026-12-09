@@ -331,7 +331,7 @@ const RAW = String.raw`<!doctype html>
   .friend-ask-t { font-weight: 800; font-size: 1.05rem; margin: 0 0 6px; }
   .friend-ask-row { display: flex; gap: 10px; flex-wrap: wrap; }
   .friend-ask-row .picker-btn { flex: 1; }
-  .friend-ask-row .picker-btn.friend-yes { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .friend-ask-row .picker-btn.friend-yes { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
   .friend-ask-inline { margin: 4px 0 10px; }
   .share-card { text-align: center; }
   .share-prev { width: 100%; max-width: 260px; border-radius: 16px; margin: 6px auto 10px; display: block; box-shadow: 0 6px 18px rgba(120,60,30,0.15); }
@@ -341,7 +341,7 @@ const RAW = String.raw`<!doctype html>
   .share-ic { display: block; line-height: 0; }
   .share-prev.small { max-width: 150px; }
   .share-card .picker-btn { display: block; width: 100%; margin-top: 8px; }
-  .share-card .share-go { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .share-card .share-go { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
   .share-steps { text-align: left; margin: 4px 0 14px; padding-left: 22px; font-size: 0.92rem; line-height: 1.45; }
   .share-steps li { margin-bottom: 6px; }
   .share-note { font-size: 0.78rem; opacity: 0.65; margin: 4px 0 10px; }
@@ -6406,7 +6406,7 @@ const RAW = String.raw`<!doctype html>
       var mine = state.people && state.people[viewerKey];
       var otherKey = viewerKey === "mark" ? "nikita" : "mark";
       if (mine && !mine.confirmed && state.pendingConfirm && state.pendingConfirm[viewerKey] && !showRegisterForm && !isConfirmedKey(otherKey)) {
-        renderSoloHome(app, otherKey); return;
+        renderSoloHome(app, otherKey); { var spSolo = sharePanel(); if (spSolo) app.appendChild(spSolo); } return;
       }
       // Someone starting a brand-new room sees today's question first and
       // answers it; name, city and language come after they tap Send.
@@ -6438,7 +6438,7 @@ const RAW = String.raw`<!doctype html>
         app.appendChild(pushPromptDialog(!otherConfirmedYet)); return;
       }
 
-      if (!otherConfirmedYet) { renderSoloHome(app, otherKey); return; }
+      if (!otherConfirmedYet) { renderSoloHome(app, otherKey); { var spSolo = sharePanel(); if (spSolo) app.appendChild(spSolo); } return; }
       if (soloFeedKey) { soloFeedKey = ""; loadWeather(); loadNews(); loadHolidays(); loadMusic(); loadThemeSong(); loadMovies(); }
     }
 
@@ -8298,13 +8298,13 @@ const RAW = String.raw`<!doctype html>
       }
       close();
     });
-    // Instagram (Mark, Nov 28): Stories, where a Link sticker makes the link
-    // tappable (posts can't have links). The card is fetched ahead so the share
+    // Instagram: a post on their own feed (Mark, Dec 8; was a story with a
+    // Link sticker, Nov 28). The card is fetched ahead so the share
     // still counts as the person's tap.
     var igFile = null;
     var igPrep = function () {
       if (igFile) return;
-      fetch("/share-cards/" + kind + ".png").then(function (r) { return r.blob(); }).then(function (blob) {
+      fetch("/share-cards/" + kind + "-ig.png").then(function (r) { return r.blob(); }).then(function (blob) {
         igFile = new File([blob], "nearune.png", { type: "image/png" });
       }).catch(function () {});
     };
@@ -8316,34 +8316,37 @@ const RAW = String.raw`<!doctype html>
     if (sharePanelOpen.ig) {
       igPrep();
       var igGo = h("button", { type: "button", class: "picker-btn share-go", text: t("Open Instagram") });
+      // Feed post (Mark, Dec 8): the caption is copied (posts can't have a
+      // tappable link, so it names the site and tags @getnearune).
+      var igCaption = msg + "\n\n" + t("Get Nearune: nearune.ai") + "\n@getnearune";
       igGo.addEventListener("click", function () {
-        copyQuiet(link);
+        copyQuiet(igCaption);
         // App 1.0.6+: the app's own share menu with the card picture, so it
         // goes straight into a story (the web view can't share files itself).
         var NSi = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NearuneShare;
         if (isNativeApp() && NSi && NSi.shareImage) {
-          NSi.shareImage({ url: "https://nearune.ai/share-cards/" + kind + ".png" }).then(function (r) { if (r && (r.completed || r.opened)) done("ig"); }, function () {
-            openOut(location.origin + "/share-cards/" + kind + ".png");
-            alertToast(t("Save the picture, then add it to your Instagram story."));
+          NSi.shareImage({ url: "https://nearune.ai/share-cards/" + kind + "-ig.png" }).then(function (r) { if (r && (r.completed || r.opened)) done("ig"); }, function () {
+            openOut(location.origin + "/share-cards/" + kind + "-ig.png");
+            alertToast(t("Save the picture, then post it on Instagram. The caption is copied."));
           });
         } else if (igFile && navigator.canShare && navigator.canShare({ files: [igFile] })) {
           navigator.share({ files: [igFile] }).then(function () { done("ig"); }, function () {});
         } else {
-          openOut(location.origin + "/share-cards/" + kind + ".png");
-          alertToast(t("Save the picture, then add it to your Instagram story."));
+          openOut(location.origin + "/share-cards/" + kind + "-ig.png");
+          alertToast(t("Save the picture, then post it on Instagram. The caption is copied."));
           done("ig");
         }
         close();
       });
       var steps = h("ol", { class: "share-steps" }, [
-        h("li", { text: t("Tap Open Instagram, then pick Your story.") }),
-        h("li", { text: t("Tap the sticker icon, choose Link, and paste. The link is already copied.") }),
-        h("li", { text: t("Add @getnearune so we can say thanks.") }),
+        h("li", { text: t("Tap Open Instagram, pick Instagram, then Post.") }),
+        h("li", { text: t("Paste the caption. It's already copied, with @getnearune so we can say thanks.") }),
+        h("li", { text: t("Tap Share.") }),
       ]);
       var back = h("button", { type: "button", class: "picker-btn", text: t("Back") });
       back.addEventListener("click", function () { sharePanelOpen.ig = false; renderApp(); });
       var igCard = h("div", { class: "picker-card share-card" }, [
-        h("h2", { text: t("Share to your Instagram story") }),
+        h("h2", { text: t("Post it on your Instagram") }),
         h("img", { src: "/share-cards/" + kind + ".png", alt: "", class: "share-prev small" }),
         steps, igGo, back,
       ]);

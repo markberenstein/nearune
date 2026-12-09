@@ -1068,7 +1068,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const cm = /^\/c\/([a-z0-9-]{1,30})$/.exec(sp);
       // Shout-out cards (Mark, Nov 28): /share-cards/<kind>.png (square, for
       // Instagram) and <kind>-og.png (Facebook link preview).
-      const card = /^\/share-cards\/(first|d3|d7|d30|d100|streak|matched|generic|invite)(-og)?\.png$/.exec(sp);
+      const card = /^\/share-cards\/(first|d3|d7|d30|d100|streak|matched|generic|invite)(-og|-ig)?\.png$/.exec(sp);
       if (req.method === "GET" && card) {
         const f = Bun.file(import.meta.dir + "/share-cards/" + card[1] + (card[2] || "") + ".png");
         if (!(await f.exists())) return new Response("Not found", { status: 404 });
@@ -2074,7 +2074,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
           const nm = pp ? String(pp.name || "Someone") + (pp.location ? " (" + pp.location + ")" : "") : "Someone";
           const CARD_LABEL: Record<string, string> = { first: "first day", d3: "3 days", d7: "7 days", d30: "30 days", d100: "100 days", streak: "streak", matched: "Make a friend match", generic: "general" };
           const where = step === "shout_fb" ? "Facebook" : step === "shout_ig" ? "Instagram" : "a text or other app";
-          const tip = step === "shout_ig" ? " Look for a story tagging @getnearune." : step === "shout_fb" ? " Watch the Nearune page for a share." : "";
+          const tip = step === "shout_ig" ? " Look for an Instagram post tagging @getnearune." : step === "shout_fb" ? " Watch the Nearune page for a share." : "";
           slackFunnel("SHOUT", ":mega: *Shout-out:* " + nm + " tapped Share to " + where + (card ? " (" + CARD_LABEL[card] + " card)" : "") + " · room " + roomId + (cur.origin === "friend" ? " (Make a friend)" : "") + " · " + nowPT() + "." + tip);
         }
       }
@@ -3635,6 +3635,7 @@ setInterval(inviteSweep, 10 * 60 * 1000);
 //                         own time (later runs pick up anyone outside that window)
 // It stops by itself after Dec 11, 2026.
 const INVITE_EASIER_UNTIL = Date.parse("2026-12-12T08:00:00Z");
+const INVITE_EASIER_BEFORE = Date.parse("2026-12-08T20:00:00Z");
 async function inviteEasierSweep(): Promise<void> {
   const mode = (Bun.env.INVITE_EASIER || "").trim().toLowerCase();
   if ((mode !== "dry" && mode !== "send") || Date.now() > INVITE_EASIER_UNTIL) return;
@@ -3648,6 +3649,10 @@ async function inviteEasierSweep(): Promise<void> {
       for (const other of ["mark", "nikita"] as PersonKey[]) {
         const inv = st.pendingInvite[other];
         if (!inv || !inv.token || !inviteLive(inv)) continue;
+        // Only invites made BEFORE the store links went live (Dec 8, ~12:00 PM PT).
+        // Newer invites already carry the store links, so "your invite just got
+        // easier" would make no sense to them (it reached two on Dec 8 before this).
+        if (!(Date.parse(inv.at) < INVITE_EASIER_BEFORE)) continue;
         if (st.people && st.people[other] && st.people[other].confirmed) continue;
         const inviterKey: PersonKey = other === "mark" ? "nikita" : "mark";
         const inviter = st.people && st.people[inviterKey];

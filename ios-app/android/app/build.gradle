@@ -34,11 +34,12 @@ android {
             if (System.getenv("CM_KEYSTORE_PATH")) {
                 signingConfig signingConfigs.release
             }
-            // Code shrinking (1.0.6): Google Play flagged "DEX code optimization
-            // below threshold". The mapping file ships inside the app bundle, so
-            // Play shows readable crash reports without a separate upload.
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Code shrinking OFF again (build 11, Dec 8): Google's reviewer reported
+            // "crashes after opening" on build 10 (builds 9 and 10 were the first with shrinking on),
+            // and no crash showed up in any report. 1.0.5 was approved without it.
+            // Turn it back on only after testing on many devices in Firebase Test Lab.
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
 }

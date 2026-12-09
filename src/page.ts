@@ -4215,7 +4215,8 @@ const RAW = String.raw`<!doctype html>
       inviter ? null : h("a", { class: "reg-back", href: "/home", style: "display:inline-block;margin:-6px 0 6px -4px;", text: "\u2039 " + t("Rooms") }),
       h("div", { class: "eyebrow" }, [h("span", { text: t("You're invited") })]),
       h("p", { class: "question", text: invFirst ? tTemplate("{name} is waiting for you", { name: invFirst }) : t("Finish setting up your Nearune.") }),
-      invFirst ? h("p", { class: "reg-sub", style: "margin-top:-4px;", text: tTemplate("Add your name to join {name}'s room.", { name: invFirst }) }) : null
+      invFirst ? h("p", { class: "reg-sub", style: "margin-top:-4px;", text: tTemplate("Add your name to join {name}'s room.", { name: invFirst }) }) : null,
+      h("p", { class: "puzzle-guess-note", style: "margin:10px 0 16px;", text: t("Joining by invite gives you the full version of Nearune.") })
     ]);
     var form = h("div", { class: "puzzle-setup" });
     applySavedProfile(acceptDraft);

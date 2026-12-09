@@ -54,6 +54,7 @@ export const INVITE_STRINGS = [
   "Get the app to join",
   "Tap your store. After you install, Nearune opens right into {0}'s room.",
   "Tap your store. After you install, Nearune opens right into the room.",
+  "Joining by invite gives you the full version of Nearune.",
 ];
 type Tr = Record<string, string>;
 function T(tr: Tr | undefined, en: string, who?: string): string {
@@ -221,6 +222,7 @@ body{margin:0;background:var(--cream);color:var(--ink);font-family:'Manrope',sys
   <div class="brand"><img src="/apple-touch-icon.png" alt="">Nearune</div>
   <h1 class="who">${esc(opts.inviter ? T(tr, "{0} invited you", who) : T(tr, "Someone invited you"))}</h1>
   <p class="sub">${esc(T(tr, "One question a day, just for the two of you. Answer it, then see each other's answers."))}</p>
+  <p class="sub">${esc(T(tr, "Joining by invite gives you the full version of Nearune."))}</p>
   ${opts.preview ? previewBlock(opts.preview, who, tr) : ""}
   <!-- App first (Mark, Dec 8): the store badges ARE the invite. Tapping one
        holds this invite, so the app's first open goes straight into the room.

@@ -201,7 +201,8 @@ export function buildHomePage(): string {
       var note = el("p", { style: "margin:8px 0 0;font-size:.85rem;color:#6F6054", text: "Or type the room code from the invite under Join a room." });
       b.addEventListener("click", function () {
         var go = function (t) {
-          var m = String(t || "").match(new RegExp("/j/([a-z0-9]{1,40})/([a-z0-9-]{6,64})", "i"));
+          // Invite messages carry /a/ (iPhone) and /g/ (Android) links since Dec 8; older ones /j/.
+          var m = String(t || "").match(new RegExp("/[jag]/([a-z0-9]{1,40})/([a-z0-9-]{6,64})", "i"));
           if (m) { location.href = "/j/" + m[1].toLowerCase() + "/" + m[2]; return; }
           // a room they already joined in the browser (copied when they tapped Get the app)
           var mr = String(t || "").match(new RegExp("/r/([a-z0-9]{1,40})/[?]viewer=(mark|nikita)", "i"));

@@ -589,7 +589,11 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       // The phone's own store wins; otherwise the store the link was for.
       const gStore = gAndroid ? playUrl : gIos ? appleUrl : sKind === "g" ? playUrl : appleUrl;
       const gBot = previewBotName(gUa);
-      if (gBot) return new Response(null, { status: 302, headers: { location: sKind === "g" ? GOOGLE_PLAY_URL : appleUrl, "cache-control": "no-store" } });
+      // Chat preview robots (Mark, Dec 9): show the personal invite card
+      // ("Mark sent you a question" with the question) again, not a plain
+      // store card. The /j/ page builds that card and logs the preview.
+      // People who tap still go to the app or their store below.
+      if (gBot) return new Response(null, { status: 302, headers: { location: "/j/" + gRoom + "/" + gToken, "cache-control": "no-store" } });
       if (!(await roomExists(gRoom))) return new Response(null, { status: 302, headers: { location: gStore } });
       const gState = await loadState(gRoom);
       let gWho: PersonKey | null = null;

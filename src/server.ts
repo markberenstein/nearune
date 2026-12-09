@@ -133,8 +133,7 @@ function pacificDay(d: Date): string {
 function notifyRoomMilestone(n: number): void {
   const hook = Bun.env.SLACK_WEBHOOK_URL;
   if (!hook || n < 10 || n % 10 !== 0) return;
-  const cap = parseInt(Bun.env.REGISTRATION_DAILY_CAP || "50", 10) || 50;
-  const text = ":tada: Nearune: " + n + " new rooms created today (" + pacificDay(new Date()) + ")." + (n >= cap ? " Daily cap of " + cap + " reached \u2014 new rooms are paused until tomorrow." : "");
+  const text = ":tada: Nearune: " + n + " new rooms created today (" + pacificDay(new Date()) + ").";
   fetch(hook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) })
     .then((r) => { if (!r.ok) console.error("[slack] milestone post failed status=" + r.status); })
     .catch((e) => console.error("[slack] milestone post error", e));
@@ -802,16 +801,11 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       if (!rateLimit("create-room:" + clientIp(req, server), 5, HOUR)) {
         return json({ error: "rate_limited" }, { status: 429 });
       }
-      // Guardrails: a manual kill switch (REGISTRATIONS_PAUSED=1) and a daily
-      // cap (REGISTRATION_DAILY_CAP, default 50 new rooms per Pacific day).
-      // Only creating a NEW room is gated — existing rooms and invited
-      // partners joining them are never blocked.
+      // Guardrail: a manual kill switch only (REGISTRATIONS_PAUSED=1). The daily
+      // room cap was removed (Mark, Dec 9): no limit on new rooms per day.
+      // Existing rooms and invited partners joining them are never blocked.
       const waitMsg = "Nearune is getting a lot of love today, and we're working to catch up before welcoming more new rooms. Please check back tomorrow — we'd love to have you!";
       if (Bun.env.REGISTRATIONS_PAUSED === "1" || Bun.env.REGISTRATIONS_PAUSED === "true") {
-        return json({ error: "registrations_paused", message: waitMsg }, { status: 503 });
-      }
-      const cap = parseInt(Bun.env.REGISTRATION_DAILY_CAP || "50", 10) || 50;
-      if ((await roomsCreatedTodayQuick()) >= cap) {
         return json({ error: "registrations_paused", message: waitMsg }, { status: 503 });
       }
       // Optional room name from the first partner ("Our Sky" -> oursky, or oursky47 if taken).
@@ -2445,6 +2439,9 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         (s as any).joinedByInvite = new Date().toISOString();
       });
       console.log("[invite-accepted] room=" + (roomId || "main") + " who=" + who);
+      // The invite is used: drop any held copy of it, so the next new install on the
+      // same network (someone else in the house) starts fresh instead of a used invite.
+      try { let dropped = false; for (const [k, v] of deferredInvites) if (v && typeof v.dest === "string" && v.dest.includes("token=" + token)) { deferredInvites.delete(k); dropped = true; } if (dropped) saveDeferredSoon(); } catch {}
       try { notifyInviteEvent(roomId || "main", "joined", { ...state, pendingInvite: { [who!]: { token } } }, name); } catch {}
       alertedRooms().then((ar) => {
         if (ar.has(roomId)) slackPost(":white_check_mark: FIX WORKED: " + name + " joined room " + roomId + ", one of the rooms that got today's \"send your link again\" alert.", "fix-worked");

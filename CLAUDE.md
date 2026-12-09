@@ -56,6 +56,13 @@ something here changes, update this file in the same commit.
 - Server build: `bun build src/server.ts --target=bun --outdir <tmp> --external @resvg/resvg-wasm`
 - Page scripts: extract the `<script>` blocks from `buildPageHtml`, `buildHomePage` and
   `buildInvitePage`, then `node --check` each.
+- **Invite and join journeys (required for any change to invites, joining, sign-up,
+  the invite page, the home page or app links):** `bash tests/invite-e2e/run.sh`.
+  It plays the inviter and the friend on every path (chat previews, iPhone and
+  Android with and without the app, new network and paste, room code, computer,
+  phone browser, expired and used links, city retry, same-house installs) on a
+  throwaway local copy. All must pass. When a new path or bug turns up, add a
+  journey for it in `suite.cjs` first.
 - Local server: `PORT=xxxx bun src/server.ts` (local files, no network geocoding),
   driven with Playwright at phone sizes. To test Android-app behavior, add `; wv)` to
   the user agent. To test the iOS/Android app shell, inject `window.Capacitor`.
@@ -94,7 +101,8 @@ something here changes, update this file in the same commit.
 - `INVITE_EASIER`: the one-time "your invite just got easier" push. `dry` logs who
   would get it; `send` sends it (once per room, 9 AM to 9 PM local time). It ends by
   itself after Dec 11, 2026. Set to `send` on Dec 8.
-- `REGISTRATIONS_PAUSED`, `REGISTRATION_DAILY_CAP` (default 50): limits on new rooms.
+- `REGISTRATIONS_PAUSED`: manual switch that stops new rooms. There is no daily room
+  cap (removed Dec 9); `REGISTRATION_DAILY_CAP` is no longer read.
 
 ## Open items (update as they close)
 

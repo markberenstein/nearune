@@ -4723,7 +4723,7 @@ const RAW = String.raw`<!doctype html>
     form.appendChild(h("div", { class: "reg-label", text: t("Your name") }));
     var nameInputEl = textField(registerDraft.name, "What your friend calls you", function (v) { registerDraft.name = v; if (v) funnelPing("reg_name"); if (v && regErrField === "name") { regErrField = ""; regError = ""; clearRegErrorShown(); } });
     form.appendChild(nameInputEl);
-    if (!registerDraft.name && !registerDraft.nameFocusTried) { registerDraft.nameFocusTried = true; setTimeout(function () { try { nameInputEl.focus(); } catch (e) {} }, 150); }
+    if (!registerDraft.name && !registerDraft.nameFocusDone) { setTimeout(function () { try { if (document.contains(nameInputEl) && !registerDraft.name) { nameInputEl.focus(); registerDraft.nameFocusDone = true; } } catch (e) {} }, 150); }
     form.appendChild(h("div", { class: "reg-label", text: t("Your city") }));
     lastLocInputEl = textField(registerDraft.location, "City (e.g. Los Angeles, CA)", function (v) { registerDraft.location = v; registerDraft.locationTouched = true; if (v) funnelPing("reg_city"); if (v && regErrField === "city") { regErrField = ""; regError = ""; clearRegErrorShown(); } suggestLanguageFromLocation(registerDraft, v); });
     form.appendChild(lastLocInputEl);

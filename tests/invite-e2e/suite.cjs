@@ -233,6 +233,33 @@ async function store(p) { await p.route(/apps\.apple\.com|play\.google\.com|itun
     rec('City not accepted: friend joins after typing a city', joined(inv12.room));
   }
 
+  // 13. Computer opens the iPhone or Android link from the invite message (Dec 10).
+  // Dec 8-9: these links sent every non-phone visitor to a store page, so a
+  // friend on a PC could not reach the room. A computer must land on the /j/
+  // page and be able to join in the browser. An iPad in desktop mode (Mac UA
+  // with touch) is a phone: it keeps the store flow.
+  const WIN_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+  const MAC_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
+  const LINUX_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+  for (const [label, ua, link] of [['Windows Chrome, iPhone link', WIN_UA, 'a'], ['Windows Chrome, Android link', WIN_UA, 'g'], ['Mac Safari, iPhone link', MAC_UA, 'a'], ['Mac Safari, Android link', MAC_UA, 'g'], ['Linux Chrome, iPhone link', LINUX_UA, 'a']]) {
+    const invC = await makeInvite(b, BASE);
+    const f = await page(b, 'Desktop Chrome', { ip: NET + '13.' + (1 + Math.floor(Math.random() * 200)), ua });
+    await store(f);
+    await f.goto(invC[link]).catch(() => {}); await f.waitForTimeout(1500);
+    const url = f.url(); const body = await f.innerText('body').catch(() => '');
+    const onInvitePage = url.includes('/j/' + invC.room + '/');
+    const offersBrowser = /Or join in the browser/i.test(body);
+    rec('Computer opens link (' + label + '): lands on the invite page, not a store page', onInvitePage && offersBrowser, url);
+    if (offersBrowser) { await f.click('text=Or join in the browser'); rec('Computer opens link (' + label + '): friend joins in the browser', await finishJoin(f, invC.room, 'c13')); }
+  }
+  { const invI = await makeInvite(b, BASE);
+    const f = await page(b, 'Desktop Chrome', { ip: NET + '13.250', ua: MAC_UA });
+    await f.addInitScript(() => { try { Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, get: () => 5 }); } catch (e) {} });
+    await store(f);
+    await f.goto(invI.a).catch(() => {}); await f.waitForTimeout(1500);
+    rec('iPad in desktop mode (Mac UA with touch) keeps the store flow', !f.url().includes('/j/') && /Get Nearune/i.test(await f.innerText('body').catch(() => '')), f.url());
+  }
+
   await b.close();
   const fails = results.filter(r => !r.ok);
   console.log(`\n${results.length - fails.length} of ${results.length} passed`);

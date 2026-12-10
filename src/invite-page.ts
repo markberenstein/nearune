@@ -385,7 +385,7 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
 // invite link" box when the first open couldn't match the network (iCloud
 // Private Relay, Wi-Fi vs cellular). Now one tap copies the invite and then
 // opens the store. Inside the app it still forwards straight to the invite.
-export function buildStoreTapPage(opts: { inviter: string; roomId: string; dest: string; store: string; intent: string; copyText: string; tr?: Tr; lang?: string }): string {
+export function buildStoreTapPage(opts: { inviter: string; roomId: string; dest: string; store: string; intent: string; copyText: string; web?: string; tr?: Tr; lang?: string }): string {
   const who = opts.inviter || "Someone";
   const J = (v: string) => JSON.stringify(v).replace(/</g, "\\u003c");
   const t = (en: string) => esc(T(opts.tr, en, who));
@@ -400,6 +400,7 @@ export function buildStoreTapPage(opts: { inviter: string; roomId: string; dest:
 <p class="n">${t("This also copies your invite. If the app opens without {0}'s room, tap Paste your invite link.")}</p></div>
 <script>(function(){var dest=${J(opts.dest)},store=${J(opts.store)},intent=${J(opts.intent)},copy=${J(opts.copyText)},room=${J(opts.roomId)};
 try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()){location.replace(dest);return;}}catch(e){}
+try{if(/Macintosh/i.test(navigator.userAgent||"")&&!(navigator.maxTouchPoints>1)){location.replace(${J(opts.web || "")});return;}}catch(e){}
 var go=document.getElementById("go"),android=/Android/i.test(navigator.userAgent||"");
 if(android)go.setAttribute("href",intent);
 function old(){try{var x=document.createElement("textarea");x.value=copy;x.setAttribute("readonly","");x.style.position="fixed";x.style.opacity="0";document.body.appendChild(x);x.select();x.setSelectionRange(0,99999);document.execCommand("copy");document.body.removeChild(x);}catch(e){}}

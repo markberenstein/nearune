@@ -593,6 +593,12 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       // store card. The /j/ page builds that card and logs the preview.
       // People who tap still go to the app or their store below.
       if (gBot) return new Response(null, { status: 302, headers: { location: "/j/" + gRoom + "/" + gToken, "cache-control": "no-store" } });
+      // Computers (Mark, Dec 10): a Windows, Linux or ChromeOS browser can't
+      // install the phone app, so it goes to the web invite page, which loads
+      // the room in the browser like before the store links. A Mac is handled
+      // on the store page itself (see buildStoreTapPage), because an iPad in
+      // desktop mode sends a Mac user agent too.
+      if (!gIos && !gAndroid && /Windows|Linux|CrOS|X11/i.test(gUa)) return new Response(null, { status: 302, headers: { location: "/j/" + gRoom + "/" + gToken, "cache-control": "no-store" } });
       if (!(await roomExists(gRoom))) return new Response(null, { status: 302, headers: { location: gStore } });
       const gState = await loadState(gRoom);
       let gWho: PersonKey | null = null;
@@ -635,7 +641,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
           new Promise((r) => setTimeout(r, 2500)),
         ]);
       }
-      const gHtml = buildStoreTapPage({ inviter: gInviter, roomId: gRoom, dest: gDest, store: gStore, intent: gIntent, copyText: "Nearune invite: " + publicOrigin + "/j/" + gRoom + "/" + gToken, tr: gTr, lang: gLang });
+      const gHtml = buildStoreTapPage({ inviter: gInviter, roomId: gRoom, dest: gDest, store: gStore, intent: gIntent, copyText: "Nearune invite: " + publicOrigin + "/j/" + gRoom + "/" + gToken, web: "/j/" + gRoom + "/" + gToken, tr: gTr, lang: gLang });
       return new Response(gHtml, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
 

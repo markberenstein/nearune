@@ -606,26 +606,31 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         const pi = gState.pendingInvite && gState.pendingInvite[k];
         if (pi && pi.token === gToken && inviteLive(pi)) gWho = k;
       }
-      // Expired or used link: the invite page explains it.
-      if (!gWho) return new Response(null, { status: 302, headers: { location: "/j/" + gRoom + "/" + gToken } });
-      const gDest = "/r/" + gRoom + "/?invite=" + gWho + "&token=" + gToken;
+      // A link someone already joined with (Mark, Dec 10) still works: it takes
+      // that person back into the room (new phone, reinstall), see /j/ below.
+      const gUsedWho = gWho ? null : usedInviteWho(gState, gToken);
+      // Expired link: the invite page explains it.
+      if (!gWho && !gUsedWho) return new Response(null, { status: 302, headers: { location: "/j/" + gRoom + "/" + gToken } });
+      const gPerson = (gWho || gUsedWho) as PersonKey;
+      const gDest = gUsedWho ? "/r/" + gRoom + "/?viewer=" + gUsedWho : "/r/" + gRoom + "/?invite=" + gWho + "&token=" + gToken;
       try {
-        notifyInviteEvent(gRoom, "opened", gState, inviteDevice(gUa) + ", " + (sKind === "a" ? "iPhone" : "Android") + " store link");
+        if (gUsedWho) console.log("[invite-reenter] room=" + gRoom + " who=" + gUsedWho + " via=store-link \"" + inviteDevice(gUa) + "\"");
+        else notifyInviteEvent(gRoom, "opened", gState, inviteDevice(gUa) + ", " + (sKind === "a" ? "iPhone" : "Android") + " store link");
         const dk = deferredKey(clientIp(req, server)); const prev: any = deferredInvites.get(dk);
         deferredInvites.set(dk, { dest: gDest, at: Date.now(), ...(prev && prev.dest === gDest && prev.ans ? { ans: prev.ans } : {}) } as any); saveDeferredSoon();
         noteDeferredDetails(dk, clientIp(req, server), req, gDest);
-        console.log("[invite-event] room=" + gRoom + " step=store \"" + inviteDevice(gUa) + "\"");
+        if (!gUsedWho) console.log("[invite-event] room=" + gRoom + " step=store \"" + inviteDevice(gUa) + "\"");
       } catch {}
       const gIntent = "intent://" + new URL(publicOrigin).host + "/j/" + gRoom + "/" + gToken + "#Intent;scheme=https;package=com.nearune.app;S.browser_fallback_url=" + encodeURIComponent(playUrl) + ";end";
       // One tap before the store (Mark, Dec 9): the tap copies the invite, so
       // when the app's first open can't match this network its "Paste your
       // invite link" box has it. Friends who opened the link and then made
       // their own room instead (Dec 9) never reached the invite.
-      const gInvKey: PersonKey = gWho === "mark" ? "nikita" : "mark";
+      const gInvKey: PersonKey = gPerson === "mark" ? "nikita" : "mark";
       const gInviter = String((((gState as any).people || {})[gInvKey] || {}).name || "").trim() || "Someone";
       let gLang = "en";
       try {
-        const gInv: any = gState.pendingInvite && gState.pendingInvite[gWho];
+        const gInv: any = gState.pendingInvite && gState.pendingInvite[gPerson];
         const chosen = gInv && gInv.lang ? langCodeForName(String(gInv.lang)) : null;
         const al = (req.headers.get("accept-language") || "").split(",")[0].trim().toLowerCase();
         const pick = (chosen || (/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/.test(al) ? al : "en")).toLowerCase();
@@ -653,6 +658,15 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       let sWho = "";
       for (const k of ["mark", "nikita"] as const) {
         if (sState.pendingInvite && sState.pendingInvite[k] && sState.pendingInvite[k]!.token === sToken && inviteLive(sState.pendingInvite[k]!)) sWho = k;
+      }
+      // A link someone already joined with keeps working forever (Mark, Dec 10):
+      // it takes that person straight back into their room, in a browser or in
+      // the app, with no form. Link-preview bots still get the normal page.
+      const sUsedWho = sWho ? null : usedInviteWho(sState, sToken);
+      if (sUsedWho && !previewBotName(req.headers.get("user-agent") || "")) {
+        const sUa = req.headers.get("user-agent") || "";
+        console.log("[invite-reenter] room=" + sRoom + " who=" + sUsedWho + " via=link \"" + inviteDevice(sUa) + "\"");
+        return new Response(null, { status: 302, headers: { location: "/r/" + sRoom + "/?viewer=" + sUsedWho, "cache-control": "no-store" } });
       }
       const dest = "/r/" + sRoom + "/" + (sWho ? "?invite=" + sWho + "&token=" + sToken : "");
       // An old link (Mark, Dec 1): say it expired and offer "Let them know",
@@ -2528,6 +2542,8 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         const invitedHandle = s.pendingInvite && s.pendingInvite[who!] && s.pendingInvite[who!]!.instagram;
         s.people[who!] = { name, location, language, tz: tz || undefined, confirmed: true, ...(invitedHandle ? { instagram: invitedHandle } : {}) };
         if (s.pendingInvite) delete s.pendingInvite[who!];
+        // Keep the used link (Mark, Dec 10): opening it again takes this person back into the room.
+        s.usedInvites = Object.assign({}, s.usedInvites || {}, { [token]: { who: who!, at: new Date().toISOString() } });
         (s as any).joinedByInvite = new Date().toISOString();
       });
       console.log("[invite-accepted] room=" + (roomId || "main") + " who=" + who);
@@ -3456,6 +3472,13 @@ ensurePuzzleMigrated("").catch((err) => console.error("[puzzle-migrate] failed",
 // reminder 1 hour after the invite was sent if they still haven't joined.
 const INVITE_TTL_MS = 3 * 24 * 60 * 60 * 1000; // 3 days (Mark kept 3, Dec 1)
 const HOUR_NUDGE_MS = 60 * 60 * 1000;
+// A link a friend already joined with (Mark, Dec 10: it keeps working forever and
+// takes that person back into the room). Only while that person is still in it.
+function usedInviteWho(st: any, token: string): PersonKey | null {
+  const u = st && st.usedInvites && st.usedInvites[token];
+  if (!u || (u.who !== "mark" && u.who !== "nikita")) return null;
+  return st.people && st.people[u.who] && st.people[u.who].confirmed ? u.who : null;
+}
 function inviteLive(inv: { at: string }): boolean {
   const t = Date.parse(inv.at);
   return !isFinite(t) || Date.now() - t < INVITE_TTL_MS;

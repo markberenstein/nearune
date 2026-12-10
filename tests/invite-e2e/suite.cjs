@@ -260,6 +260,39 @@ async function store(p) { await p.route(/apps\.apple\.com|play\.google\.com|itun
     rec('iPad in desktop mode (Mac UA with touch) keeps the store flow', !f.url().includes('/j/') && /Get Nearune/i.test(await f.innerText('body').catch(() => '')), f.url());
   }
 
+  // 14. A link a friend already joined with keeps working forever (Mark, Dec 10):
+  // opening it again on a new device takes that person back into the room, with no
+  // form, from the plain link, the iPhone link and the Android link, on a computer
+  // and on phones. It must not show the join form again, and must not leak the token.
+  {
+    const invU = await makeInvite(b, BASE);
+    const f1 = await page(b, 'Desktop Chrome', { ip: NET + '14.1', ua: WIN_UA });
+    await f1.goto(BASE + '/j/' + invU.room + '/' + invU.token).catch(() => {});
+    const br = await f1.waitForSelector('text=Or join in the browser', { timeout: 15000 }).catch(() => null);
+    if (br) await br.click();
+    rec('Used link: friend joins first', br ? await finishJoin(f1, invU.room, 'first') : false);
+    for (const [label, dev, ua, url, ip] of [
+      ['plain link on a new computer', 'Desktop Chrome', WIN_UA, BASE + '/j/' + invU.room + '/' + invU.token, NET + '14.2'],
+      ['iPhone link on a new computer', 'Desktop Chrome', WIN_UA, invU.a, NET + '14.3'],
+      ['Android link on a new computer', 'Desktop Chrome', LINUX_UA, invU.g, NET + '14.4'],
+    ]) {
+      const f = await page(b, dev, { ip, ua });
+      await store(f);
+      await f.goto(url).catch(() => {}); await f.waitForTimeout(2500);
+      const u = f.url();
+      const viewer = await f.evaluate((r) => { try { return localStorage.getItem('sameSkyViewer:' + r); } catch (e) { return 'ERR'; } }, invU.room).catch(() => 'ERR');
+      const nameBox = await f.locator('input[placeholder="Your name"]').count().catch(() => 0);
+      rec('Used link (' + label + '): goes back into the room, no join form', u.includes('/r/' + invU.room + '/') && viewer === 'nikita' && nameBox === 0, u + ' viewer=' + viewer + ' nameBoxes=' + nameBox);
+    }
+    const fp = await page(b, 'iPhone 13', { ip: NET + '14.5', ua: IPHONE_UA });
+    await store(fp);
+    await fp.goto(invU.a).catch(() => {}); await fp.waitForTimeout(2000);
+    const pb = await fp.innerText('body').catch(() => '');
+    rec('Used link (iPhone link on a phone): shows the Get Nearune page, not an error', /Get Nearune/i.test(pb), fp.url());
+    const st = await fetch(BASE + '/r/' + invU.room + '/api/state').then(r => r.text()).catch(() => '');
+    rec('Used link: the saved link is not exposed in the room state', st.length > 0 && !st.includes(invU.token));
+  }
+
   await b.close();
   const fails = results.filter(r => !r.ok);
   console.log(`\n${results.length - fails.length} of ${results.length} passed`);

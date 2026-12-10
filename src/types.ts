@@ -232,6 +232,10 @@ export type State = {
   // Tokens of invite links that expired (kept so an old link can say so and
   // tell the inviter). Newest few only.
   expiredInvites?: Record<string, { who: PersonKey; at: string }>;
+  // Tokens of invite links a friend joined with (Mark, Dec 10: a used link keeps
+  // working forever and takes that person back into the room, e.g. after a
+  // reinstall or a new phone). Server-only (forClient strips it).
+  usedInvites?: Record<string, { who: PersonKey; at: string }>;
   reported?: boolean;
   // Text that tripped the vulgar/NSFW screen (server-only; admin sees the count).
   flags?: { at: string; who: string; kind: string; word: string; excerpt: string }[];

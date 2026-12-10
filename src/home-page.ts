@@ -169,36 +169,79 @@ export function buildHomePage(): string {
     } catch (e) {}
   })();
 
-  // Brand-new install that came from an invite link opened in Safari: the
-  // server held the invite for this network for 2 hours. Ask once.
+  // Brand-new install that came from an invite link: the server held the
+  // invite for this network, so ask once. If the network doesn't match
+  // (iCloud Private Relay, Wi-Fi vs cellular, a carrier routing far away) but
+  // exactly one invite was tapped in this country recently, the server says
+  // who, and we ask "Are you joining X's room?" (Mark, Dec 9). Otherwise
+  // "Got an invite?" comes first, above Make a friend.
   (function () {
     try {
       var native = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
       if (!native || rooms.length || localStorage.getItem("nearuneDeferredChecked")) return;
       localStorage.setItem("nearuneDeferredChecked", "1");
       fetch("/api/deferred-invite").then(function (r) { return r.json(); }).then(function (d) {
-        if (d && typeof d.dest === "string" && d.dest.indexOf("/r/") === 0) {
-          // The answer they typed on the invite page before getting the app: the room saves it once they join.
-          var rm = d.dest.match(new RegExp("^/r/([a-z0-9]+)/"));
-          if (rm && d.ans && d.ans.text) { try { localStorage.setItem("nearuneInviteAnswer:" + rm[1], JSON.stringify({ text: String(d.ans.text), qKey: String(d.ans.qKey || ""), at: Date.now() })); } catch (e) {} }
-          location.href = d.dest;
-        }
+        if (d && typeof d.dest === "string" && d.dest.indexOf("/r/") === 0) goToInvite(d);
+        else if (d && d.maybe && d.maybe.id && d.maybe.inviter) showInviteConfirm(d.maybe);
         else showInvitePaste();
       }).catch(function () { showInvitePaste(); });
     } catch (e) {}
   })();
 
-  // Backup for a new install that came from an invite but couldn't be
-  // matched to it (switched from Wi-Fi to cellular, etc.): the invite page
-  // copied the link, so one tap pastes it and opens the invite.
+  function goToInvite(d) {
+    // The answer they typed on the invite page before getting the app: the room saves it once they join.
+    var rm = d.dest.match(new RegExp("^/r/([a-z0-9]+)/"));
+    if (rm && d.ans && d.ans.text) { try { localStorage.setItem("nearuneInviteAnswer:" + rm[1], JSON.stringify({ text: String(d.ans.text), qKey: String(d.ans.qKey || ""), at: Date.now() })); } catch (e) {} }
+    location.href = d.dest;
+  }
+  var INV_BOX = "margin:14px auto;max-width:420px;color:#1F1A17;background:#FFF7EC;border:1px solid #E8D9C8;border-radius:18px;padding:16px;text-align:center";
+  var INV_BTN = "background:#A8522A;color:#fff;border:0;border-radius:999px;padding:12px 22px;font-weight:800;font-size:1rem;font-family:inherit";
+  var INV_BTN2 = "background:transparent;color:#6F6054;border:0;padding:10px 14px;font-weight:700;font-size:.95rem;font-family:inherit;text-decoration:underline";
+  function placeInviteBox(box) {
+    var wel = document.getElementById("welcome");
+    if (!wel) return false;
+    wel.parentNode.insertBefore(box, wel.nextSibling);
+    return true;
+  }
+  function invText(tag, style, text) { var n = el(tag, { style: style, text: text }); addTranslation(n, text); return n; }
+
+  // "Are you joining Estebab's room?" Yes takes them into that invite; no
+  // (or anything going wrong) shows "Got an invite?" instead.
+  function showInviteConfirm(m) {
+    try {
+      if (document.getElementById("invConfirm")) return;
+      var box = el("div", { id: "invConfirm", style: INV_BOX });
+      box.appendChild(invText("p", "margin:0 0 6px;font-weight:800;font-size:1.15rem", "Are you joining " + m.inviter + "'s room?"));
+      box.appendChild(invText("p", "margin:0 0 14px;font-size:.9rem;color:#6F6054", m.inviter + " invited you to Nearune."));
+      var yes = el("button", { type: "button", style: INV_BTN, text: "Yes, join " + m.inviter });
+      var no = el("button", { type: "button", style: INV_BTN2, text: "No, that's not me" });
+      var fallBack = function () { try { box.parentNode.removeChild(box); } catch (e) {} showInvitePaste(); };
+      yes.addEventListener("click", function () {
+        yes.disabled = true;
+        fetch("/api/deferred-invite/confirm", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: m.id }) })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { if (d && typeof d.dest === "string" && d.dest.indexOf("/r/") === 0) goToInvite(d); else fallBack(); })
+          .catch(fallBack);
+      });
+      no.addEventListener("click", function () {
+        try { fetch("/api/deferred-invite/decline", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ id: m.id }) }).catch(function () {}); } catch (e) {}
+        fallBack();
+      });
+      box.appendChild(yes); box.appendChild(el("br")); box.appendChild(no);
+      if (!placeInviteBox(box)) showInvitePaste();
+    } catch (e) { showInvitePaste(); }
+  }
+
+  // "Got an invite?" for a new install that couldn't be matched to one:
+  // paste the invite (the store-link page copied it), type the room code, or
+  // tap the link in the message again (that opens the app at the invite).
   function showInvitePaste() {
     try {
-      var wel = document.getElementById("welcome");
-      if (!wel || document.getElementById("invPaste")) return;
-      var box = el("div", { id: "invPaste", style: "margin:14px auto;max-width:420px;color:#1F1A17;background:#FFF7EC;border:1px solid #E8D9C8;border-radius:18px;padding:14px;text-align:center" });
-      box.appendChild(el("p", { style: "margin:0 0 10px;font-weight:700", text: "Got an invite?" }));
-      var b = el("button", { type: "button", style: "background:#A8522A;color:#fff;border:0;border-radius:999px;padding:12px 22px;font-weight:800;font-size:1rem;font-family:inherit", text: "Paste your invite link" });
-      var note = el("p", { style: "margin:8px 0 0;font-size:.85rem;color:#6F6054", text: "Or type the room code from the invite under Join a room." });
+      if (document.getElementById("invPaste")) return;
+      var box = el("div", { id: "invPaste", style: INV_BOX });
+      box.appendChild(invText("p", "margin:0 0 10px;font-weight:800;font-size:1.15rem", "Got an invite?"));
+      var b = el("button", { type: "button", style: INV_BTN, text: "Paste your invite link" });
+      var note = el("p", { style: "margin:10px 0 0;font-size:.85rem;color:#6F6054", text: "" });
       b.addEventListener("click", function () {
         var go = function (t) {
           // Invite messages carry /a/ (iPhone) and /g/ (Android) links since Dec 8; older ones /j/.
@@ -207,12 +250,30 @@ export function buildHomePage(): string {
           // a room they already joined in the browser (copied when they tapped Get the app)
           var mr = String(t || "").match(new RegExp("/r/([a-z0-9]{1,40})/[?]viewer=(mark|nikita)", "i"));
           if (mr) { location.href = "/r/" + mr[1].toLowerCase() + "/?viewer=" + mr[2].toLowerCase(); return; }
-          note.textContent = "That isn't a Nearune invite link. Ask them to send it again, or type the room code under Join a room.";
+          note.textContent = "No invite link was copied. Type the room code below, or go back to the message and tap the link again.";
         };
         try { navigator.clipboard.readText().then(go, function () { go(""); }); } catch (e) { go(""); }
       });
-      box.appendChild(b); box.appendChild(note);
-      wel.parentNode.insertBefore(box, wel.nextSibling);
+      box.appendChild(b);
+      var row = el("div", { style: "display:flex;gap:8px;justify-content:center;margin:12px 0 0" });
+      var inp = el("input", { type: "text", placeholder: "Room code", autocapitalize: "none", autocomplete: "off", spellcheck: "false", style: "flex:1;min-width:0;max-width:220px;border:1px solid #E8D9C8;border-radius:999px;padding:10px 14px;font-size:1rem;font-family:inherit;background:#fff;color:#1F1A17" });
+      var jb = el("button", { type: "button", style: INV_BTN, text: "Join" });
+      jb.addEventListener("click", function () {
+        var raw = String(inp.value || "");
+        var lm = raw.match(new RegExp("/[jagr]/([a-z0-9]{1,40})", "i"));
+        var c = lm ? lm[1].toLowerCase() : raw.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (c.length < 4) { note.textContent = "Type the room code from your invite. It's the word with numbers in the link, like sunnyfox12."; return; }
+        jb.disabled = true;
+        fetch("/api/join-code?code=" + encodeURIComponent(c)).then(function (r) { return r.json(); }).then(function (d) {
+          jb.disabled = false;
+          if (d && typeof d.dest === "string" && d.dest.indexOf("notfound") < 0) { location.href = d.dest; return; }
+          note.textContent = "We couldn't find that room code. Check it in your invite, or ask them to send it again.";
+        }).catch(function () { jb.disabled = false; note.textContent = "Couldn't check that code. Try again in a moment."; });
+      });
+      row.appendChild(inp); row.appendChild(jb); box.appendChild(row);
+      box.appendChild(invText("p", "margin:10px 0 0;font-size:.85rem;color:#6F6054", "Or go back to the message and tap the link again. It opens the invite in the app."));
+      box.appendChild(note);
+      if (!placeInviteBox(box)) return;
     } catch (e) {}
   }
 

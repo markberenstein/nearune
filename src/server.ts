@@ -67,7 +67,7 @@ import { sendPush, pushConfigured, vapidPublicKey, anyPushConfigured, setBadgeRe
 // Deferred invites: network -> invite destination for 48 hours (see
 // /api/deferred-invite). Saved so an app update doesn't drop them; the
 // network address itself is never stored, only a one-way hash of it.
-const deferredInvites = new Map<string, { dest: string; at: number }>();
+const deferredInvites = new Map<string, { dest: string; at: number; id?: string; cc?: string; inviter?: string; ans?: any }>();
 const DEFERRED_FILE = "side/deferred-invites.json";
 function deferredKey(ip: string): string {
   return new Bun.CryptoHasher("sha256").update((Bun.env.EMAIL_HASH_SECRET || "nearune") + "|deferred|" + ip).digest("hex").slice(0, 32);
@@ -607,6 +607,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         notifyInviteEvent(gRoom, "opened", gState, inviteDevice(gUa) + ", " + (sKind === "a" ? "iPhone" : "Android") + " store link");
         const dk = deferredKey(clientIp(req, server)); const prev: any = deferredInvites.get(dk);
         deferredInvites.set(dk, { dest: gDest, at: Date.now(), ...(prev && prev.dest === gDest && prev.ans ? { ans: prev.ans } : {}) } as any); saveDeferredSoon();
+        noteDeferredDetails(dk, clientIp(req, server), req, gDest);
         console.log("[invite-event] room=" + gRoom + " step=store \"" + inviteDevice(gUa) + "\"");
       } catch {}
       const gIntent = "intent://" + new URL(publicOrigin).host + "/j/" + gRoom + "/" + gToken + "#Intent;scheme=https;package=com.nearune.app;S.browser_fallback_url=" + encodeURIComponent(playUrl) + ";end";
@@ -669,7 +670,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         // their own, and the app had nothing to send them to, so they
         // started a new room instead of joining.
         // Opening the link again keeps an answer already held for this same invite.
-        if (!bot && sWho) { const dk0 = deferredKey(clientIp(req, server)); const prev: any = deferredInvites.get(dk0); deferredInvites.set(dk0, { dest, at: Date.now(), ...(prev && prev.dest === dest && prev.ans ? { ans: prev.ans } : {}) } as any); saveDeferredSoon(); }
+        if (!bot && sWho) { const dk0 = deferredKey(clientIp(req, server)); const prev: any = deferredInvites.get(dk0); deferredInvites.set(dk0, { dest, at: Date.now(), ...(prev && prev.dest === dest && prev.ans ? { ans: prev.ans } : {}) } as any); saveDeferredSoon(); noteDeferredDetails(dk0, clientIp(req, server), req, dest); }
       } catch {}
       // The inviter's first name is shown on the landing page and in the link
       // preview ("Mark invited you to Nearune").
@@ -757,10 +758,12 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const ansText = typeof db?.ans?.text === "string" ? db.ans.text.trim().slice(0, 2000) : "";
       const ansKey = typeof db?.ans?.qKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(db.ans.qKey) ? db.ans.qKey : "";
       deferredInvites.set(deferredKey(clientIp(req, server)), { dest, at: Date.now(), ...(ansText ? { ans: { text: ansText, qKey: ansKey } } : {}) } as any);
+      noteDeferredDetails(deferredKey(clientIp(req, server)), clientIp(req, server), req, dest);
       saveDeferredSoon();
       return json({ ok: true });
     }
     if (req.method === "GET" && url.pathname === "/api/deferred-invite") {
+      if (!rateLimit("deferred-get:" + clientIp(req, server), 30, HOUR)) return json({ dest: null });
       const dk = deferredKey(clientIp(req, server));
       const hit = deferredInvites.get(dk);
       if (hit && Date.now() - hit.at < 48 * HOUR) {
@@ -778,10 +781,42 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         }
         return json({ dest: hit.dest, ...((hit as any).ans ? { ans: (hit as any).ans } : {}) });
       }
-      // A new install found no invite for its network. Not always a miss (most
-      // new installs weren't invited), but one right after a store-link tap is.
-      console.log("[deferred-invite] none " + JSON.stringify(inviteDevice(req.headers.get("user-agent") || "")));
+      // No invite for this network (Private Relay, Wi-Fi vs cellular, a
+      // carrier routing far away). If exactly one invite was tapped in this
+      // country in the last 6 hours, the app asks "Are you joining X's room?"
+      // and only goes in when they say yes. Two or more: no guess, they get
+      // Paste / room code instead.
+      const dDev = JSON.stringify(inviteDevice(req.headers.get("user-agent") || ""));
+      const myCc = await Promise.race([approxCountry(clientIp(req, server), req).catch(() => ""), new Promise<string>((r) => setTimeout(() => r(""), 3500))]);
+      const mCut = Date.now() - 6 * HOUR;
+      const cands = myCc ? [...deferredInvites.values()].filter((v: any) => v.at > mCut && v.cc === myCc && v.id && v.inviter && /\?invite=/.test(v.dest)) : [];
+      if (cands.length === 1) {
+        const c: any = cands[0];
+        console.log("[deferred-invite] maybe room=" + ((c.dest.match(/^\/r\/([a-z0-9]+)\//) || [])[1] || "?") + " cc=" + myCc + " " + dDev);
+        return json({ dest: null, maybe: { id: c.id, inviter: c.inviter } });
+      }
+      // Not always a miss (most new installs weren't invited), but one right after a store-link tap is.
+      console.log("[deferred-invite] none cc=" + (myCc || "?") + " candidates=" + cands.length + " " + dDev);
       return json({ dest: null });
+    }
+    // The answer to "Are you joining X's room?": yes hands over that invite
+    // (once); no is only logged, and the invite stays for its real friend.
+    if (req.method === "POST" && (url.pathname === "/api/deferred-invite/confirm" || url.pathname === "/api/deferred-invite/decline")) {
+      if (!rateLimit("deferred-confirm:" + clientIp(req, server), 10, HOUR)) return json({ dest: null }, { status: 429 });
+      const cb = await readJson(req);
+      const cid = typeof cb?.id === "string" ? cb.id : "";
+      let cKey = "", cHit: any = null;
+      if (cid) for (const [k, v] of deferredInvites) if ((v as any).id === cid && Date.now() - v.at < 6 * HOUR) { cKey = k; cHit = v; }
+      const cRoom = cHit ? ((cHit.dest.match(/^\/r\/([a-z0-9]+)\//) || [])[1] || "?") : "";
+      if (url.pathname.endsWith("/decline")) {
+        if (cHit) console.log("[deferred-invite] declined room=" + cRoom);
+        return json({ ok: true });
+      }
+      if (!cHit) return json({ dest: null });
+      deferredInvites.delete(cKey); saveDeferredSoon();
+      console.log("[deferred-invite] confirmed room=" + cRoom);
+      slackPost(":white_check_mark: FIX WORKED (asked): a new install answered yes to \"Are you joining " + (cHit.inviter || "their") + "'s room?\" and went into room " + cRoom + ".", "fix-worked");
+      return json({ dest: cHit.dest, ...(cHit.ans ? { ans: cHit.ans } : {}) });
     }
 
     // Typing a room code on the Join screen: if that room is waiting for a
@@ -2407,26 +2442,54 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         console.log("[invite] room=" + (roomId || "main") + " via=instagram");
         return json({ ...forClient(state), _viaHandle: true, _inviteUrl: inviteUrl, _appStoreUrl: Bun.env.APP_STORE_URL || "" });
       }
-      const inviterName = String(cur.people[who]!.name || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as any)[c]);
+      // The invite email (Mark, Dec 9): in the invite's language (the one the
+      // inviter picked, else their own), with the full-version line and the
+      // room code pointing at "Got an invite?", where the app takes a code.
+      const escH = (v: string) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as any)[c]);
+      const rawName = String(cur.people[who]!.name || "").trim() || "Someone";
+      const pq: any = (state.pendingInvite as any)?.[other];
+      const qText = pq && pq.q ? String(pq.q) : "";
+      const answered = !!(qText && state.answers && pq.qKey && (state.answers as any)[pq.qKey] && (state.answers as any)[pq.qKey][who] && (state.answers as any)[pq.qKey][who].text);
+      const EM = [
+        "{0} invited you to Nearune",
+        "{0} invited you to Nearune: one question a day, just for the two of you. It's free.",
+        "{0} answered today's question for you:",
+        "Today's question:",
+        "Answer yours to see {0}'s.",
+        "Get the app to join {0}. It opens right into your room.",
+        "Joining by invite gives you the full version of Nearune.",
+        "Your room code:",
+        "If the app doesn't open {0}'s room, type this code under \"Got an invite?\" when the app opens.",
+        "Don't see this arriving right away next time? Check your spam folder.",
+      ];
+      const emLangName = String(pq?.lang || (cur.people as any)[who]?.language || "");
+      let emTr: string[] = EM.slice(), qTr = qText;
+      try {
+        const got = await Promise.race([
+          translateEmailStrings(EM.concat(qText ? [qText] : []), emLangName),
+          new Promise<string[]>((r) => setTimeout(() => r([]), 8000)),
+        ]);
+        if (got.length) {
+          // A line that lost the name slot stays in English.
+          emTr = EM.map((en, i) => { const o = got[i] || en; return en.includes("{0}") && !o.includes("{0}") ? en : o; });
+          if (qText) qTr = got[EM.length] || qText;
+        }
+      } catch {}
+      const L = (i: number) => escH(emTr[i].split("{0}").join(rawName));
       const r = await sendEmail(
         email,
-        inviterName + " invited you to Nearune",
-        "<p style=\"font-size:16px\">" + inviterName + " invited you to Nearune: one question a day, just for the two of you. It's free.</p>" +
+        emTr[0].split("{0}").join(rawName),
+        "<p style=\"font-size:16px\">" + L(1) + "</p>" +
           // Today's question, the same as the text invite (answer first).
-          (() => {
-            const pq: any = (state.pendingInvite as any)?.[other];
-            if (!pq || !pq.q) return "";
-            const qs = String(pq.q).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as any)[c]);
-            const ans = !!(state.answers && pq.qKey && (state.answers as any)[pq.qKey] && (state.answers as any)[pq.qKey][who] && (state.answers as any)[pq.qKey][who].text);
-            return "<p style=\"font-size:16px\">" + (ans ? inviterName + " answered today's question for you: " : "Today's question: ") + "<b>\u201c" + qs + "\u201d</b>" + (ans ? " Answer yours to see " + inviterName + "'s." : "") + "</p>";
-          })() +
+          (qText ? "<p style=\"font-size:16px\">" + (answered ? L(2) : L(3)) + " <b>“" + escH(qTr) + "”</b>" + (answered ? " " + L(4) : "") + "</p>" : "") +
           // App first (Mark, Dec 8): the store badges are the invite; each goes
-          // to its store and then straight into this room (see /a/ and /g/).
-          "<p style=\"font-size:16px;margin:18px 0 10px\"><b>Get the app to join " + inviterName + ".</b> It opens right into your room.</p>" +
+          // to the Get Nearune page, then its store, then into this room (see /a/ and /g/).
+          "<p style=\"font-size:16px;margin:18px 0 4px\"><b>" + L(5) + "</b></p>" +
+          "<p style=\"font-size:16px;margin:0 0 12px\"><b>" + L(6) + "</b></p>" +
           "<p style=\"margin:0 0 6px\"><a href=\"" + inviteUrl.replace("/j/", "/a/") + "\" style=\"display:inline-block;margin:0 10px 8px 0\"><img src=\"" + publicOrigin + "/app-store-badge.png\" width=\"160\" alt=\"Download on the App Store\" style=\"display:block;border:0;height:auto\"></a>" +
           "<a href=\"" + inviteUrl.replace("/j/", "/g/") + "\" style=\"display:inline-block;margin:0 0 8px 0\"><img src=\"" + publicOrigin + "/google-play-badge.png\" width=\"182\" alt=\"Get it on Google Play\" style=\"display:block;border:0;height:auto\"></a></p>" +
-          (roomId ? "<p style=\"font-size:14px\">Your room code: <b>" + roomId + "</b> (if the app doesn't open your room, tap <b>Join a room</b> and enter it).</p>" : "") +
-          "<p style=\"color:#888;font-size:0.9em\">Don't see this arriving right away next time? Check your spam folder.</p>"
+          (roomId ? "<p style=\"font-size:14px\">" + L(7) + " <b>" + escH(roomId) + "</b><br>" + L(8) + "</p>" : "") +
+          "<p style=\"color:#888;font-size:0.9em\">" + L(9) + "</p>"
       );
       console.log("[invite] room=" + (roomId || "main") + " via=email sent=" + r.ok + (r.ok ? "" : " error=" + JSON.stringify(String(r.error || "").slice(0, 200))));
       return json({ ...forClient(state), _emailSent: r.ok, _emailError: r.error, _inviteUrl: inviteUrl, _appStoreUrl: Bun.env.APP_STORE_URL || "" });
@@ -4306,7 +4369,7 @@ function roomSignedUp(roomId: string): void {
 }
 
 // ---- Approximate city from the internet connection ----------------------
-const ipCityCache = new Map<string, { at: number; label: string; lat?: number; lon?: number; org?: string }>();
+const ipCityCache = new Map<string, { at: number; label: string; lat?: number; lon?: number; org?: string; cc?: string }>();
 // Meta's own computers (Facebook/Instagram link previews and safety checks)
 // open nearune.ai links whenever one is posted. They come from Meta's network
 // (AS32934) or announce themselves as crawlers; landing stats skip them.
@@ -4335,13 +4398,46 @@ async function approxCity(ip: string): Promise<string> {
       }
       const org = String(d.asn || "") + " " + String(d.org || "");
       if (!d.error && typeof d.latitude === "number" && typeof d.longitude === "number") {
-        ipCityCache.set(ip, { at: Date.now(), label, lat: d.latitude, lon: d.longitude, org });
+        ipCityCache.set(ip, { at: Date.now(), label, lat: d.latitude, lon: d.longitude, org, cc: String(d.country_code || "").toUpperCase() });
         return label;
       }
     }
   } catch {}
   ipCityCache.set(ip, { at: Date.now(), label });
   return label;
+}
+
+// Country (two letters) of a connection, from the same lookup as approxCity.
+// The invite tests set NEARUNE_TEST_GEO=1 and pass the country in a header.
+async function approxCountry(ip: string, req?: Request): Promise<string> {
+  if (Bun.env.NEARUNE_TEST_GEO === "1" && req) {
+    const t = (req.headers.get("x-test-country") || "").toUpperCase();
+    if (/^[A-Z]{2}$/.test(t)) return t;
+  }
+  await approxCity(ip).catch(() => "");
+  return (ipCityCache.get(ip) || {}).cc || "";
+}
+
+// "Are you joining Estebab's room?" (Mark, Dec 9). Each invite held for a
+// network also keeps an id, the inviter's first name and the country of the
+// connection that tapped it, so a new install whose network doesn't match can
+// still be asked about the one invite tapped in its country recently.
+function noteDeferredDetails(dk: string, ip: string, req: Request, dest: string): void {
+  const e0: any = deferredInvites.get(dk);
+  if (!e0 || e0.dest !== dest) return;
+  if (!e0.id) e0.id = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+  const m = dest.match(/^\/r\/([a-z0-9]+)\/\?(invite|viewer)=(mark|nikita)/);
+  Promise.all([approxCountry(ip, req).catch(() => ""), m ? loadState(m[1]).catch(() => null) : Promise.resolve(null)]).then(([cc, st]: any[]) => {
+    const e: any = deferredInvites.get(dk);
+    if (!e || e.dest !== dest) return;
+    let inviter = "";
+    if (st && m) {
+      const ik = m[3] === "mark" ? "nikita" : "mark";
+      inviter = String(((st.people || {})[ik] || {}).name || "").trim();
+    }
+    e.cc = cc || ""; e.inviter = inviter;
+    saveDeferredSoon();
+  }).catch(() => {});
 }
 
 // Far-from-their-city flag (Mark, Nov 27). At sign-up, compare the city a

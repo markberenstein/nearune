@@ -9,7 +9,7 @@ WORK="$(mktemp -d)"; PORT="${PORT:-8811}"
 tar -C "$REPO" --exclude=./node_modules --exclude="./local-*" --exclude=./side --exclude=./.git -cf - . | tar -C "$WORK" -xf -
 ln -s "$REPO/node_modules" "$WORK/node_modules" 2>/dev/null || true
 cd "$WORK"
-(PORT=$PORT nohup bun src/server.ts > "$WORK/server.log" 2>&1 &)
+(PORT=$PORT NEARUNE_TEST_GEO=1 nohup bun src/server.ts > "$WORK/server.log" 2>&1 &)
 for i in $(seq 1 60); do curl -sf "http://localhost:$PORT/healthz" >/dev/null && break; sleep 0.5; done
 cd "$REPO/tests/invite-e2e"
 set +e

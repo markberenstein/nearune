@@ -8,7 +8,7 @@ const { execSync } = require('child_process');
 async function restartServer() { // the server caches rooms in memory; a restart makes it read the edited file
   try { execSync("fuser -k " + new URL(BASE).port + "/tcp"); } catch {}
   await new Promise(r => setTimeout(r, 800));
-  execSync("cd " + STATE_DIR + " && (PORT=" + new URL(BASE).port + " nohup bun src/server.ts >> server.log 2>&1 &)", { shell: '/bin/bash' });
+  execSync("cd " + STATE_DIR + " && (PORT=" + new URL(BASE).port + " NEARUNE_TEST_GEO=1 nohup bun src/server.ts >> server.log 2>&1 &)", { shell: '/bin/bash' });
   for (let i = 0; i < 40; i++) { try { if ((await fetch(BASE + '/healthz')).ok) return; } catch {} await new Promise(r => setTimeout(r, 500)); }
 }
 const rec = (name, ok, info='') => { results.push({ name, ok, info }); console.log((ok?'PASS ':'FAIL ')+name+(info?' — '+info:'')); };
@@ -26,8 +26,8 @@ async function finishJoin(f, room, label) {
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
 const ANDROID_APP_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.0.0 Mobile Safari/537.36';
-async function appPage(b, dev, ip, platform) {
-  const p = await page(b, dev, { ip, ...(platform === 'android' ? { ua: ANDROID_APP_UA } : {}) });
+async function appPage(b, dev, ip, platform, country) {
+  const p = await page(b, dev, { ip, ...(country ? { country } : {}), ...(platform === 'android' ? { ua: ANDROID_APP_UA } : {}) });
   await p.addInitScript((pl) => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => pl, Plugins: {} }; }, platform);
   await p.route(/apps\.apple\.com|play\.google\.com|itunes\.apple\.com/, r => r.fulfill({ status: 200, body: 'STORE' }));
   return p;
@@ -120,6 +120,49 @@ async function store(p) { await p.route(/apps\.apple\.com|play\.google\.com|itun
     if (box) { await box.click(); await app.waitForTimeout(2500); }
     rec(`${label}, different network: handoff misses, Paste your invite link opens the copied invite`, missed && !!box && app.url().includes('/r/' + invx.room + '/') && /invite=/.test(app.url()), 'copied=' + copied + ' -> ' + app.url());
     rec(`${label}, different network: friend joins`, await finishJoin(app, invx.room, 'net-' + pl));
+  }
+
+  // 6c. Dec 9 follow-up: network doesn't match, but one invite was tapped in
+  // the same country, so the app asks "Are you joining Inviter's room?".
+  for (const [pl, dev, key, ua, cc] of [['ios', 'iPhone 13', 'a', IPHONE_UA, 'CL'], ['android', 'Pixel 5', 'g', ANDROID_UA, 'AR']]) {
+    const invy = await makeInvite(b, BASE); const label = pl === 'ios' ? 'iPhone' : 'Android';
+    const f = await page(b, dev, { ip: NET + '13.' + (pl === 'ios' ? 1 : 2), ua, country: cc }); await store(f);
+    await f.route(/^intent:/, r => r.abort()).catch(() => {});
+    await f.goto(invy[key]).catch(() => {}); await f.waitForTimeout(1500);
+    const app = await appPage(b, dev, NET + '14.' + (pl === 'ios' ? 1 : 2), pl, cc);
+    await app.goto(BASE + '/'); await app.waitForTimeout(3000);
+    const q = await app.$('#invConfirm'); const qt = q ? await q.innerText() : '';
+    rec(`${label}, other network, same country: app asks "Are you joining Inviter's room?"`, !!q && /Are you joining Inviter's room\?/.test(qt), qt.replace(/\s+/g, ' ').slice(0, 120));
+    if (q) { await app.click('#invConfirm button:has-text("Yes")'); await app.waitForTimeout(2500); }
+    rec(`${label}, other network, same country: Yes opens the invite`, app.url().includes('/r/' + invy.room + '/') && /invite=/.test(app.url()), app.url());
+    rec(`${label}, other network, same country: friend joins`, await finishJoin(app, invy.room, 'ask-' + pl));
+  }
+
+  // 6d. Saying No: no room is opened, "Got an invite?" shows instead.
+  { const invz = await makeInvite(b, BASE);
+    const f = await page(b, 'iPhone 13', { ip: NET + '15.1', ua: IPHONE_UA, country: 'UY' }); await store(f);
+    await f.goto(invz.a).catch(() => {}); await f.waitForTimeout(1500);
+    const app = await appPage(b, 'iPhone 13', NET + '15.2', 'ios', 'UY'); await app.goto(BASE + '/'); await app.waitForTimeout(3000);
+    const q = await app.$('#invConfirm');
+    if (q) { await app.click('#invConfirm button:has-text("No")'); await app.waitForTimeout(1200); }
+    rec('Asked and answered No: stays on home, "Got an invite?" shows', !!q && !(await app.$('#invConfirm')) && !!(await app.$('#invPaste')) && !/invite=/.test(app.url()), app.url());
+  }
+
+  // 6e. Two invites tapped in the same country: no guessing.
+  { const i1 = await makeInvite(b, BASE), i2 = await makeInvite(b, BASE);
+    for (const [inv, n] of [[i1, 1], [i2, 2]]) { const f = await page(b, 'iPhone 13', { ip: NET + '16.' + n, ua: IPHONE_UA, country: 'PE' }); await store(f); await f.goto(inv.a).catch(() => {}); await f.waitForTimeout(1200); }
+    const app = await appPage(b, 'iPhone 13', NET + '16.9', 'ios', 'PE'); await app.goto(BASE + '/'); await app.waitForTimeout(3000);
+    rec('Two invites in the same country: no question asked, "Got an invite?" shows', !(await app.$('#invConfirm')) && !!(await app.$('#invPaste')), app.url());
+  }
+
+  // 6f. Got an invite? -> typing the room code opens the invite.
+  { const invc = await makeInvite(b, BASE);
+    const app = await appPage(b, 'iPhone 13', NET + '17.1', 'ios'); await app.goto(BASE + '/'); await app.waitForTimeout(3000);
+    const inp = await app.$('#invPaste input[placeholder="Room code"]');
+    if (inp) { await inp.fill(invc.room); await app.click('#invPaste button:has-text("Join")'); await app.waitForTimeout(2500); }
+    rec('Got an invite?: typing the room code opens the invite', !!inp && app.url().includes('/r/' + invc.room + '/') && /invite=/.test(app.url()), app.url());
+    rec('Got an invite?: friend joins after typing the code', await finishJoin(app, invc.room, 'code'));
+    rec('Home page (app) has no script errors', app.errors.length === 0, app.errors.join(' | '));
   }
 
   // 6b. Same network, someone else installs after the friend joined: starts fresh

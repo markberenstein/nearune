@@ -4,7 +4,7 @@ const init = () => { window.__copied=[]; try{ Object.defineProperty(navigator,'c
 let ipN = Math.floor(Math.random()*200);
 async function page(b, dev, extra={}) {
   const ip = extra.ip || ('10.9.' + (ipN++ % 250) + '.' + (1+Math.floor(Math.random()*250)));
-  const ctx = await b.newContext({ ...(devices[dev]||{}), deviceScaleFactor: 1, ...(extra.ua ? { userAgent: extra.ua } : {}), extraHTTPHeaders: { 'x-forwarded-for': ip } });
+  const ctx = await b.newContext({ ...(devices[dev]||{}), deviceScaleFactor: 1, ...(extra.ua ? { userAgent: extra.ua } : {}), extraHTTPHeaders: { 'x-forwarded-for': ip, ...(extra.country ? { 'x-test-country': extra.country } : {}) } });
   const p = await ctx.newPage();
   await p.addInitScript(init);
   if (extra.capacitor) await p.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: {} }; });

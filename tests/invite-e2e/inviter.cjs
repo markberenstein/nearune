@@ -2,7 +2,7 @@ const { page } = require('./lib.cjs');
 async function makeInvite(b, BASE, dev='iPhone 13', opts={}) {
   const p = await page(b, dev, opts);
   await p.goto(BASE+'/new'); await p.click('text=Create room');
-  await p.fill('input[placeholder="Your name"]', 'Inviter');
+  await p.fill('input[placeholder="What your friend calls you"]', 'Inviter');
   await p.fill('input[placeholder^="City"]', 'San Mateo, CA');
   await p.click('text=Continue'); await p.waitForSelector('text=Invite someone to your room', {timeout:30000});
   await p.click('text=Invite someone you know'); await p.waitForTimeout(600);

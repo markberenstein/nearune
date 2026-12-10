@@ -57,7 +57,7 @@ function isKnownQuestion(q: string): boolean {
 }
 import { rateLimit, clientIp } from "./rate-limit";
 import { buildGetPage } from "./get-page";
-import { buildInvitePage, buildExpiredInvitePage, INVITE_STRINGS } from "./invite-page";
+import { buildInvitePage, buildExpiredInvitePage, buildStoreTapPage, INVITE_STRINGS, STORE_TAP_STRINGS } from "./invite-page";
 import { buildHomePage } from "./home-page";
 import { friendJoin, friendStatus, friendCancel, friendBlock, friendSetPush, friendRequeue, friendSeenRoom, friendRoomNotify, friendCancelRoom, friendGate, type FriendProfile } from "./friend";
 import { recordFunnel, recordLanding, recordTime, recordRoomUse, isValidFunnelDevice, isFunnelStep, bumpSlackCount, slackCounts, slackSummaryDone, onceFlag } from "./funnel";
@@ -609,14 +609,32 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         deferredInvites.set(dk, { dest: gDest, at: Date.now(), ...(prev && prev.dest === gDest && prev.ans ? { ans: prev.ans } : {}) } as any); saveDeferredSoon();
         console.log("[invite-event] room=" + gRoom + " step=store \"" + inviteDevice(gUa) + "\"");
       } catch {}
-      const J = (v: string) => JSON.stringify(v).replace(/</g, "\\u003c");
       const gIntent = "intent://" + new URL(publicOrigin).host + "/j/" + gRoom + "/" + gToken + "#Intent;scheme=https;package=com.nearune.app;S.browser_fallback_url=" + encodeURIComponent(playUrl) + ";end";
-      const gHtml = "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>Nearune</title>" +
-        "<style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#FFF7EC;color:#1F1A17;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:24px}a{color:#A8522A;font-weight:700}</style></head><body>" +
-        "<p>Opening Nearune\u2026<br><br><a id=\"go\" href=\"" + gStore.replace(/&/g, "&amp;") + "\">Tap here if nothing happens</a></p>" +
-        "<script>(function(){var dest=" + J(gDest) + ",store=" + J(gStore) + ",intent=" + J(gIntent) + ";" +
-        "try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()){location.replace(dest);return;}}catch(e){}" +
-        "location.replace(/Android/i.test(navigator.userAgent||\"\")?intent:store);})();</script></body></html>";
+      // One tap before the store (Mark, Dec 9): the tap copies the invite, so
+      // when the app's first open can't match this network its "Paste your
+      // invite link" box has it. Friends who opened the link and then made
+      // their own room instead (Dec 9) never reached the invite.
+      const gInvKey: PersonKey = gWho === "mark" ? "nikita" : "mark";
+      const gInviter = String((((gState as any).people || {})[gInvKey] || {}).name || "").trim() || "Someone";
+      let gLang = "en";
+      try {
+        const gInv: any = gState.pendingInvite && gState.pendingInvite[gWho];
+        const chosen = gInv && gInv.lang ? langCodeForName(String(gInv.lang)) : null;
+        const al = (req.headers.get("accept-language") || "").split(",")[0].trim().toLowerCase();
+        const pick = (chosen || (/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/.test(al) ? al : "en")).toLowerCase();
+        const base = pick.split("-")[0];
+        gLang = /^(gib|tlh)$/.test(base) ? "en" : base === "zh" ? pick : base === "pt" ? (pick === "pt-pt" ? "pt-PT" : "pt") : base;
+      } catch {}
+      const gTr: Record<string, string> = {};
+      if (!/^en\b/.test(gLang)) {
+        await Promise.race([
+          uiTranslateBatch(STORE_TAP_STRINGS, gLang).then((outs) => {
+            STORE_TAP_STRINGS.forEach((en, i) => { const out = outs[i]; if (out && out !== en && (!en.includes("{0}") || out.includes("{0}"))) gTr[en] = out; });
+          }).catch(() => {}),
+          new Promise((r) => setTimeout(r, 2500)),
+        ]);
+      }
+      const gHtml = buildStoreTapPage({ inviter: gInviter, roomId: gRoom, dest: gDest, store: gStore, intent: gIntent, copyText: "Nearune invite: " + publicOrigin + "/j/" + gRoom + "/" + gToken, tr: gTr, lang: gLang });
       return new Response(gHtml, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
 
@@ -760,6 +778,9 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         }
         return json({ dest: hit.dest, ...((hit as any).ans ? { ans: (hit as any).ans } : {}) });
       }
+      // A new install found no invite for its network. Not always a miss (most
+      // new installs weren't invited), but one right after a store-link tap is.
+      console.log("[deferred-invite] none " + JSON.stringify(inviteDevice(req.headers.get("user-agent") || "")));
       return json({ dest: null });
     }
 
@@ -953,9 +974,11 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       if (!rateLimit("invite-event:" + clientIp(req, server), 60, HOUR)) return json({ ok: true });
       const ie = await readJson(req);
       const ieRoom = typeof ie?.room === "string" && /^[a-zA-Z0-9]{1,40}$/.test(ie.room) ? ie.room : "";
-      // "form" (the join form showed) and "join_tap" (tapped Join) go to the
-      // log only, not Slack, so drop-off on the form can be measured.
-      if (ieRoom && (ie?.step === "form" || ie?.step === "join_tap") && (await roomExists(ieRoom))) {
+      // "form" (the join form showed), "join_tap" (tapped Join), "store_tap"
+      // (tapped Get Nearune on the store-link page) and "pasted" (the app's
+      // Paste your invite link found it) go to the log only, not Slack, so
+      // drop-off along the way can be measured.
+      if (ieRoom && (ie?.step === "form" || ie?.step === "join_tap" || ie?.step === "store_tap" || ie?.step === "pasted") && (await roomExists(ieRoom))) {
         const lk = ieRoom + "|" + ie.step;
         if (Date.now() - (inviteEventSent.get(lk) || 0) > 20 * 60 * 1000) {
           inviteEventSent.set(lk, Date.now());

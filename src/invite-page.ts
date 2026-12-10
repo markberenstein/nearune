@@ -55,7 +55,18 @@ export const INVITE_STRINGS = [
   "Tap your store. After you install, Nearune opens right into {0}'s room.",
   "Tap your store. After you install, Nearune opens right into the room.",
   "Joining by invite gives you the full version of Nearune.",
-];
+].concat(STORE_TAP_LINES());
+// The one-tap page behind the iPhone (/a/) and Android (/g/) store links.
+function STORE_TAP_LINES(): string[] {
+  return [
+    "{0} invited you to Nearune",
+    "Get the app, and it opens right into {0}'s room.",
+    "Get Nearune",
+    "This also copies your invite. If the app opens without {0}'s room, tap Paste your invite link.",
+  ];
+}
+// Plus the full-version line, which is already in INVITE_STRINGS above.
+export const STORE_TAP_STRINGS = STORE_TAP_LINES().concat(["Joining by invite gives you the full version of Nearune."]);
 type Tr = Record<string, string>;
 function T(tr: Tr | undefined, en: string, who?: string): string {
   const out = (tr && tr[en]) || en;
@@ -366,4 +377,36 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
 </body>
 </html>
 `;
+}
+
+// The page behind the iPhone (/a/) and Android (/g/) store links (Mark, Dec 9).
+// It used to send phones straight to the store, but a page can only copy to
+// the clipboard on a tap, so the invite never reached the app's "Paste your
+// invite link" box when the first open couldn't match the network (iCloud
+// Private Relay, Wi-Fi vs cellular). Now one tap copies the invite and then
+// opens the store. Inside the app it still forwards straight to the invite.
+export function buildStoreTapPage(opts: { inviter: string; roomId: string; dest: string; store: string; intent: string; copyText: string; tr?: Tr; lang?: string }): string {
+  const who = opts.inviter || "Someone";
+  const J = (v: string) => JSON.stringify(v).replace(/</g, "\\u003c");
+  const t = (en: string) => esc(T(opts.tr, en, who));
+  return `<!doctype html><html lang="${esc(opts.lang || "en")}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Nearune</title>
+<style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#FFF7EC;color:#1F1A17;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:24px;box-sizing:border-box}
+.c{max-width:360px;width:100%}h1{font-size:1.5rem;line-height:1.25;margin:0 0 10px}p{margin:0 0 22px;color:#5B4D42;line-height:1.45}
+.b{display:block;background:#A8522A;color:#fff;text-decoration:none;font-weight:800;font-size:1.15rem;border-radius:999px;padding:17px 22px;margin:0 0 16px}
+.n{font-size:.86rem;color:#6F6054;margin:0}.f{margin:-10px 0 22px;font-weight:700;color:#1F1A17}</style></head><body>
+<div class="c"><h1>${t("{0} invited you to Nearune")}</h1><p>${t("Get the app, and it opens right into {0}'s room.")}</p>
+<p class="f">${t("Joining by invite gives you the full version of Nearune.")}</p>
+<a id="go" class="b" href="${esc(opts.store)}">${t("Get Nearune")}</a>
+<p class="n">${t("This also copies your invite. If the app opens without {0}'s room, tap Paste your invite link.")}</p></div>
+<script>(function(){var dest=${J(opts.dest)},store=${J(opts.store)},intent=${J(opts.intent)},copy=${J(opts.copyText)},room=${J(opts.roomId)};
+try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()){location.replace(dest);return;}}catch(e){}
+var go=document.getElementById("go"),android=/Android/i.test(navigator.userAgent||"");
+if(android)go.setAttribute("href",intent);
+function old(){try{var x=document.createElement("textarea");x.value=copy;x.setAttribute("readonly","");x.style.position="fixed";x.style.opacity="0";document.body.appendChild(x);x.select();x.setSelectionRange(0,99999);document.execCommand("copy");document.body.removeChild(x);}catch(e){}}
+go.addEventListener("click",function(ev){ev.preventDefault();var done=false;
+function leave(){if(done)return;done=true;location.href=android?intent:store;}
+try{fetch("/api/invite-event",{method:"POST",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({room:room,step:"store_tap"})}).catch(function(){});}catch(e){}
+try{navigator.clipboard.writeText(copy).then(leave,function(){old();leave();});}catch(e){old();leave();}
+setTimeout(leave,800);});})();</script>
+</body></html>`;
 }

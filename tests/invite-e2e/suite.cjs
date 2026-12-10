@@ -32,6 +32,8 @@ async function appPage(b, dev, ip, platform) {
   await p.route(/apps\.apple\.com|play\.google\.com|itunes\.apple\.com/, r => r.fulfill({ status: 200, body: 'STORE' }));
   return p;
 }
+// Records what a page copies, even when it leaves for the store right after.
+async function recordCopies(p) { const got = []; await p.exposeFunction('__rec', (t) => { got.push(t); }); await p.addInitScript(() => { try { const c = navigator.clipboard, w = c.writeText; c.writeText = (t) => { try { window.__rec(t); } catch (e) {} return w(t); }; } catch (e) {} }); return got; }
 async function store(p) { await p.route(/apps\.apple\.com|play\.google\.com|itunes\.apple\.com/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<html>STORE</html>' })); }
 
 (async () => {
@@ -56,9 +58,15 @@ async function store(p) { await p.route(/apps\.apple\.com|play\.google\.com|itun
 
   // 3. iPhone friend without the app: link -> App Store -> install -> app opens in the room -> join
   { const inv2 = await makeInvite(b, BASE); const ip = NET + '1.1';
-    const f = await page(b, 'iPhone 13', { ip, ua: IPHONE_UA }); await store(f);
-    await f.goto(inv2.a).catch(() => {}); await f.waitForTimeout(1500);
-    rec('iPhone (no app): link goes to the App Store', /apps\.apple\.com/.test(f.url()), f.url());
+    const f = await page(b, 'iPhone 13', { ip, ua: IPHONE_UA }); await store(f); const got2 = await recordCopies(f);
+    await f.goto(inv2.a).catch(() => {}); await f.waitForTimeout(1200);
+    const card = await f.innerText('body').catch(() => '');
+    rec('iPhone (no app): link shows a one-tap page with the inviter, the full-version line and Get Nearune', /Inviter invited you/.test(card) && /Get Nearune/.test(card) && /full version of Nearune/.test(card), card.slice(0, 120).replace(/\s+/g, ' '));
+    await f.click('#go').catch(() => {}); await f.waitForTimeout(1500);
+    const copied = got2.join(' ');
+    rec('iPhone (no app): Get Nearune copies the invite', copied.includes('/j/' + inv2.room + '/' + inv2.token), copied);
+    rec('iPhone (no app): Get Nearune goes to the App Store', /apps\.apple\.com/.test(f.url()), f.url());
+    rec('iPhone (no app): store-link page has no script errors', f.errors.length === 0, f.errors.join(' | '));
     const app = await appPage(b, 'iPhone 13', ip, 'ios'); await app.goto(BASE + '/'); await app.waitForTimeout(3000);
     rec('iPhone: first app open lands in the invite', app.url().includes('/r/' + inv2.room + '/') && /invite=/.test(app.url()), app.url());
     rec('iPhone: friend joins in the app', await finishJoin(app, inv2.room, 'iPhone'));
@@ -92,6 +100,26 @@ async function store(p) { await p.route(/apps\.apple\.com|play\.google\.com|itun
     if (box) { await box.click(); await app.waitForTimeout(2500); }
     rec('New network: pasting the invite message opens the invite', app.url().includes('/r/' + inv5.room + '/') && /invite=/.test(app.url()), app.url());
     rec('New network: friend joins', await finishJoin(app, inv5.room, 'paste'));
+  }
+
+  // 6a. The Dec 9 case, end to end: link tapped on one network, app opened on
+  // another, so the handoff misses. Get Nearune copied the invite, so the app's
+  // paste box finds it.
+  for (const [pl, dev, key, ua] of [['ios', 'iPhone 13', 'a', IPHONE_UA], ['android', 'Pixel 5', 'g', ANDROID_UA]]) {
+    const invx = await makeInvite(b, BASE); const label = pl === 'ios' ? 'iPhone' : 'Android';
+    const f = await page(b, dev, { ip: NET + '11.' + (pl === 'ios' ? 1 : 2), ua }); await store(f); const gotx = await recordCopies(f);
+    await f.route(/^intent:/, r => r.abort()).catch(() => {});
+    await f.goto(invx[key]).catch(() => {}); await f.waitForTimeout(1200);
+    await f.click('#go').catch(() => {}); await f.waitForTimeout(1200);
+    const copied = gotx.join(' ');
+    const app = await appPage(b, dev, NET + '12.' + (pl === 'ios' ? 1 : 2), pl);
+    await app.addInitScript((m) => { window.__paste = m; }, copied);
+    await app.goto(BASE + '/'); await app.waitForTimeout(3000);
+    const missed = !/invite=/.test(app.url());
+    const box = await app.$('button:has-text("Paste your invite link")');
+    if (box) { await box.click(); await app.waitForTimeout(2500); }
+    rec(`${label}, different network: handoff misses, Paste your invite link opens the copied invite`, missed && !!box && app.url().includes('/r/' + invx.room + '/') && /invite=/.test(app.url()), 'copied=' + copied + ' -> ' + app.url());
+    rec(`${label}, different network: friend joins`, await finishJoin(app, invx.room, 'net-' + pl));
   }
 
   // 6b. Same network, someone else installs after the friend joined: starts fresh

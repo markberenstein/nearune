@@ -3817,6 +3817,76 @@ async function inviteEasierSweep(): Promise<void> {
 setTimeout(inviteEasierSweep, 2 * 60 * 1000);
 setInterval(inviteEasierSweep, 15 * 60 * 1000);
 
+// One-time "sorry, that was our fault" push (Mark, Dec 10) to inviters whose
+// friend reached the App Store or Google Play from the invite but never made it
+// into the room (an install the app couldn't match to the invite, before the
+// Dec 9 evening fixes). The rooms are named one by one in a Railway variable,
+// so nobody else can get it:
+//   INVITE_STUCK_ROOMS=mellowtide80,sunnycloud13
+//   INVITE_STUCK=dry  -> only logs who would get it ("[invite-stuck] dry ...")
+//   INVITE_STUCK=send -> sends it, once per room, 9 AM-9 PM in the inviter's own
+//                        time, and only while the friend still hasn't joined
+// It stops by itself after Dec 12, 2026.
+const INVITE_STUCK_UNTIL = Date.parse("2026-12-13T08:00:00Z");
+async function inviteStuckSweep(): Promise<void> {
+  const mode = (Bun.env.INVITE_STUCK || "").trim().toLowerCase();
+  if ((mode !== "dry" && mode !== "send") || Date.now() > INVITE_STUCK_UNTIL) return;
+  const ids = String(Bun.env.INVITE_STUCK_ROOMS || "").split(",").map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z0-9]{1,40}$/.test(x));
+  try {
+    let sent = 0, gone = 0, failed = 0;
+    const lines: string[] = [];
+    for (const id of ids) {
+      let st: any;
+      try { if (!(await roomExists(id))) { lines.push(id + " (no such room)"); continue; } st = await loadState(id); } catch { continue; }
+      if (st.inviteStuckSent) { lines.push(id + " (already sent)"); continue; }
+      if (st.closed || st.origin === "friend") { lines.push(id + " (closed or Make a friend)"); continue; }
+      for (const other of ["mark", "nikita"] as PersonKey[]) {
+        const inv = st.pendingInvite && st.pendingInvite[other];
+        if (!inv || !inv.token) continue;
+        if (st.people && st.people[other] && st.people[other].confirmed) { lines.push(id + " (friend joined, skipped)"); continue; }
+        const inviterKey: PersonKey = other === "mark" ? "nikita" : "mark";
+        const inviter = st.people && st.people[inviterKey];
+        const sub = st.pushSubs && st.pushSubs[inviterKey];
+        if (!inviter || !inviter.confirmed) continue;
+        if (!sub) { lines.push(id + " (" + String(inviter.name || "?").split(" ")[0] + ": notifications off, can't reach)"); continue; }
+        const hr = localHour(inviter.tz);
+        const inWindow = hr >= 9 && hr < 21;
+        let pLang = inviter.language ? langCodeForName(String(inviter.language)) : null;
+        if (pLang === "pt" && /Portugal$/i.test(String(inviter.location || ""))) pLang = "pt-PT";
+        if (pLang && /^(gib|tlh)$/.test(pLang)) pLang = null;
+        const w = invitedLabel(st.relationship);
+        const sTitle = "We're sorry, that was our mistake";
+        const sBody = "If " + w + " installed Nearune from your link and didn't land in your room, that was our fault, not yours. We've learned from it and fixed it. Tap to send your link again, and now it opens right into your room.";
+        let preview = "";
+        if (mode === "dry" && pLang && pLang !== "en") {
+          const tr = await Promise.race([uiTranslateBatch([sTitle, sBody], pLang).catch(() => [] as string[]), new Promise<string[]>((r) => setTimeout(() => r([]), 15000))]);
+          preview = tr[0] ? " \u2192 " + tr[0] + " / " + (tr[1] || "") : " (translation not ready)";
+        }
+        lines.push(id + " (" + String(inviter.name || "?").split(" ")[0] + ", " + (inviter.tz || "?") + " " + hr + "h" + (inWindow ? "" : ", later") + ", " + (pLang || "en") + preview + ")");
+        if (mode !== "send" || !inWindow) continue;
+        const res = await sendPush(sub, {
+          title: sTitle,
+          body: sBody,
+          tag: "invite-stuck",
+          url: "/r/" + id + "/?resend=1&n=0",
+          ...(pLang && pLang !== "en" ? { lang: pLang } : {}),
+        } as any);
+        if (res.ok || res.gone) await saveState(id, (s2: any) => {
+          s2.inviteStuckSent = new Date().toISOString();
+          if (res.gone && s2.pushSubs) delete s2.pushSubs[inviterKey];
+        });
+        if (res.ok) sent++; else if (res.gone) gone++; else failed++;
+        console.log("[invite-stuck] room=" + id + " " + (res.ok ? "sent" : res.gone ? "gone (app removed)" : "failed"));
+      }
+    }
+    console.log("[invite-stuck] " + mode + ": " + lines.join(" | ") + (mode === "send" ? "; sent " + sent + ", gone " + gone + ", failed " + failed : ""));
+  } catch (err) {
+    console.error("[invite-stuck] failed", err);
+  }
+}
+setTimeout(inviteStuckSweep, 90 * 1000);
+setInterval(inviteStuckSweep, 15 * 60 * 1000);
+
 // Rooms nobody ever signed up in (someone tapped "Invite your first Nearune
 // partner" and left the form) are removed 24 hours after the last sign-up
 // activity in them. Nothing was entered, so nothing is lost; if the person

@@ -66,6 +66,10 @@ export function buildHomePage(): string {
   .welcome .w2 { font-size:0.92rem; line-height:1.45; color:var(--ink-soft); margin:0; }
   .welcome .tr { display:block; margin-top:4px; font-weight:500; opacity:0.85; }
   .box .tr { display:block; font-size:0.8rem; font-weight:600; opacity:0.85; margin-top:4px; }
+  /* "Got an invite? Join a room": always under the rooms, so anyone can join
+     from Home, not just a brand-new install (Mark, Dec 10). */
+  .join-link { text-align:center; margin:18px 0 0; }
+  .join-link button { background:none; border:0; padding:10px 14px; font:inherit; font-size:1rem; font-weight:700; color:var(--ink-soft); text-decoration:underline; cursor:pointer; }
   .msg { text-align:center; font-size:0.85rem; color:var(--danger); margin:14px 0 0; min-height:1em; }
   .foot { text-align:center; margin-top:26px; font-size:0.72rem; opacity:0.7; }
   .foot a { color:var(--ink-soft); margin:0 6px; }
@@ -100,6 +104,7 @@ export function buildHomePage(): string {
     <p class="w2">You both answer, then see each other&#39;s answer, plus a peek at their weather, time and local life. Tap <strong>Make a friend</strong> to be matched with someone new, or invite someone you know.</p>
   </div>
   <div class="grid" id="slots"></div>
+  <p class="join-link" id="joinLinkWrap"><button type="button" id="joinLink">Got an invite? Join a room</button></p>
   <p class="msg" id="msg"></p>
   <span id="nrTip" class="tip-fab" style="display:none"><a href="#" id="nrTipLink"><span class="tip-emoji">💛</span> Support Nearune</a></span><span id="nrSupport" class="tip-fab" style="display:none"><a href="https://donate.stripe.com/6oU9ATf6B0SZbcTgr22VG00" target="_blank" rel="noopener"><span class="tip-emoji">☕</span> Support Nearune</a></span><script>(function(){try{var e=["💛","☕","🌻","🌙","✨","🎁","🍩","🌈","🧁","🌷","🍀","🎈","💐","⭐","🍪","🌸","🔥","🍓","🌊","🎶","🌟"];var d=new Date(),n=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000),x=document.querySelectorAll(".tip-emoji");for(var k=0;k<x.length;k++)x[k].textContent=e[n%e.length];}catch(_){}})();</script>
   <p class="foot"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/support">Support</a><script>(function(){try{var c=window.Capacitor,n=!!(c&&c.isNativePlatform&&c.isNativePlatform()),u=navigator.userAgent||"",w=/AppleWebKit/.test(u)&&!/Safari|Android/.test(u)||/iPad|Macintosh/.test(u)&&navigator.maxTouchPoints>1;if(!n&&!w){var s=document.getElementById("nrSupport");if(s)s.style.display="";}}catch(e){}})();</script></p>
@@ -197,7 +202,9 @@ export function buildHomePage(): string {
   var INV_BOX = "margin:14px auto;max-width:420px;color:#1F1A17;background:#FFF7EC;border:1px solid #E8D9C8;border-radius:18px;padding:16px;text-align:center";
   var INV_BTN = "background:#A8522A;color:#fff;border:0;border-radius:999px;padding:12px 22px;font-weight:800;font-size:1rem;font-family:inherit";
   var INV_BTN2 = "background:transparent;color:#6F6054;border:0;padding:10px 14px;font-weight:700;font-size:.95rem;font-family:inherit;text-decoration:underline";
-  function placeInviteBox(box) {
+  function placeInviteBox(box, underLink) {
+    var lw = document.getElementById("joinLinkWrap");
+    if (underLink && lw) { lw.parentNode.insertBefore(box, lw.nextSibling); lw.style.display = "none"; return true; }
     var wel = document.getElementById("welcome");
     if (!wel) return false;
     wel.parentNode.insertBefore(box, wel.nextSibling);
@@ -235,7 +242,7 @@ export function buildHomePage(): string {
   // "Got an invite?" for a new install that couldn't be matched to one:
   // paste the invite (the store-link page copied it), type the room code, or
   // tap the link in the message again (that opens the app at the invite).
-  function showInvitePaste() {
+  function showInvitePaste(underLink) {
     try {
       if (document.getElementById("invPaste")) return;
       var box = el("div", { id: "invPaste", style: INV_BOX });
@@ -273,9 +280,20 @@ export function buildHomePage(): string {
       row.appendChild(inp); row.appendChild(jb); box.appendChild(row);
       box.appendChild(invText("p", "margin:10px 0 0;font-size:.85rem;color:#6F6054", "Or go back to the message and tap the link again. It opens the invite in the app."));
       box.appendChild(note);
-      if (!placeInviteBox(box)) return;
+      if (!placeInviteBox(box, underLink)) return;
+      if (underLink) { try { box.scrollIntoView({ block: "center", behavior: "smooth" }); inp.focus(); } catch (e) {} }
     } catch (e) {}
   }
+
+  // Runs after the rest of this script, so the phone's language is known for the translation.
+  setTimeout(function () {
+    try {
+      var jl = document.getElementById("joinLink");
+      if (!jl) return;
+      addTranslation(jl, "Got an invite? Join a room");
+      jl.addEventListener("click", function () { showInvitePaste(true); });
+    } catch (e) {}
+  }, 0);
 
   function saveRooms() { jset(LS_ROOMS, rooms); }
   function removeRoom(id) {

@@ -5283,6 +5283,7 @@ const RAW = String.raw`<!doctype html>
     var sentNow = !!headsUpState && !stillWaiting && !!(state && state.relationship);
     var card = h("div", { class: "card" }, [
       h("p", { class: "reg-title", text: sentNow ? t("Your invitation has been sent") : stillWaiting ? t("Your invite is still waiting") : thanksgivingNow() ? t("Who are you thankful for? Send them your room.") : t("Invite someone to your room") }),
+      h("p", { class: "puzzle-guess-note", style: "margin:0 0 10px;", text: t("To use the full version of Nearune, you need to join with a friend.") }),
       h("p", { class: "reg-sub", text: sentNow ? sentNowLine()
         : state && state.origin !== "friend" && !state.relationship
         ? t("First, who's this invite for? It picks your daily questions.")

@@ -5017,7 +5017,7 @@ const RAW = String.raw`<!doctype html>
     return (own ? own + "\n\n" : "") + (resendOpen ? tInvite(FOLLOWUP_LINES[resendN] || FOLLOWUP_LINES[0]) + "\n\n" : "") +
       tInvite(thanksgivingNow() ? "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers." : INVITE_OPENER) +
       (q ? "\n\n" + tInvite(answered ? INVITE_ANSWERED_LINE : "Today's question:") + " \u201c" + tInvite(q) + "\u201d" + (answered ? " " + tInvite(INVITE_UNLOCK_LINE) : "") : "") +
-      "\n\n" + tInvite(INVITE_LINK_LINE) + "\n" + tInvite(INVITE_IPHONE) + " " + storeLink(url, "a") + "\n" + tInvite(INVITE_ANDROID) + " " + storeLink(url, "g");
+      "\n\n" + tInvite(INVITE_LINK_LINE) + "\n\n" + tInvite(INVITE_IPHONE) + " " + storeLink(url, "a") + "\n\n" + tInvite(INVITE_ANDROID) + " " + storeLink(url, "g");
   }
   function iAnsweredToday() {
     try {
@@ -5653,14 +5653,18 @@ const RAW = String.raw`<!doctype html>
     // send. Both sign-ups on Nov 22 stopped on the "who" choice when it was
     // a separate screen, so it lives on this card now.
     var chosen = state.relationship || "";
+    // Who it's for can be changed until the inviter saves an answer (Dec 11: a first tap
+    // used to lock it for good). After that it stays, since the question came from that choice.
+    var canSwitch = !!chosen && !iAnsweredToday();
     var chips = h("div", { class: "reg-chips", style: "justify-content:center;margin-top:6px;" });
     RELATIONSHIPS.forEach(function (pair) {
       var on = chosen === pair[0];
       var chip = h("button", { type: "button", class: "reg-chip", text: (on ? "\u2713 " : "") + t(pair[1]) });
       if (on) chip.style.cssText = "background:#A8522A;color:#fff;border-color:#A8522A;";
-      if (chosen) { chip.disabled = true; if (!on) chip.style.opacity = "0.75"; }
+      if (chosen && !canSwitch) { chip.disabled = true; if (!on) chip.style.opacity = "0.75"; }
       if (!chosen && inviteStepNeedsWho) chip.style.boxShadow = "0 0 0 3px rgba(179,54,31,0.25)";
       chip.addEventListener("click", function () {
+        if (on) return;
         chip.disabled = true; inviteStepNeedsWho = false;
         fetch(RP + "/api/relationship", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, relationship: pair[0] }) })
           .then(function (r) { return r.json(); })

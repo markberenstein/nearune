@@ -42,6 +42,7 @@ async function store(p) { await p.route(/apps\.apple\.com|play\.google\.com|itun
   // 1. The message itself
   const inv = await makeInvite(b, BASE);
   rec('Invite message has iPhone and Android links', !!(inv.a && inv.g), inv.a + ' | ' + inv.g);
+  rec('Invite message: each link on its own line with a blank line above (Dec 11)', /\n\niPhone: \S+\n\nAndroid: \S+\s*$/.test(inv.message), JSON.stringify(inv.message.slice(-170)));
   rec('Inviter page has no script errors', inv.p.errors.length === 0, inv.p.errors.join(' | '));
 
   // 2. Chat preview robots get the personal card

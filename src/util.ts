@@ -371,7 +371,7 @@ export function advanceQueue(s: State) {
 // person's cloned-voice provider id (see types.ts's PersonProfile.voiceId)
 // down to a plain hasVoice boolean, same idea.
 export function forClient(state: State): State {
-  const { pendingConfirm, pendingInvite, reports, friendDevices, flags, themeSongs, usedInvites, ...base } = state as any;
+  const { pendingConfirm, pendingInvite, reports, friendDevices, flags, themeSongs, usedInvites, albaLinks, ...base } = state as any;
   const pc: Record<string, boolean> = {};
   if (pendingConfirm) for (const k of Object.keys(pendingConfirm)) pc[k] = true;
   const pi: Record<string, boolean> = {};
@@ -407,7 +407,7 @@ export function forClient(state: State): State {
   // todayKey: the room's current day (its 6:30am rollover), so the home
   // screen can tell whether today's question is answered without redoing
   // the rollover math.
-  const withFlags = { ...base, pendingConfirm: pc, pendingInvite: pi, pendingInviteHandle: piHandle, pendingInviteLink: piLink, pendingInviteAt: piAt, puzzleUnlocked, nhie: nhieOut, todayKey: todayKeyFor(state) } as any as State;
+  const withFlags = { ...base, pendingConfirm: pc, pendingInvite: pi, pendingInviteHandle: piHandle, pendingInviteLink: piLink, pendingInviteAt: piAt, puzzleUnlocked, nhie: nhieOut, todayKey: todayKeyFor(state), albaLinked: { mark: !!(albaLinks && albaLinks.mark && albaLinks.mark.secretHash), nikita: !!(albaLinks && albaLinks.nikita && albaLinks.nikita.secretHash) } } as any as State;
   if (withFlags.people) {
     const strippedPeople: any = {};
     for (const k of Object.keys(withFlags.people)) {

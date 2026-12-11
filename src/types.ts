@@ -161,6 +161,8 @@ export type State = {
   // day, so both people see the same song. history holds the last few titles
   // (server only) so Alba doesn't repeat itself.
   themeSongs?: Partial<Record<PersonKey, ThemeSong>>;
+  /** Each person's link to their own Alba app (see albalink.ts). Server only. */
+  albaLinks?: Partial<Record<PersonKey, { code?: string; codeAt?: string; secretHash?: string; linkedAt?: string; lastSongDay?: string }>>;
   // email is kept ONLY while the sign-up is unconfirmed (so the admin can send
   // a reminder); it is deleted with the whole entry when they confirm, and
   // stripped after 7 days. reminders/remindedAt cap how often we nudge.
@@ -297,4 +299,6 @@ export type ThemeSong = {
   history: { title: string; artist: string }[];
   /** Set when a one-time ALBA_SONG_REFRESH round re-picked it. */
   refresh?: string;
+  /** Sent by the person's own Alba app (picked on their phone with their day), not picked by Nearune. */
+  fromAlba?: boolean;
 };

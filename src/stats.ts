@@ -16,6 +16,22 @@ import { elevenLabsUsage, voiceSelfTest, parseVoiceSample, voiceWritePermissionT
 import { claudeUsageSummary } from "./usage";
 import { fcmTokenAlive } from "./push";
 
+// Alba's Claude cost (the song engine at alba.nearune.ai), this month and last, split into
+// Nearune room song cards and the Alba app. Uses the same ALBA_PARTNER_KEY as themesong.ts.
+// Returns { error } on failure so the admin can say why, or null when Alba isn't set up.
+async function albaUsage() {
+  const key = Bun.env.ALBA_PARTNER_KEY;
+  if (!key) return null;
+  const base = (Bun.env.ALBA_URL || "https://alba.nearune.ai").replace(/\/+$/, "");
+  try {
+    const r = await fetch(base + "/api/partner/usage", { headers: { authorization: "Bearer " + key }, signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) return { error: "Alba answered " + r.status };
+    return await r.json();
+  } catch (e) {
+    return { error: (e as Error).message.slice(0, 120) };
+  }
+}
+
 // Railway project cost, via Railway's GraphQL API. Needs RAILWAY_API_TOKEN (an account token). Returns null when unset or on any failure.
 async function railwayUsage() {
   const tok = Bun.env.RAILWAY_API_TOKEN;
@@ -372,6 +388,7 @@ export async function computeStats(full = true) {
     qa,
     weatherkit: wk,
     claude: await claudeUsageSummary().catch(() => null),
+    alba: await albaUsage(),
     railway: await railwayUsage(),
     elevenlabs: u ? { used: u.used, limit: u.limit, resetsAt: u.resetsAt, voices: u.voices, voiceLimit: u.voiceLimit } : null,
     full: true,

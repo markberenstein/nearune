@@ -42,6 +42,7 @@ import { topLocalStory } from "./localnews";
 import { newRound } from "./nhie";
 import { topSongs, previewClip } from "./music";
 import { themeSongsForRoom } from "./themesong";
+import { linkCodeFor, linkWithCode, saveAlbaSong, unlinkByToken, unlinkPerson, linkStatus } from "./albalink";
 import { topMovies } from "./movies";
 import { PUZZLE_TOTAL, puzzleTotal, puzzleUnlockedCount, json, isValidEmail, readJson, sendEmail, todayKeyPT, todayKeyFor, guessMatches, advanceQueue, forClient, hashEmail, unansweredCount, isSoloRoom, effectiveLocation, effectiveTz, normalizeInstagramHandle } from "./util";
 import { APP_STORE_BADGE_B64 } from "./badge";
@@ -1232,6 +1233,26 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       });
     }
 
+    // Alba app ↔ Nearune room link (see albalink.ts). Called by the Alba app,
+    // not a room page, so these live at /api/alba/* outside any room.
+    if (req.method === "POST" && url.pathname.startsWith("/api/alba/")) {
+      const ip = clientIp(req, server);
+      if (!rateLimit("alba-app:" + ip, 60, 60 * 60 * 1000)) return json({ error: "rate_limited" }, { status: 429 });
+      const body = await readJson(req);
+      if (url.pathname === "/api/alba/link") {
+        if (!rateLimit("alba-link:" + ip, 12, 60 * 60 * 1000)) return json({ error: "rate_limited" }, { status: 429 });
+        const r = await linkWithCode(body?.code);
+        return r ? json(r) : json({ error: "bad_code" }, { status: 404 });
+      }
+      if (url.pathname === "/api/alba/song") {
+        const r = await saveAlbaSong(body?.token, body?.song);
+        return r.ok ? json(r) : json({ error: r.error }, { status: r.status });
+      }
+      if (url.pathname === "/api/alba/unlink") return json({ ok: await unlinkByToken(body?.token) });
+      if (url.pathname === "/api/alba/status") return json(await linkStatus(body?.token));
+      return json({ error: "not_found" }, { status: 404 });
+    }
+
     // The room page asks at /r/<room>/api/push-public-key; that was a 404, so
     // turning on reminders in a browser failed (Mark, Dec 2).
     if (req.method === "GET" && (url.pathname === "/api/push-public-key" || restPath === "/api/push-public-key")) {
@@ -2010,7 +2031,22 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
     // the room is listed in ALBA_SONG_ROOMS; then { songs: null }.
     if (req.method === "GET" && restPath === "/api/theme-song") {
       if (!rateLimit("theme-song:" + clientIp(req, server), 240, HOUR)) return json({ error: "rate_limited" }, { status: 429 });
-      return json({ songs: await themeSongsForRoom(roomId) });
+      // ALBA_LINK=on shows "Already have Alba? Connect it" (turn on once Alba 1.3.0 is in the stores).
+      return json({ songs: await themeSongsForRoom(roomId), albaLink: Bun.env.ALBA_LINK === "on" });
+    }
+
+    // The person's code to connect their Alba app, and disconnecting from the room side.
+    if (req.method === "POST" && (restPath === "/api/alba-code" || restPath === "/api/alba-unlink")) {
+      const body = await readJson(req);
+      if (!isPerson(body?.who)) return json({ error: "invalid" }, { status: 400 });
+      const cur = await loadState(roomId);
+      if (!cur.people?.[body.who as PersonKey]) return json({ error: "invalid" }, { status: 400 });
+      if (restPath === "/api/alba-unlink") {
+        await unlinkPerson(roomId, body.who);
+        return json({ ok: true });
+      }
+      if (!rateLimit("alba-code:" + clientIp(req, server), 30, HOUR)) return json({ error: "rate_limited" }, { status: 429 });
+      return json({ code: await linkCodeFor(roomId, body.who) });
     }
 
     if (req.method === "GET" && restPath === "/api/music") {

@@ -105,6 +105,17 @@ something here changes, update this file in the same commit.
   the Local Feel tab in two-person rooms, inside "See what's happening in your city" in solo rooms.
   The line under the song mentions the person's city, holiday, trip and who they share the room with
   (no names) and is written in the reader's language.
+- **Alba app link** (Dec 10, `src/albalink.ts`): under the song card, the viewer gets "Want a more
+  personal song?" and one Alba-icon "Get Alba" button. It opens `https://alba.nearune.ai/c/<code>`:
+  Alba opens to its connect screen if installed (universal/app link); otherwise the phone goes to its
+  store and Alba's first open picks the code up (Play install referrer on Android, else Alba's server
+  holds it 48 h for the network). After the tap the card shows the code as a backup ("Didn't connect?").
+  The Alba app then calls `/api/alba/link` and sends each day's song to `/api/alba/song` (token
+  `<room>.<who>.<secret>`, only a hash kept in `state.albaLinks`). The card says whether the partner
+  has Alba connected; their song shows "Picked in Alba". Nearune doesn't pick for a linked person
+  until noon their time, then falls back to its own pick. Codes: side file `alba-link-codes.json`
+  (7 days). Needs Alba 1.3.0: until then only "Get Alba" (store) shows; Railway `ALBA_LINK=on`
+  turns on the code link.
 - `ALBA_SONG_REFRESH`: one-time re-pick of today's songs, `room:round` (`main` = the main room).
   Changing the round re-picks once. Set to `main:2` on Dec 10; safe to leave or unset.
 - `REGISTRATIONS_PAUSED`: manual switch that stops new rooms. There is no daily room

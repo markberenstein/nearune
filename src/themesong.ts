@@ -21,9 +21,13 @@ import { effectiveLocation, effectiveTz, isTraveling, todayKeyFor } from "./util
 import { holidaysOn } from "./holidays";
 import { resolveCoords } from "./geo";
 import { langCodeForName } from "./translate";
+import { isAlbaLinked } from "./albalink";
 
 const ALBA_URL = (process.env.ALBA_URL || "https://alba.nearune.ai").replace(/\/+$/, "");
 const MORNING_HOUR = 5;
+// A person linked to their Alba app gets the song from their phone; Nearune only picks one
+// for them if none has arrived by noon their time (e.g. they didn't open Alba today).
+const ALBA_FALLBACK_HOUR = 12;
 const HISTORY = 12;
 
 export function themeSongsOn(roomId: string): boolean {
@@ -141,9 +145,11 @@ export async function themeSongFor(roomId: string, state: State, who: PersonKey)
   // One-time re-pick for chosen rooms (ALBA_SONG_REFRESH="main:2", a room id and a round), e.g. after a change to the line.
   const round = refreshRound(roomId);
   const stale = !!round && saved?.refresh !== round;
-  if (saved && saved.day === day && !stale) return saved;
+  if (saved && saved.day === day && (!stale || saved.fromAlba)) return saved;
   // Before 5am their time, keep showing yesterday's song.
   if (hour < MORNING_HOUR) return saved;
+  // Linked to Alba: wait for their own song until noon.
+  if (isAlbaLinked(state, who) && hour < ALBA_FALLBACK_HOUR) return saved;
   const key = roomId + "|" + who;
   if ((retryAfter.get(key) || 0) > Date.now()) return saved;
   const running = inflight.get(key);
@@ -154,10 +160,14 @@ export async function themeSongFor(roomId: string, state: State, who: PersonKey)
       if (!fresh) return saved;
       const history = [{ title: fresh.title, artist: fresh.artist }, ...(saved?.history || [])].slice(0, HISTORY);
       const song: ThemeSong = { ...fresh, day, history, ...(round ? { refresh: round } : {}) };
+      let kept: ThemeSong | null = null;
       await saveState(roomId, (s) => {
+        // Their Alba app's song may have arrived while this one was being picked; it wins.
+        const cur = s.themeSongs?.[who];
+        if (cur && cur.fromAlba && cur.day === day) { kept = cur; return; }
         s.themeSongs = { ...(s.themeSongs || {}), [who]: song };
       });
-      return song;
+      return kept || song;
     } catch (err) {
       console.error("[theme-song]", roomId || "main", who, (err as Error).message);
       retryAfter.set(key, Date.now() + 10 * 60_000);

@@ -598,6 +598,15 @@ const RAW = String.raw`<!doctype html>
   .theme-song-reason { margin: 8px 0 0; font-size: 0.95rem; color: var(--ink); }
   .theme-song-alba { margin: 8px 0 0; font-size: 0.8rem; }
   .theme-song-alba a { color: var(--ink-soft); }
+  .theme-song-alba .alba-backup { margin: 8px 0 0; color: var(--ink-soft); font-size: 0.8rem; user-select: text; -webkit-user-select: text; }
+  .theme-song-alba .alba-partner { margin: 0 0 8px; color: var(--ink-soft); font-size: 0.8rem; }
+  .theme-song-alba .alba-more { margin: 0 0 4px; color: var(--ink); font-size: 0.85rem; }
+  .theme-song-alba .alba-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; }
+  .theme-song-alba .alba-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 16px 4px 5px; border-radius: 999px; background: #131A3B; color: #FFFFFF; font-size: 0.9rem; font-weight: 700; text-decoration: none; box-sizing: border-box; }
+  .theme-song-alba .alba-btn .alba-btn-icon { width: 32px; height: 32px; border-radius: 50%; background: #F5B160; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .theme-song-alba .alba-btn .alba-btn-icon svg { width: 22px; height: 22px; }
+  body.weather-active .theme-song-alba .alba-btn { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22); }
+  .theme-song-tag { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; border: 1px solid currentColor; font-size: 0.68rem; font-weight: 600; letter-spacing: 0; }
   /* "New: Alba" pill (Mark, Dec 10): same look as the Alba ad tag. Fixed
      colors so it reads the same on the sky look and the light look. */
   .alba-pill-wrap { position: relative; margin: 10px 0 4px; }
@@ -6944,7 +6953,10 @@ const RAW = String.raw`<!doctype html>
     var row = h("div", { class: "theme-song-row" });
     if (s.artworkUrl) row.appendChild(h("img", { class: "theme-song-art zoomable", src: s.artworkUrl, alt: s.title, loading: "lazy" }));
     var col = h("div", { class: "theme-song-text" });
-    col.appendChild(h("p", { class: "theme-song-label", text: soloMode() ? t("🎧 Your song for today") : tTemplate("🎧 {name}'s song for today", { name: shownName }) }));
+    var label = h("p", { class: "theme-song-label", text: soloMode() ? t("🎧 Your song for today") : tTemplate("🎧 {name}'s song for today", { name: shownName }) });
+    // Sent by their own Alba app, so picked with their day (Mark, Dec 10).
+    if (s.fromAlba) label.appendChild(h("span", { class: "theme-song-tag", text: t("Picked in Alba") }));
+    col.appendChild(label);
     var line = h("p", { class: "music-line theme-song-line" });
     line.appendChild(
       h("a", { class: "music-link", href: "https://www.youtube.com/results?search_query=" + encodeURIComponent(s.artist + " - " + s.title + " official audio"), target: "_blank", rel: "noopener noreferrer", text: s.title + " — " + s.artist })
@@ -6959,10 +6971,74 @@ const RAW = String.raw`<!doctype html>
       var readerLang = soloMode() ? langCodeFor(viewerKey) : langCodeFor(otherKeyOf(key));
       wrap.appendChild(translateBlock(s.reason, readerLang, s.lang || langCodeFor(key), soloMode() ? null : key, false));
     }
-    wrap.appendChild(h("p", { class: "theme-song-alba" }, [
-      h("a", { href: albaStoreLink(), target: "_blank", rel: "noopener noreferrer", text: t("Get a song picked for your own day in Alba") }),
-    ]));
+    wrap.appendChild(albaConnectBlock(key, s));
     return wrap;
+  }
+  // Under the song: for the person viewing, either "your song comes from your
+  // Alba app" (linked) or the offer of a more personal song, with a code and an
+  // "Open Alba" button to connect (Mark, Dec 10). See albalink.ts.
+  var albaCode = null, albaCodeOpen = false, albaCodeLoading = false, albaLinkOn = false;
+  var ALBA_CONNECT_BASE = "https://alba.nearune.ai/c/";
+  function albaButton(label, href) {
+    var a = h("a", { class: "alba-btn", href: href || "#" });
+    if (href && !/^alba:/.test(href)) { a.setAttribute("target", "_blank"); a.setAttribute("rel", "noopener noreferrer"); }
+    a.appendChild(h("span", { class: "alba-btn-icon", html: ALBA_PILL_ICON }));
+    a.appendChild(h("span", { text: label }));
+    return a;
+  }
+  function albaConnectBlock(songKey, song) {
+    var box = h("div", { class: "theme-song-alba" });
+    if (!viewerKey) return box;
+    var linked = !!(state && state.albaLinked && state.albaLinked[viewerKey]);
+    // Whether the person whose song this is has connected Alba (Mark, Dec 10).
+    if (songKey && songKey !== viewerKey && !soloMode()) {
+      var theyLinked = !!(state && state.albaLinked && state.albaLinked[songKey]);
+      var nm = personName(songKey);
+      if (theyLinked || albaLinkOn) {
+        box.appendChild(h("p", { class: "alba-partner", text: theyLinked
+          ? (song && song.fromAlba
+              ? tTemplate("{name} has Alba connected, so this song was picked from {name}'s own day.", { name: nm })
+              : tTemplate("{name} has Alba connected. Until {name}'s Alba song comes in today, this one is picked from the weather and place.", { name: nm }))
+          : tTemplate("{name} hasn't connected Alba, so this song is picked from the weather and place.", { name: nm }) }));
+      }
+    }
+    // Before Alba 1.3.0 is in the stores (ALBA_LINK off): only the offer and Get Alba.
+    if (!albaLinkOn && !linked) {
+      box.appendChild(h("p", { class: "alba-more", text: t("Want a more personal song? Alba can pick yours from your sleep, stress, calendar and music taste.") }));
+      box.appendChild(h("div", { class: "alba-links" }, [albaButton(t("Get Alba"), albaStoreLink())]));
+      return box;
+    }
+    if (linked) {
+      box.appendChild(document.createTextNode(t("Your own song comes from your Alba app.") + " "));
+      var off = h("a", { href: "#", text: t("Disconnect") });
+      off.addEventListener("click", function (e) {
+        e.preventDefault();
+        if (!window.confirm(t("Disconnect Alba? From tomorrow, Nearune picks your song from your city's weather again."))) return;
+        fetch(RP + "/api/alba-unlink", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey }) })
+          .then(function () { if (state.albaLinked) state.albaLinked[viewerKey] = false; albaCode = null; albaCodeOpen = false; renderApp(); })
+          .catch(function () {});
+      });
+      box.appendChild(off);
+      return box;
+    }
+    box.appendChild(h("p", { class: "alba-more", text: t("Want a more personal song? Alba can pick yours from your sleep, stress, calendar and music taste.") }));
+    // One button (Mark, Dec 10): Alba's connect link opens Alba if it's installed, otherwise the
+    // store, and Alba picks the code up on its first open. The code below is only a backup.
+    if (!albaCode && !albaCodeLoading) {
+      albaCodeLoading = true;
+      fetch(RP + "/api/alba-code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey }) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (d && d.code) { albaCode = d.code; renderApp(); } })
+        .catch(function () {})
+        .then(function () { albaCodeLoading = false; });
+    }
+    var get = albaButton(t("Get Alba"), albaCode ? ALBA_CONNECT_BASE + encodeURIComponent(albaCode) : albaStoreLink());
+    get.addEventListener("click", function () { if (!albaCodeOpen) { albaCodeOpen = true; setTimeout(renderApp, 400); } });
+    box.appendChild(h("div", { class: "alba-links" }, [get]));
+    if (albaCodeOpen && albaCode) {
+      box.appendChild(h("p", { class: "alba-backup", text: tTemplate("Didn't connect? In Alba, go to Settings, tap Connect Nearune and enter {code}.", { code: albaCode }) }));
+    }
+    return box;
   }
   function musicLineBlock() {
     var chart = currentPartnerMusic();
@@ -9480,6 +9556,7 @@ const RAW = String.raw`<!doctype html>
       var res = await fetch(RP + "/api/theme-song");
       var data = await res.json();
       themeSongs = (data && data.songs) || null;
+      albaLinkOn = !!(data && data.albaLink);
     } catch (e) {
       return;
     }
@@ -9954,6 +10031,7 @@ export function buildPrivacyPage() {
       <li><strong>Local stories (Google News):</strong> your city name is used to find a light local news story.</li>
       <li><strong>Popular songs and movies (Deezer and Apple charts):</strong> only the country is used.</li>
       <li><strong>Song for today (Alba, our sister app at alba.nearune.ai):</strong> your city's approximate location (rounded to about 1 km) and its name, your language, your date and time zone, any public holiday there that day, whether you're traveling, who you share the room with (for example "their partner" or "a friend"), and the titles of your last few songs are sent to Alba's song engine to pick your daily song and write a line about why it fits your day. No names, answers or photos are sent. Alba uses Anthropic's API and Apple's music catalog to pick and check the song, and does not keep this information.</li>
+      <li><strong>If you connect your own Alba app:</strong> Alba picks your song on your phone and sends Nearune only the song, its links and one short line about how your day feels, written for the other person in your room. Your health, sleep, stress, calendar and music details stay on your phone. Nearune keeps a code to connect (single-use, expires after 7 days) and a scrambled copy of the connection key, never the key itself. You can disconnect in your room or in Alba's Settings at any time.</li>
       <li><strong>Safety screening and place recognition (Anthropic, maker of Claude):</strong> photos and comments you share, and puzzle pictures with their questions and answers, are sent to Anthropic's API to be checked automatically for inappropriate content before they are saved. A puzzle picture with no location may also be sent to suggest where it was taken. Anthropic processes this to return a result; we don't use it for advertising.</li>
       <li><strong>Hosting (Railway):</strong> the service runs on Railway's cloud infrastructure, where room data is stored.</li>
       <li><strong>Notifications (Apple Push Notification service on iPhone, Google Firebase Cloud Messaging on Android):</strong> a device token is used to deliver reminders and room updates if you turn them on.</li>

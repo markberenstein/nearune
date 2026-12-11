@@ -5120,8 +5120,8 @@ const RAW = String.raw`<!doctype html>
   // buttons show there too, each opening a chat with the invite written in.
   // The share sheet stays as the next button for every other app.
   function directSendWanted() {
-    var ua = navigator.userAgent || "";
-    return noShareSheet() || /Android/i.test(ua);
+    // Every invite screen shows the WhatsApp and text buttons (Mark, Dec 10).
+    return true;
   }
   // Email invite (Mark, Dec 8): a visible button on every invite screen.
   // Nearune sends the email itself, so it carries real App Store and Google

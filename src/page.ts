@@ -6873,6 +6873,13 @@ const RAW = String.raw`<!doctype html>
   // (yours, when you're on your own) — same "peek into their world" idea as
   // the weather and charts. Album art pinches to zoom like every photo here;
   // the reason shows in the reader's language too, like answers do.
+  // Alba is on both stores: send phones straight to theirs, computers to Alba's site.
+  function albaStoreLink() {
+    var ua = navigator.userAgent || "";
+    if (/android/i.test(ua)) return "https://play.google.com/store/apps/details?id=ai.nearune.alba";
+    if (/iphone|ipad|ipod/i.test(ua)) return "https://apps.apple.com/app/id6843095706";
+    return "https://alba.nearune.ai";
+  }
   function themeSongBlock() {
     var key = worldKey();
     var s = themeSongs && key ? themeSongs[key] : null;
@@ -6898,7 +6905,7 @@ const RAW = String.raw`<!doctype html>
       wrap.appendChild(translateBlock(s.reason, readerLang, s.lang || langCodeFor(key), soloMode() ? null : key, false));
     }
     wrap.appendChild(h("p", { class: "theme-song-alba" }, [
-      h("a", { href: "https://alba.nearune.ai", target: "_blank", rel: "noopener noreferrer", text: t("Get a song picked for your own day in Alba") }),
+      h("a", { href: albaStoreLink(), target: "_blank", rel: "noopener noreferrer", text: t("Get a song picked for your own day in Alba") }),
     ]));
     return wrap;
   }

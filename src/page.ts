@@ -61,7 +61,7 @@ const RAW = String.raw`<!doctype html>
     background: var(--bg);
     color: var(--ink);
     font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    padding: max(28px, calc(env(safe-area-inset-top, 0px) + 14px)) 16px calc(48px + env(safe-area-inset-bottom, 0px));
+    padding: max(28px, calc(env(safe-area-inset-top, 0px) + 14px)) 16px calc(160px + env(safe-area-inset-bottom, 0px));
     display: flex;
     justify-content: center;
   }
@@ -680,7 +680,7 @@ const RAW = String.raw`<!doctype html>
     color-scheme: dark;
     background: #0B1230;
     color: #FFFFFF;
-    padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px));
   }
   body.weather-active #app { text-shadow: 0 1px 6px rgba(0,0,0,0.22); }
   body.weather-active input, body.weather-active textarea, body.weather-active select, body.weather-active button { text-shadow: none; }

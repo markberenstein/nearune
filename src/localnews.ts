@@ -598,6 +598,33 @@ export async function topLocalStory(location: string): Promise<LocalStory> {
       }
     }
   }
+  // Outside the US, after the big city also came up empty (Mark, Dec 10:
+  // Maseru, Lesotho had no story on 10 daily checks; Johannesburg's stories
+  // were all too heavy): a light story from anywhere in the country, shown as
+  // "from Lesotho", like the US state step above. Same safety screens.
+  const country = q.split(",").length > 1 ? q.split(",").slice(-1)[0].trim() : "";
+  if (!value && !usSt && country && country.toLowerCase() !== city.toLowerCase() && Bun.env.ANTHROPIC_API_KEY) {
+    const coTiers: { query: string; strict: boolean | "any" }[] = [
+      { query: '"' + country + '" (quirky OR unusual OR funny OR heartwarming OR adorable OR "first-ever") ' + SHORT_EXCLUDE + " when:14d", strict: false },
+      { query: '"' + country + '" (festival OR celebrates OR unveils OR tradition OR wins OR award) ' + SHORT_EXCLUDE + " when:14d", strict: "any" },
+      { query: '"' + country + '" ' + SHORT_EXCLUDE + " when:7d", strict: "any" },
+    ];
+    for (let ci = 0; ci < coTiers.length && !value; ci++) {
+      const raw = await fetchCandidates(coTiers[ci].query);
+      let pool = raw.filter((c) => !BAD_HEADLINE.test(c.headline) && !PAYWALLED.test(c.source) && !PAYWALLED.test(c.url) && c.headline.length >= 25 && !alreadySeen(c.headline, seen) && namesPlace(c, country, false));
+      console.log("[localnews] " + q + " country " + country + " step " + (ci + 1) + ": " + raw.length + " found, " + pool.length + " usable");
+      for (let attempt = 0; attempt < 3 && pool.length; attempt++) {
+        const pick = await pickQuirkiest(country, pool.map((c) => c.headline + (c.source ? " [" + c.source + "]" : "")), coTiers[ci].strict);
+        if (pick === null) { console.log("[localnews] " + q + " country step " + (ci + 1) + ": Claude found none light enough"); break; }
+        const cand = pool[pick];
+        const access = await checkArticleAccess(cand.url);
+        if (access === "paywalled") { pool = pool.filter((_, i) => i !== pick); continue; }
+        value = { ...cand, access, near: country, nearV: 2 };
+        tierNo = 120 + ci;
+        break;
+      }
+    }
+  }
   console.log(
     "[localnews] " + q + " (theme=" + theme.name + ", tier=" + (value ? tierNo : 0) + ") -> " +
     (value ? "ok: " + JSON.stringify(value.headline) + " [" + value.source + "]" + (value.near ? " (nearby: " + value.near + ")" : "") : "no on-theme story found")

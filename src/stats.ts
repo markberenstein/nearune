@@ -356,6 +356,14 @@ export async function computeStats(full = true) {
     qa.checks.push({ name: "Quirky local stories (every active place)", ok: nbad.length === 0, items: nitems, detail: nitems.length === 0 ? "no active places" : nbad.length ? nbad.map((i) => i.label).join("; ") + ": no story today (not even from a nearby town), or the story does not name the city" : nitems.length + " places, all have a story" });
     if (nbad.length) { qa.ok = false; qa.failures.push("Local stories: no story for " + nbad.map((i) => i.label).join("; ")); }
   }
+  // The "[qa] PASS/FAIL" line from runQa only counts its own checks (colors,
+  // rooms, clocks). The checks above run after it, so this final line counts
+  // every check (Mark, Dec 10: the daily report saw PASS while local stories
+  // had failed).
+  if (qa && Array.isArray(qa.checks)) {
+    const allFails: string[] = Array.isArray(qa.failures) ? qa.failures : [];
+    console.log("[qa] " + (allFails.length ? "FAIL" : "PASS") + " (all checks) day=" + qa.day + " checks=" + qa.checks.length + " failures=" + allFails.length + (allFails.length ? " | " + allFails.join(" | ").slice(0, 600) : ""));
+  }
   const at = new Date().toISOString();
   lastFull = {
     at,

@@ -126,6 +126,10 @@ something here changes, update this file in the same commit.
 - `INVITE_EASIER`: the one-time "your invite just got easier" push. `dry` logs who
   would get it; `send` sends it (once per room, 9 AM to 9 PM local time). It ends by
   itself after Dec 11, 2026. Set to `send` on Dec 8.
+- `INVITE_SORRY`: the one-time Dec 11 'Sorry about the invite trouble' alert (wording approved by
+  Mark) to every room still waiting on its second person: a note at the top of the room plus a
+  push, once per room, 9 AM to 9 PM local time, for 48 hours. `dry` logs the list; `send` sends.
+  Unset it after Dec 13, 2026.
 - `ALBA_SONG_ROOMS`: rooms that get the Alba "song for today" card (`all` since Dec 10). Card is on
   the Local Feel tab in two-person rooms, inside "See what's happening in your city" in solo rooms.
   The line under the song mentions the person's city, holiday, trip and who they share the room with

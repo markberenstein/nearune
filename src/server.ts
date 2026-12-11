@@ -4146,6 +4146,87 @@ async function sendResendAlert(): Promise<void> {
     console.error("[resend-alert] failed", e);
   }
 }
+// One-time alert (Mark, Dec 11): the invite card was cut off on phones (popups did not
+// scroll), so people could not send their invite. Fixed Dec 11. Say sorry and ask every
+// room still waiting on its second person to send the invite again. Same shape as the
+// Nov 26 alert above: the list of rooms is fixed the first time it runs; each inviter
+// gets it once (a note at the top of the room, plus a push if notifications are on),
+// between 9am and 9pm their time, within 48 hours; a side file keeps track, so restarts
+// never send it twice. Off unless the Railway variable INVITE_SORRY is set:
+//   INVITE_SORRY=dry  -> only logs who would get it ("[invite-sorry] dry ...")
+//   INVITE_SORRY=send -> sends it
+const SORRY_ALERT_FILE = "alert-invite-2026-12-11.json";
+const SORRY_ALERT = {
+  title: "Sorry about the invite trouble",
+  body: "Sending an invite on Nearune was harder than it should have been. That's fixed now. Please give us another chance: open your room and send your invite again.",
+};
+// Mark's own test rooms never get it; neither does anyone whose name starts with "Test".
+const SORRY_SKIP_ROOMS = ["cosmiccomet14", "speedydaisy24", "tester1"];
+let sorryDryLogged = false;
+async function sorryTargets(): Promise<{ rid: string; who: PersonKey }[]> {
+  const targets: { rid: string; who: PersonKey }[] = [];
+  for (const id of await listRoomIds()) {
+    if (!id || SORRY_SKIP_ROOMS.includes(id)) continue;
+    let st: any;
+    try { st = await loadState(id); } catch { continue; }
+    if (!st || st.origin === "friend" || st.closed) continue;
+    const inRoom = (["mark", "nikita"] as PersonKey[]).filter((k) => st.people && st.people[k] && st.people[k].confirmed);
+    if (inRoom.length !== 1) continue; // only rooms with one person, still waiting on the other
+    const who = inRoom[0];
+    if (/^test/i.test(String(st.people[who].name || "").trim())) continue;
+    targets.push({ rid: id, who });
+  }
+  return targets;
+}
+async function sendSorryAlert(): Promise<void> {
+  try {
+    const mode = (Bun.env.INVITE_SORRY || "").trim().toLowerCase();
+    if (mode !== "dry" && mode !== "send") return;
+    if (mode === "dry") {
+      if (sorryDryLogged) return;
+      sorryDryLogged = true;
+      const t = await sorryTargets();
+      console.log("[invite-sorry] dry: " + t.length + " rooms waiting on their person would get it: " + t.map((x) => x.rid).join(", "));
+      return;
+    }
+    let rec: { start: number; targets: { rid: string; who: PersonKey }[]; done: string[] } | null = null;
+    try { rec = JSON.parse((await readSideFile(SORRY_ALERT_FILE)) || "null"); } catch { rec = null; }
+    const now = Date.now();
+    if (!rec) {
+      const targets = await sorryTargets();
+      rec = { start: now, targets, done: [] };
+      console.log("[invite-sorry] " + targets.length + " rooms waiting on their person: " + targets.map((t) => t.rid).join(", "));
+    }
+    if (now - rec.start > 48 * 60 * 60 * 1000) return;
+    let notes = 0, pushes = 0;
+    for (const t of rec.targets) {
+      const key = t.rid + ":" + t.who;
+      if (rec.done.includes(key)) continue;
+      let st: any;
+      try { st = await loadState(t.rid); } catch { rec.done.push(key); continue; }
+      const other: PersonKey = t.who === "mark" ? "nikita" : "mark";
+      if (!st || st.closed || !(st.people && st.people[t.who]) || (st.people[other] && st.people[other].confirmed)) { rec.done.push(key); console.log("[invite-sorry] room " + t.rid + " joined or closed since, skipped"); continue; }
+      const h = localHour(st.people[t.who].tz);
+      if (h < 9 || h >= 21) continue;
+      const st2 = await saveState(t.rid, (s) => { s.notice = { id: SORRY_ALERT_FILE, title: SORRY_ALERT.title, body: SORRY_ALERT.body, at: new Date().toISOString() }; });
+      notes++;
+      const sub: any = st2.pushSubs && st2.pushSubs[t.who];
+      let how = "room note only (no notifications on)";
+      if (sub) {
+        const res = await sendPush(sub, { title: SORRY_ALERT.title, body: SORRY_ALERT.body, tag: "invite-nudge", url: "/r/" + t.rid + "/?resend=1" } as any);
+        how = res.ok ? "push sent" : "push failed";
+        if (res.ok) pushes++;
+        if (res.gone) await saveState(t.rid, (s) => { if (s.pushSubs) delete s.pushSubs[t.who]; });
+      }
+      rec.done.push(key);
+      console.log("[invite-sorry] room " + t.rid + " " + how);
+    }
+    await writeSideFile(SORRY_ALERT_FILE, JSON.stringify(rec));
+    if (notes) console.log("[invite-sorry] this pass: " + notes + " room notes, " + pushes + " pushes; " + rec.done.length + " of " + rec.targets.length + " done");
+  } catch (e) {
+    console.error("[invite-sorry] failed", e);
+  }
+}
 // One extra reminder (Mark approved, Nov 29): room kindlantern68's friend in
 // Portugal opened the invite and reached the join form but didn't finish.
 // One push to the inviter, in Portuguese, once (side file), 9am-9pm their
@@ -4285,6 +4366,8 @@ setInterval(reengageAll, 30 * 60 * 1000);
 setInterval(sendOneReminder, 30 * 60 * 1000);
 setTimeout(sendResendAlert, 2 * 60 * 1000);
 setInterval(sendResendAlert, 60 * 60 * 1000);
+setTimeout(sendSorryAlert, 150 * 1000);
+setInterval(sendSorryAlert, 30 * 60 * 1000);
 setTimeout(sweepFriendNoShows, 3 * 60 * 1000);
 setInterval(sweepFriendNoShows, 60 * 60 * 1000);
 setTimeout(purgeStaleEmails, 6 * 60 * 1000);

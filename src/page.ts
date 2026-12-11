@@ -6969,8 +6969,12 @@ const RAW = String.raw`<!doctype html>
     wrap.appendChild(row);
     if (s.reason) {
       wrap.appendChild(h("p", { class: "theme-song-reason", text: s.reason }));
-      var readerLang = soloMode() ? langCodeFor(viewerKey) : langCodeFor(otherKeyOf(key));
-      wrap.appendChild(translateBlock(s.reason, readerLang, s.lang || langCodeFor(key), soloMode() ? null : key, false));
+      // Like the quirky story (Mark, Dec 10): the line in the viewer's language, then the other
+      // person's language underneath, with 🔊 in the song owner's voice in both languages.
+      var lineLang = s.lang || langCodeFor(key);
+      var mineLang = langCodeFor(viewerKey);
+      var secondLang = soloMode() ? mineLang : (lineLang === mineLang ? langCodeFor(otherKeyOf(viewerKey)) : mineLang);
+      wrap.appendChild(translateBlock(s.reason, secondLang, lineLang, soloMode() ? null : key));
     }
     wrap.appendChild(albaConnectBlock(key, s));
     return wrap;

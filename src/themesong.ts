@@ -60,6 +60,11 @@ async function askAlba(state: State, who: PersonKey, day: string, tz: string | u
   const cc = coords?.country && /^[a-z]{2}$/i.test(coords.country) ? "-" + coords.country.toUpperCase() : "";
   const recent = (state.themeSongs?.[who]?.history || []).map((s) => ({ title: s.title, artist: s.artist }));
   const context = await dayContext(state, who, place, coords?.country, day, today);
+  // The line is read by the other person once they've joined, so it's written in their language.
+  const other: PersonKey = who === "mark" ? "nikita" : "mark";
+  const reader = state.people?.[other]?.confirmed ? state.people[other] : person;
+  const readerLang = langCodeForName((reader as any).travelLanguage || reader!.language) || code;
+  const lineCode = readerLang === "gib" || readerLang === "tlh" ? "en" : readerLang;
   const res = await fetch(ALBA_URL + "/api/partner/song", {
     method: "POST",
     headers: { "content-type": "application/json", authorization: "Bearer " + process.env.ALBA_PARTNER_KEY },
@@ -72,6 +77,7 @@ async function askAlba(state: State, who: PersonKey, day: string, tz: string | u
       taste: { genres: [], artists: [] },
       recent,
       context,
+      lineLocale: lineCode,
     }),
     signal: AbortSignal.timeout(45_000),
   });
@@ -82,12 +88,20 @@ async function askAlba(state: State, who: PersonKey, day: string, tz: string | u
     title: String(s.title).slice(0, 160),
     artist: String(s.artist).slice(0, 160),
     reason: String(s.reason || "").slice(0, 400),
-    lang: code,
+    lang: lineCode,
     artworkUrl: typeof s.artworkUrl === "string" ? s.artworkUrl : null,
     previewUrl: typeof s.previewUrl === "string" ? s.previewUrl : null,
     appleMusicUrl: typeof s.appleMusicUrl === "string" ? s.appleMusicUrl : null,
     spotifyUrl: typeof s.spotifyUrl === "string" ? s.spotifyUrl : null,
   };
+}
+
+function refreshRound(roomId: string): string {
+  for (const item of (process.env.ALBA_SONG_REFRESH || "").split(",")) {
+    const [room, round] = item.trim().split(":");
+    if (round && (room === roomId || (room === "main" && roomId === ""))) return round;
+  }
+  return "";
 }
 
 // Who they share the room with, in Alba's words (only once the other person has joined).
@@ -123,7 +137,10 @@ export async function themeSongFor(roomId: string, state: State, who: PersonKey)
   const tz = effectiveTz(person, todayKeyFor(state)) || person.tz;
   const { day, hour } = localDayAndHour(tz);
   const saved = state.themeSongs?.[who] || null;
-  if (saved && saved.day === day) return saved;
+  // One-time re-pick for chosen rooms (ALBA_SONG_REFRESH="main:2", a room id and a round), e.g. after a change to the line.
+  const round = refreshRound(roomId);
+  const stale = !!round && saved?.refresh !== round;
+  if (saved && saved.day === day && !stale) return saved;
   // Before 5am their time, keep showing yesterday's song.
   if (hour < MORNING_HOUR) return saved;
   const key = roomId + "|" + who;
@@ -135,7 +152,7 @@ export async function themeSongFor(roomId: string, state: State, who: PersonKey)
       const fresh = await askAlba(state, who, day, tz);
       if (!fresh) return saved;
       const history = [{ title: fresh.title, artist: fresh.artist }, ...(saved?.history || [])].slice(0, HISTORY);
-      const song: ThemeSong = { ...fresh, day, history };
+      const song: ThemeSong = { ...fresh, day, history, ...(round ? { refresh: round } : {}) };
       await saveState(roomId, (s) => {
         s.themeSongs = { ...(s.themeSongs || {}), [who]: song };
       });

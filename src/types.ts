@@ -295,4 +295,6 @@ export type ThemeSong = {
   appleMusicUrl: string | null;
   spotifyUrl: string | null;
   history: { title: string; artist: string }[];
+  /** Set when a one-time ALBA_SONG_REFRESH round re-picked it. */
+  refresh?: string;
 };

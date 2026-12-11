@@ -94,6 +94,11 @@ something here changes, update this file in the same commit.
 - **Reminders to inviters:** `inviteSweep` (1 hour, days 1 and 2, then 12 hours before the
   link expires). Links last 5 days (`INVITE_TTL_MS`; was 3 until Dec 10). Invited
   friends can't be contacted directly; Nearune keeps no contact details for them.
+- **After Send:** the room's invite card says "Not opened yet. Send it again?" with the link and
+  every way to send, then "Opened, but not joined yet" once a person opens it (`step=seen`, kept as
+  `pendingInvite.openedAt`). Each Send tap logs `[invite-share] result=completed|cancelled|opened|copied|failed`;
+  "opened" (WhatsApp, text) doesn't prove it was sent. `[invite] via=link again`
+  is only the room page loading, not a new link.
 - **Universal links:** apple-app-site-association covers `/j/*`, `/a/*`, `/g/*`; the
   Android manifest has /a/ and /g/ from the next Android build on.
 

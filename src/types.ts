@@ -167,7 +167,7 @@ export type State = {
   // a reminder); it is deleted with the whole entry when they confirm, and
   // stripped after 7 days. reminders/remindedAt cap how often we nudge.
   pendingConfirm?: Partial<Record<PersonKey, { token: string; at: string; email?: string; reminders?: number; remindedAt?: string }>>;
-  pendingInvite?: Partial<Record<PersonKey, { token: string; at: string; instagram?: string; link?: boolean; q?: string; qKey?: string; lang?: string }>>;
+  pendingInvite?: Partial<Record<PersonKey, { token: string; at: string; instagram?: string; link?: boolean; q?: string; qKey?: string; lang?: string; openedAt?: string }>>;
   // Server-computed on every response (never persisted, see forClient) —
   // the Instagram handle an invite was addressed to, if it went to a handle
   // rather than an email.
@@ -177,6 +177,8 @@ export type State = {
   // Server-computed on every response (not persisted) — ISO time each
   // pending invite was sent, for the "still waiting" nudge.
   pendingInviteAt?: Partial<Record<PersonKey, string>>;
+  /** When someone first opened each waiting invite (client view only). */
+  pendingInviteOpenedAt?: Partial<Record<PersonKey, string>>;
   // ISO time the inviter was last sent the "still waiting" push (persisted).
   inviteNudgeAt?: string;
   // ISO time the administrator last sent the inviter a reminder from the

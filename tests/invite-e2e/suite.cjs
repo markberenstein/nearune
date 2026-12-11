@@ -328,6 +328,32 @@ async function store(p) { await p.route(/apps\.apple\.com|play\.google\.com|itun
     rec('Used link: the saved link is not exposed in the room state', st.length > 0 && !st.includes(invU.token));
   }
 
+  // 15. After Send: the room page says "Not opened yet" with every way to send,
+  // until the friend opens it. Every Send tap reports how it ended.
+  {
+    const invO = await makeInvite(b, BASE); const p = invO.p;
+    const shares = []; p.on('request', r => { if (r.url().includes('/api/invite-share')) shares.push(JSON.parse(r.postData() || '{}').result); });
+    const later = async () => { const x = p.locator('button:has-text("Not now"), button:has-text("Maybe later")').first(); if (await x.count()) await x.click().catch(() => {}); await p.waitForTimeout(1500); };
+    for (const [err, want] of [['AbortError', 'cancelled'], ['NotAllowedError', 'failed']]) {
+      await p.evaluate((n) => { Object.defineProperty(navigator, 'share', { configurable: true, value: () => Promise.reject(new DOMException('x', n)) }); }, err);
+      await p.waitForTimeout(7000); // the page redraws on its next poll
+      await p.click('.picker-overlay button:has-text("Send it to them")').catch(() => {}); await p.waitForTimeout(1000);
+      rec('Send, share screen ' + want + ': reported, and the inviter is told it was not sent', shares.includes(want) && /Didn't send it/.test(await p.innerText('body')), shares.join(','));
+      await later();
+    }
+    await p.click('.picker-overlay button:has-text("Copy message and link")').catch(() => {}); await p.waitForTimeout(2500); await later();
+    const body = async () => { await p.reload(); await p.waitForTimeout(4000); await later(); return p.innerText('body'); };
+    const t1 = await body();
+    rec('After sending: says Not opened yet, with every way to send and the link', shares.includes('copied') && ['Not opened yet', 'WhatsApp', 'text message', 'Email invite', 'Copy link', '/j/' + invO.room + '/'].every(x => t1.includes(x)), shares.join(',') + ' ' + t1.slice(0, 200).replace(/\s+/g, ' '));
+    for (const link of [invO.a, invO.g]) await fetch(link, { headers: { 'user-agent': 'WhatsApp/2.23.20.0 A' } });
+    rec('A chat preview robot does not count as opened', (await body()).includes('Not opened yet'));
+    const f = await page(b, 'iPhone 13', { ip: NET + '15.1', ua: IPHONE_UA }); await store(f);
+    await f.goto(invO.a).catch(() => {}); await f.waitForTimeout(1500);
+    const t2 = await body();
+    rec('Friend opens it: the room page says Opened, but not joined yet', t2.includes('Opened, but not joined yet') && !t2.includes('Not opened yet'));
+    rec('After Send: no script errors', p.errors.length === 0, p.errors.join(' | '));
+  }
+
   await b.close();
   const fails = results.filter(r => !r.ok);
   console.log(`\n${results.length - fails.length} of ${results.length} passed`);

@@ -382,6 +382,8 @@ export function forClient(state: State): State {
   // When each pending invite was sent (a timestamp, not a secret) — lets the
   // client nudge the inviter after a couple of days with no sign-up.
   const piAt: Record<string, string> = {};
+  // When someone first opened it: the room page says "Not opened yet" until then.
+  const piOpened: Record<string, string> = {};
   const piLink: Record<string, boolean> = {};
   if (pendingInvite) {
     for (const k of Object.keys(pendingInvite)) {
@@ -389,6 +391,7 @@ export function forClient(state: State): State {
       if (pendingInvite[k] && pendingInvite[k].at) piAt[k] = pendingInvite[k].at;
       if (pendingInvite[k] && pendingInvite[k].instagram) piHandle[k] = pendingInvite[k].instagram;
       if (pendingInvite[k] && pendingInvite[k].link) piLink[k] = true;
+      if (pendingInvite[k] && pendingInvite[k].openedAt) piOpened[k] = pendingInvite[k].openedAt;
     }
   }
   // Computed fresh on every response — the client displays this number
@@ -407,7 +410,7 @@ export function forClient(state: State): State {
   // todayKey: the room's current day (its 6:30am rollover), so the home
   // screen can tell whether today's question is answered without redoing
   // the rollover math.
-  const withFlags = { ...base, pendingConfirm: pc, pendingInvite: pi, pendingInviteHandle: piHandle, pendingInviteLink: piLink, pendingInviteAt: piAt, puzzleUnlocked, nhie: nhieOut, todayKey: todayKeyFor(state), albaLinked: { mark: !!(albaLinks && albaLinks.mark && albaLinks.mark.secretHash), nikita: !!(albaLinks && albaLinks.nikita && albaLinks.nikita.secretHash) } } as any as State;
+  const withFlags = { ...base, pendingConfirm: pc, pendingInvite: pi, pendingInviteHandle: piHandle, pendingInviteLink: piLink, pendingInviteAt: piAt, pendingInviteOpenedAt: piOpened, puzzleUnlocked, nhie: nhieOut, todayKey: todayKeyFor(state), albaLinked: { mark: !!(albaLinks && albaLinks.mark && albaLinks.mark.secretHash), nikita: !!(albaLinks && albaLinks.nikita && albaLinks.nikita.secretHash) } } as any as State;
   if (withFlags.people) {
     const strippedPeople: any = {};
     for (const k of Object.keys(withFlags.people)) {

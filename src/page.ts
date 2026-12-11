@@ -5085,6 +5085,10 @@ const RAW = String.raw`<!doctype html>
       .catch(function () { regBusy = false; regError = t("Something went wrong — try again."); renderApp(); });
   }
 
+  // One server log line per Send tap: what the share screen reported.
+  function shareLog(result, via) {
+    try { fetch(RP + "/api/invite-share", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ result: result, via: via }) }).catch(function () {}); } catch (e) {}
+  }
   function copyLinkButton(url, label, cls) {
     var labelText = label || t("Copy invite link");
     var btn = h("button", { class: cls || "switch-link", text: labelText });
@@ -5093,8 +5097,9 @@ const RAW = String.raw`<!doctype html>
       var done = function () { btn.textContent = t("Copied!"); setTimeout(function () { btn.textContent = labelText; }, 3500); };
       var copyText = url === lastInviteUrl ? inviteMessage(url) : url;
       nrTrack("invite_sent"); markInviteShared();
-      if (url === lastInviteUrl) { funnelPing("invite_copied"); funnelPing("invite_via_copy"); }
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(copyText).then(done, done);
+      var mine = url === lastInviteUrl;
+      if (mine) { funnelPing("invite_copied"); funnelPing("invite_via_copy"); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(copyText).then(function () { if (mine) shareLog("copied", "copy"); done(); }, function () { if (mine) shareLog("failed", "copy"); window.prompt(t("Copy this link:"), url); });
       else { window.prompt(t("Copy this link:"), url); done(); }
     });
     return btn;
@@ -5166,15 +5171,15 @@ const RAW = String.raw`<!doctype html>
     if (emailInvMsg) wrap.appendChild(h("p", { style: "text-align:center;font-weight:700;margin:6px 0 0;", text: emailInvMsg }));
     return wrap;
   }
-  function directSendRow(url) {
-    if (!directSendWanted() || !url) return null;
+  function directSendRow(url, always) {
+    if (!url || (!always && !directSendWanted())) return null;
     var msg = inviteMessage(url);
     var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
     var wa = h("a", { class: "picker-btn", href: "https://wa.me/?text=" + encodeURIComponent(msg), target: "_blank", rel: "noopener", text: "\uD83D\uDCAC " + t("Send on WhatsApp") });
     wa.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-decoration:none;text-align:center;background:#25D366;color:#fff;border-color:#25D366;font-weight:800;";
     var sms = h("a", { class: "picker-btn", href: "sms:" + (ios ? "&" : "?") + "body=" + encodeURIComponent(msg), text: "\u2709\uFE0F " + t("Send by text message") });
     sms.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-decoration:none;text-align:center;";
-    [wa, sms].forEach(function (a) { a.addEventListener("click", function () { nrTrack("invite_sent"); markInviteShared(); funnelPing("invite_share_done"); metaInviteSent(); funnelPing(a === wa ? "invite_via_whatsapp" : "invite_via_sms"); headsUpLater(); }); });
+    [wa, sms].forEach(function (a) { a.addEventListener("click", function () { nrTrack("invite_sent"); markInviteShared(); funnelPing("invite_share_done"); metaInviteSent(); funnelPing(a === wa ? "invite_via_whatsapp" : "invite_via_sms"); shareLog("opened", a === wa ? "whatsapp" : "sms"); headsUpLater(); }); });
     return h("div", {}, [wa, sms]);
   }
   function shareLinkButton(url, label, cls) {
@@ -5188,7 +5193,24 @@ const RAW = String.raw`<!doctype html>
     if (underDirect) btn.style.cssText = "display:block;width:100%;box-sizing:border-box;";
     btn.addEventListener("click", function () {
       nrTrack("invite_sent"); markInviteShared();
+      var mine = url === lastInviteUrl;
       if (navigator.share) {
+        // The browser's share screen. Anything but a finished share brings up
+        // the "Didn't send it?" card, so a failure never looks like a send.
+        var webShare = function () {
+          // The invite always goes out as the message with its two store links,
+          // never as a bare page link (Mark, Dec 8).
+          navigator.share(mine ? { text: inviteMessage(url) } : { url: url }).then(function () {
+            funnelPing("invite_share_done"); metaInviteSent(); funnelPing("invite_via_sheet");
+            if (mine) { shareLog("completed", "sheet"); headsUpLater(); }
+          }, function (e) {
+            var n = e && e.name;
+            if (n === "InvalidStateError") return; // a share screen is already open
+            funnelPing("invite_share_cancel");
+            if (mine) shareLog(n === "AbortError" ? "cancelled" : "failed", "sheet");
+            shareCancelled(url);
+          });
+        };
         // Inside the iPhone app, adding text made the share sheet flash and
         // close (Nov 14, 2026), so there it stays the bare link (Messages turns
         // it into a preview card). Everywhere else (Android, browsers) the
@@ -5200,17 +5222,15 @@ const RAW = String.raw`<!doctype html>
         // message (see NearuneSharePlugin in SceneDelegate.swift).
         var NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NearuneShare;
         if (iosApp && url === lastInviteUrl && NS && NS.share) {
-          NS.share({ text: inviteMessage(url) }).then(function (r) { funnelPing(r && r.completed ? "invite_share_done" : "invite_share_cancel"); if (!(r && r.completed)) shareCancelled(url); if (r && r.completed) { headsUpLater(); metaInviteSent(); funnelPing("invite_via_" + shareActivityName(r.activity)); } }, function () { navigator.share({ text: inviteMessage(url) }).then(function () { funnelPing("invite_share_done"); metaInviteSent(); headsUpLater(); }, function () {}); });
+          NS.share({ text: inviteMessage(url) }).then(function (r) {
+            if (r && r.completed) { var via = shareActivityName(r.activity); funnelPing("invite_share_done"); headsUpLater(); metaInviteSent(); funnelPing("invite_via_" + via); shareLog("completed", via); }
+            else { funnelPing("invite_share_cancel"); shareLog("cancelled", "sheet"); shareCancelled(url); }
+          }, webShare);
           return;
         }
-        // The invite always goes out as the message with its two store links,
-        // never as a bare page link (Mark, Dec 8).
-        var shareObj = url === lastInviteUrl
-          ? { text: inviteMessage(url) }
-          : { url: url };
-        navigator.share(shareObj).then(function () { funnelPing("invite_share_done"); metaInviteSent(); funnelPing("invite_via_sheet"); if (url === lastInviteUrl) headsUpLater(); }, function (e) { if (e && e.name === "AbortError") { funnelPing("invite_share_cancel"); shareCancelled(url); } });
+        webShare();
       } else if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url === lastInviteUrl ? inviteMessage(url) : url).then(function () { funnelPing("invite_copied"); funnelPing("invite_via_copy"); if (url === lastInviteUrl) headsUpLater(); btn.textContent = t("Copied! Now paste it in a chat"); setTimeout(function () { btn.textContent = labelText; }, 1500); }, function () {});
+        navigator.clipboard.writeText(url === lastInviteUrl ? inviteMessage(url) : url).then(function () { funnelPing("invite_copied"); funnelPing("invite_via_copy"); if (mine) { shareLog("copied", "copy"); headsUpLater(); } btn.textContent = t("Copied! Now paste it in a chat"); setTimeout(function () { btn.textContent = labelText; }, 1500); }, function () { if (mine) shareLog("failed", "copy"); });
       } else {
         window.prompt(t("Copy this link:"), url === lastInviteUrl ? inviteMessage(url) : url);
       }
@@ -5224,6 +5244,16 @@ const RAW = String.raw`<!doctype html>
   // invite card can follow up with the notification ask right away.
   function inviteSharedKey() { return "nearuneInviteShared:" + (ROOM || "main"); }
   function inviteWasShared() { try { return !!localStorage.getItem(inviteSharedKey()); } catch (e) { return false; } }
+  // When this invite went out (0 = it hasn't). A send from before this link
+  // was made belongs to an older, expired link; six hours' slack for phone clocks.
+  function inviteOutAt(otherKey) {
+    var f = (state && state.funnel) || {};
+    var made = Date.parse((state && state.pendingInviteAt && state.pendingInviteAt[otherKey]) || "") || 0;
+    var at = 0;
+    try { at = parseInt(localStorage.getItem(inviteSharedKey()) || "0", 10) || 0; } catch (e) {}
+    [f.invite_share_done, f.invite_copied, f.invite_emailed].forEach(function (x) { at = Math.max(at, Date.parse(x || "") || 0); });
+    return at >= made - 6 * 3600 * 1000 ? at : 0;
+  }
   function markInviteShared() {
     var first = !inviteWasShared();
     funnelPing("invite_shared");
@@ -5303,11 +5333,14 @@ const RAW = String.raw`<!doctype html>
     // partner's email, not a quick way to text them a link.
     // Once the invite has really gone out, the card says so and asks them to
     // tell the person to expect it (unexpected invites get ignored).
-    var sentNow = !!headsUpState && !stillWaiting && !!(state && state.relationship);
+    var hasRel = !!(state && state.relationship);
+    var opened = hasRel && !!(state.pendingInviteOpenedAt && state.pendingInviteOpenedAt[otherKey]);
+    var out = hasRel && !opened && inviteOutAt(otherKey) > 0;
     var card = h("div", { class: "card" }, [
-      h("p", { class: "reg-title", text: sentNow ? t("Your invitation has been sent") : stillWaiting ? t("Your invite is still waiting") : thanksgivingNow() ? t("Who are you thankful for? Send them your room.") : t("Invite someone to your room") }),
+      h("p", { class: "reg-title", text: opened ? t("Opened, but not joined yet") : out ? t("Not opened yet. Send it again?") : stillWaiting ? t("Your invite is still waiting") : thanksgivingNow() ? t("Who are you thankful for? Send them your room.") : t("Invite someone to your room") }),
       h("p", { class: "puzzle-guess-note", style: "margin:0 0 10px;", text: t("To use the full version of Nearune, you need to join with a friend.") }),
-      h("p", { class: "reg-sub", text: sentNow ? sentNowLine()
+      h("p", { class: "reg-sub", text: opened ? t("Someone opened your invite but hasn't joined yet. Send a quick message to help them finish.")
+        : out ? t("We haven't seen anyone open your invite yet. Send it again, or try another way.") + (stillWaiting ? "" : " " + sentNowLine())
         : state && state.origin !== "friend" && !state.relationship
         ? t("First, who's this invite for? It picks your daily questions.")
         : stillWaiting
@@ -5342,14 +5375,18 @@ const RAW = String.raw`<!doctype html>
     if (lastInviteUrl) {
       if (stillWaiting) { var rq = reachQuestion(); if (rq) card.appendChild(rq); }
       card.appendChild(inviteLangRow());
-      var dsHome = directSendRow(lastInviteUrl);
-      if (dsHome) card.appendChild(dsHome);
+      // Every way to send, on every phone, until they join. Android leads with
+      // WhatsApp and text; elsewhere the main Send button comes first.
+      var dsHome = directSendRow(lastInviteUrl, true), dsFirst = directSendWanted();
+      if (dsFirst) card.appendChild(dsHome);
       if (!inviteWasShared()) card.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin-top:10px;", text: "\uD83D\uDCAC " + t("Tip: text or call them first so they know to expect it.") }));
-      var main = shareLinkButton(lastInviteUrl, headsUpState ? t("Send it again") : t("Send them your invite"), "puzzle-upload-btn reg-cta");
+      var main = shareLinkButton(lastInviteUrl, out || opened ? t("Send it again") : t("Send them your invite"), "puzzle-upload-btn reg-cta");
       main.style.marginTop = "12px";
       card.appendChild(main);
+      if (!dsFirst) card.appendChild(dsHome);
+      card.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin:12px 0 0;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;", text: lastInviteUrl }));
       card.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin-top:6px;", text: t("Your invite link works for 5 days.") }));
-      var emailBtn = h("button", { class: "puzzle-choose-btn", type: "button", text: "\u2709\uFE0F " + t("Email or text it") });
+      var emailBtn = h("button", { class: "puzzle-choose-btn", type: "button", text: "\u2709\uFE0F " + t("Email invite") });
       emailBtn.addEventListener("click", function () { showEmailInvite = !showEmailInvite; regError = ""; renderApp(); });
       card.appendChild(h("div", { style: "display:flex;gap:8px;justify-content:center;margin-top:10px;" }, [
         emailBtn,
@@ -5373,7 +5410,7 @@ const RAW = String.raw`<!doctype html>
             var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
             var num = (v.charAt(0) === "+" ? "+" : "") + digits;
             regError = "";
-            nrTrack("invite_sent"); markInviteShared(); funnelPing("invite_share_done"); funnelPing("invite_via_sms");
+            nrTrack("invite_sent"); markInviteShared(); funnelPing("invite_share_done"); funnelPing("invite_via_sms"); shareLog("opened", "sms");
             location.href = "sms:" + num + (ios ? "&" : "?") + "body=" + encodeURIComponent(inviteMessage(lastInviteUrl));
             return;
           }
@@ -5530,7 +5567,7 @@ const RAW = String.raw`<!doctype html>
       wa.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-decoration:none;text-align:center;background:#25D366;color:#fff;border-color:#25D366;font-weight:800;";
       var sms = h("a", { class: "picker-btn", href: "sms:" + (ios ? "&" : "?") + "body=" + encodeURIComponent(msg), text: "✉️ " + t("Send by text message") });
       sms.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-decoration:none;text-align:center;";
-      [wa, sms].forEach(function (a) { a.addEventListener("click", function () { nrTrack("invite_sent"); markInviteShared(); funnelPing("invite_share_done"); funnelPing(a === wa ? "invite_via_whatsapp" : "invite_via_sms"); funnelPing("share_catch_sent"); metaInviteSent(); headsUpLater(); shareCatchOpen = false; setTimeout(renderApp, 800); }); });
+      [wa, sms].forEach(function (a) { a.addEventListener("click", function () { nrTrack("invite_sent"); markInviteShared(); funnelPing("invite_share_done"); funnelPing(a === wa ? "invite_via_whatsapp" : "invite_via_sms"); shareLog("opened", a === wa ? "whatsapp" : "sms"); funnelPing("share_catch_sent"); metaInviteSent(); headsUpLater(); shareCatchOpen = false; setTimeout(renderApp, 800); }); });
       kids.push(wa); kids.push(sms);
       var cp = copyLinkButton(lastInviteUrl, t("Copy link"), "picker-btn"); cp.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;";
       cp.addEventListener("click", function () { funnelPing("share_catch_sent"); headsUpLater(); });

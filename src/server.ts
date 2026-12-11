@@ -304,6 +304,16 @@ function notifyInviteEvent(room: string, step: string, st: any, extra: string): 
     .catch((e) => console.error("[slack] invite-event post error", e));
 }
 
+// The first time a person opens a waiting invite, remember it on the invite,
+// so the inviter's room page can stop saying "Not opened yet". Chat preview
+// robots never get here (it's only called from /api/invite-event).
+async function markInviteOpened(roomId: string): Promise<void> {
+  const st = await loadState(roomId);
+  const k = (["mark", "nikita"] as PersonKey[]).find((p) => { const pi = st.pendingInvite && st.pendingInvite[p]; return !!(pi && !pi.openedAt && inviteLive(pi)); });
+  if (!k) return;
+  await saveState(roomId, (s) => { const pi = s.pendingInvite && s.pendingInvite[k]; if (pi && !pi.openedAt) pi.openedAt = new Date().toISOString(); });
+}
+
 // Counting reads every room, which right after a restart means hundreds of
 // storage reads (about 30 seconds). Dec 8: that made "Start a new room" hang
 // after each deploy until the phone gave up. One count runs at a time, and
@@ -354,7 +364,7 @@ const FUNNEL_STEPS = new Set([
   // What happened in the share screen after Send: finished (picked an app or
   // person), closed without sending, or copied the link instead.
   "invite_share_done", "invite_share_cancel", "invite_copied", "share_catch_shown", "share_catch_sent", "share_catch_remind", "invite_page_opened", "invite_answer_step", "invite_answered_first", "invite_answer_skipped", "friend_answered_first", "alba_pill_shown", "alba_pill_tap", "friend_streak_invite_shown", "friend_streak_invite_tap", "friend_ask_shown", "friend_ask_sent", "friend_ask_yes",
-  "invite_via_messages", "invite_via_whatsapp", "invite_via_mail", "invite_via_messenger", "invite_via_instagram", "invite_via_telegram", "invite_via_otherchat", "invite_via_sms", "invite_via_copy", "invite_via_sheet", "invite_via_other",
+  "invite_via_messages", "invite_via_whatsapp", "invite_via_mail", "invite_via_messenger", "invite_via_instagram", "invite_via_telegram", "invite_via_otherchat", "invite_via_sms", "invite_via_copy", "invite_via_sheet", "invite_via_other", "invite_via_email", "invite_email_open",
   "reach_yes", "reach_unsure", "reach_notsent",
   // Changed the "Invitation language" picker on the invite card.
   "invite_lang_changed",
@@ -1032,10 +1042,12 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const ieRoom = typeof ie?.room === "string" && /^[a-zA-Z0-9]{1,40}$/.test(ie.room) ? ie.room : "";
       // "form" (the join form showed), "join_tap" (tapped Join), "store_tap"
       // (tapped Get Nearune on the store-link page), "browser_fallback_tap"
-      // (tapped Join here in your browser instead) and "pasted" (the app's
-      // Paste your invite link found it) go to the log only, not Slack, so
-      // drop-off along the way can be measured.
-      if (ieRoom && (ie?.step === "form" || ie?.step === "join_tap" || ie?.step === "store_tap" || ie?.step === "browser_fallback_tap" || ie?.step === "pasted") && (await roomExists(ieRoom))) {
+      // (tapped Join here in your browser instead), "pasted" (the app's
+      // Paste your invite link found it) and "seen" (a person's screen showed
+      // the invite) go to the log only, not Slack, so drop-off along the way
+      // can be measured. Any of them means the invite has been opened.
+      if (ieRoom && (ie?.step === "form" || ie?.step === "join_tap" || ie?.step === "store_tap" || ie?.step === "browser_fallback_tap" || ie?.step === "pasted" || ie?.step === "seen") && (await roomExists(ieRoom))) {
+        markInviteOpened(ieRoom).catch(() => {});
         // Which store badge was tapped on the store-link page, if it was one.
         const ieBadge = ie.step === "store_tap" && ie.store === "apple" ? "App Store badge" : ie.step === "store_tap" && ie.store === "google" ? "Google Play badge" : "";
         const lk = ieRoom + "|" + ie.step + (ieBadge ? "|" + ieBadge : "");
@@ -2158,6 +2170,22 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       return json({ ok: true });
     }
 
+    // What happened after each Send tap (the funnel below only keeps the first
+    // time). "completed"/"cancelled" come from the share screen; "opened" means
+    // WhatsApp or Messages opened, which can't tell us whether anything was
+    // sent. Log only.
+    if (req.method === "POST" && restPath === "/api/invite-share") {
+      if (!rateLimit("invite-share:" + clientIp(req, server), 60, HOUR)) return json({ ok: false }, { status: 429 });
+      const body = await readJson(req);
+      const result = typeof body?.result === "string" && /^(completed|cancelled|opened|copied|failed)$/.test(body.result) ? body.result : "";
+      const via = typeof body?.via === "string" && /^[a-z]{1,20}$/.test(body.via) ? body.via : "other";
+      if (!result) return json({ ok: false }, { status: 400 });
+      const cur = await loadState(roomId);
+      if (roomId && !cur.createdAt) return json({ ok: false }, { status: 404 });
+      console.log("[invite-share] room=" + (roomId || "main") + " result=" + result + " via=" + via + " \"" + inviteDevice(req.headers.get("user-agent") || "") + "\"");
+      return json({ ok: true });
+    }
+
     // Anonymous sign-up funnel: records the first time a room reaches each
     // step of the registration screens, so the admin view can show where
     // people give up. Whitelisted step names only; no personal data.
@@ -2473,6 +2501,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         const bodyLang = typeof body?.lang === "string" ? body.lang.trim().slice(0, 40) : "";
         if (bodyLang && langCodeForName(bodyLang)) base.lang = bodyLang;
         else if (priorLive && (priorInvite as any).lang) base.lang = (priorInvite as any).lang;
+        if (priorLive && priorInvite!.openedAt) base.openedAt = priorInvite!.openedAt;
         s.pendingInvite[other] = base;
         // Kept after the link expires, so the admin still knows an invite was made.
         if (!s.funnel) s.funnel = {};
@@ -2493,7 +2522,9 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         ? publicOrigin + "/j/" + roomId + "/" + token
         : publicOrigin + roomPrefix + "/?invite=" + other + "&token=" + token;
       if (viaLink) {
-        console.log("[invite] room=" + (roomId || "main") + " via=link");
+        // The room page asks for its link every time it loads: "again" is that,
+        // not a second link and not a tap on Send.
+        console.log("[invite] room=" + (roomId || "main") + " via=link " + (priorLive ? "again" : "new"));
         return json({ ...forClient(state), _viaHandle: true, _viaLink: true, _inviteUrl: inviteUrl, _appStoreUrl: Bun.env.APP_STORE_URL || "" });
       }
       if (handle) {

@@ -329,6 +329,9 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
     // The room's own record that the invite page was opened by a person
     // (link-preview robots don't run this), for the admin invite chart.
     try { if (${JSON.stringify(opts.roomId || "").replace(/</g, "\\u003c")}) fetch("/r/" + ${JSON.stringify(opts.roomId || "").replace(/</g, "\\u003c")} + "/api/funnel", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "invite_page_opened" }) }).catch(function () {}); } catch (e) {}
+    // Tells the inviter's room page the invite was opened (not when it's the
+    // inviter checking their own link in this browser).
+    try { var seenRoom = ${JSON.stringify(opts.roomId || "").replace(/</g, "\\u003c")}; if (seenRoom && !localStorage.getItem("sameSkyViewer:" + seenRoom)) fetch("/api/invite-event", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ room: seenRoom, step: "seen" }) }).catch(function () {}); } catch (e) {}
     // Answer first: keep what they typed so the room saves it right after
     // they join (same site, so the room page can read it).
     var ans = document.getElementById("myAns");
@@ -405,6 +408,7 @@ export function buildStoreTapPage(opts: { inviter: string; roomId: string; dest:
 <script>(function(){var dest=${J(opts.dest)},store=${J(opts.store)},intent=${J(opts.intent)},copy=${J(opts.copyText)},room=${J(opts.roomId)};
 try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()){location.replace(dest);return;}}catch(e){}
 try{if(/Macintosh/i.test(navigator.userAgent||"")&&!(navigator.maxTouchPoints>1)){location.replace(${J(opts.web || "")});return;}}catch(e){}
+try{if(!localStorage.getItem("sameSkyViewer:"+room))fetch("/api/invite-event",{method:"POST",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({room:room,step:"seen"})}).catch(function(){});}catch(e){}
 var go=document.getElementById("go"),apple=document.getElementById("apple"),play=document.getElementById("play"),android=/Android/i.test(navigator.userAgent||"");
 if(android){go.setAttribute("href",intent);play.parentNode.insertBefore(play,apple);}
 // Their choice to skip the app: the link itself goes to the room's own join form.

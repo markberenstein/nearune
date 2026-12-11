@@ -6425,7 +6425,15 @@ const RAW = String.raw`<!doctype html>
       var same = Array.prototype.filter.call(app.querySelectorAll(a.tagName), function (x) { return fieldSig(x) === sig; });
       keep = { sig: sig, tag: a.tagName, idx: same.indexOf(a), value: a.value, s: a.selectionStart, e: a.selectionEnd, top: a.scrollTop };
     }
+    // A popup the person has scrolled keeps its place: the app redraws every few
+    // seconds, and each redraw used to send a tall card (the invite card) back to the top.
+    // (Only the same popup: matched by its heading, so a new popup starts at its top.)
+    var ovSig = function (o) { var hd = o.querySelector("h2"); return hd ? hd.textContent : ""; };
+    var ovOld = document.querySelectorAll(".picker-overlay"), ovKept = [];
+    for (var oi = 0; oi < ovOld.length; oi++) ovKept.push({ sig: ovSig(ovOld[oi]), top: ovOld[oi].scrollTop });
     renderAppNow();
+    var ovNew = document.querySelectorAll(".picker-overlay");
+    for (var oj = 0; oj < ovNew.length && oj < ovKept.length; oj++) { if (ovKept[oj].top && ovKept[oj].sig === ovSig(ovNew[oj])) ovNew[oj].scrollTop = ovKept[oj].top; }
     if (!keep || !app) return;
     var again = Array.prototype.filter.call(app.querySelectorAll(keep.tag), function (x) { return fieldSig(x) === keep.sig; });
     var el = again[keep.idx] || (again.length === 1 ? again[0] : null);

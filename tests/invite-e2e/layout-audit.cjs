@@ -50,6 +50,8 @@ async function audit(p,label){ await p.waitForTimeout(700); const r=await p.eval
     await p.click('.picker-overlay button.reg-chip:has-text("Friend")'); await p.waitForTimeout(900); await audit(p,dn+' 05 invite card answer first');
     await p.fill('.picker-overlay textarea','Inviter answer'); await p.click('.picker-overlay button:has-text("Save my answer")');
     await p.waitForSelector('.picker-overlay a:has-text("WhatsApp")',{timeout:15000}).catch(()=>{}); await audit(p,dn+' 06 invite card send');
+    // The card must keep its scroll place through the app's redraws (Dec 11: it jumped back to the top).
+    { const before=await p.evaluate(()=>{const o=document.querySelector('.picker-overlay'); if(!o) return -1; o.scrollTop=1e6; return o.scrollTop;}); await p.waitForTimeout(9000); const after=await p.evaluate(()=>{const o=document.querySelector('.picker-overlay'); return o?o.scrollTop:-1;}); const ok=before>0&&Math.abs(after-before)<=2; console.log((ok?'CLEAN  ':'ISSUES ')+dn+' 06b invite card keeps its scroll place (before '+before+', after '+after+')'); if(!ok) findings.push(dn+' 06b | scroll | invite card jumped from '+before+' to '+after+' after a redraw'); }
     const href=await p.$eval('.picker-overlay a:has-text("WhatsApp")',e=>e.href).catch(()=>''); const msg=decodeURIComponent((href.split('text=')[1])||''); const a=(msg.match(/https?:\/\/\S+\/a\/\S+/)||[])[0], g=(msg.match(/https?:\/\/\S+\/g\/\S+/)||[])[0];
     // share sheet fails -> Didn't send it card
     await p.evaluate(()=>{Object.defineProperty(navigator,'share',{configurable:true,value:()=>Promise.reject(new DOMException('x','AbortError'))});});

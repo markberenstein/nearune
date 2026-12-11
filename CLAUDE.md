@@ -60,6 +60,8 @@ something here changes, update this file in the same commit.
   a card taller than the screen is cut off top and bottom. After adding anything to a popup
   card, check it on a small phone screen (375x667): first and last items must be reachable.
   qa.ts section 1e fails if the overlay stops scrolling.
+  The app redraws every few seconds: `renderApp` puts a scrolled popup back where it was
+  (same heading only). The phone-size audit scrolls the invite card and waits through a redraw.
 - **Phone-size audit (Dec 11, 2026):** `tests/invite-e2e/layout-audit.cjs` (run by `run.sh`
   after the journeys) walks every invite screen on small phone screens, light and dark, and
   fails on anything unreachable or under 4.5:1 (dimmed buttons and placeholders included; do

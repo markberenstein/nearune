@@ -14,6 +14,11 @@ for i in $(seq 1 60); do curl -sf "http://localhost:$PORT/healthz" >/dev/null &&
 cd "$REPO/tests/invite-e2e"
 set +e
 BASE="http://localhost:$PORT" STATE_DIR="$WORK" node suite.cjs; CODE=$?
+# Phone-size layout and contrast audit of every invite screen (light at two sizes, dark at one).
+BASE="http://localhost:$PORT" STATE_DIR="$WORK" LOOK=dark SIZES=SE node layout-audit.cjs > "$WORK/layout-dark.log" 2>&1 & DPID=$!
+BASE="http://localhost:$PORT" STATE_DIR="$WORK" LOOK=light node layout-audit.cjs; A1=$?
+wait $DPID; A2=$?; grep -v "^CLEAN" "$WORK/layout-dark.log"
+if [ $A1 -ne 0 ] || [ $A2 -ne 0 ]; then CODE=1; fi
 pkill -f "PORT=$PORT" 2>/dev/null; fuser -k "$PORT/tcp" 2>/dev/null
 echo "Server log: $WORK/server.log"
 exit $CODE

@@ -61,7 +61,7 @@ const RAW = String.raw`<!doctype html>
     background: var(--bg);
     color: var(--ink);
     font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    padding: max(28px, calc(env(safe-area-inset-top, 0px) + 14px)) 16px calc(160px + env(safe-area-inset-bottom, 0px));
+    padding: max(28px, calc(env(safe-area-inset-top, 0px) + 14px)) 16px calc(48px + env(safe-area-inset-bottom, 0px));
     display: flex;
     justify-content: center;
   }
@@ -446,8 +446,8 @@ const RAW = String.raw`<!doctype html>
   .inv-steps .n { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; border: 1.5px solid var(--line); color: var(--ink-soft, var(--ink)); }
   .inv-steps li.now { color: var(--ink); font-weight: 700; }
   .inv-steps li.now .n { background: var(--ink); color: var(--bg, #1b2140); border-color: var(--ink); }
-  .inv-steps li.done { opacity: 0.6; }
-  .inv-steps li.done .n { background: rgba(127, 200, 140, 0.25); border-color: rgba(127, 200, 140, 0.8); }
+  .inv-steps li.done { opacity: 1; }
+  .inv-steps li.done .n { background: rgba(127, 200, 140, 0.25); border-color: rgba(127, 200, 140, 0.8); color: var(--ink); }
   .inv-steps .alt { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
   .reg-chip { background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 10px 16px; font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
   .reg-chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -521,7 +521,15 @@ const RAW = String.raw`<!doctype html>
   .journal-a b { font-weight: 700; }
   .journal-empty { color: var(--ink-soft); font-size: 0.88rem; }
 
-  .picker-overlay { position: fixed; inset: 0; background: rgba(20,16,28,0.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+  /* Popups must scroll (Dec 11): a card taller than the screen (the invite card on a phone)
+     was cut off top and bottom with no way to reach the rest. The overlay is the scroller;
+     the two spacers center a short card and collapse for a tall one, and the bottom one
+     keeps the last button clear of the phone's browser toolbar. */
+  .picker-overlay { position: fixed; inset: 0; background: rgba(20,16,28,0.55); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 0 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; z-index: 20; }
+  .picker-overlay::before { content: ""; flex: 1 0 max(16px, calc(env(safe-area-inset-top, 0px) + 8px)); }
+  .picker-overlay::after { content: ""; flex: 1 0 calc(16px + env(safe-area-inset-bottom, 0px)); }
+  @media (hover: none) and (pointer: coarse) { .picker-overlay::after { flex-basis: calc(140px + env(safe-area-inset-bottom, 0px)); } }
+  .picker-overlay > * { flex: none; }
   .start-opt { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; margin-top: 14px; padding: 16px; border-radius: 16px; border: 1.5px solid rgba(168,82,42,0.35); background: rgba(168,82,42,0.07); color: inherit; font: inherit; cursor: pointer; }
   .start-opt:active { transform: scale(0.99); }
   .start-emoji { font-size: 1.9rem; line-height: 1; }
@@ -680,7 +688,7 @@ const RAW = String.raw`<!doctype html>
     color-scheme: dark;
     background: #0B1230;
     color: #FFFFFF;
-    padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px));
   }
   body.weather-active #app { text-shadow: 0 1px 6px rgba(0,0,0,0.22); }
   body.weather-active input, body.weather-active textarea, body.weather-active select, body.weather-active button { text-shadow: none; }
@@ -707,7 +715,9 @@ const RAW = String.raw`<!doctype html>
      darker backdrop and a near-solid card keep them readable. */
   body.weather-active .picker-overlay { background: rgba(6,10,28,0.70); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
   body.weather-active .picker-card { background: rgba(18,24,52,0.94); border: 1px solid var(--line); }
-  .inv-ans-ta::placeholder, body.weather-active .inv-ans-ta::placeholder, body.weather-active textarea.inv-ans-ta::placeholder { color: #9A8270 !important; opacity: 1; }
+  .inv-ans-ta::placeholder, body.weather-active .inv-ans-ta::placeholder, body.weather-active textarea.inv-ans-ta::placeholder { color: #6B5444 !important; opacity: 1; }
+  /* Cream fields: the placeholder must be dark enough on cream (5.8:1) and iOS must not dim it. */
+  .cream-field::placeholder, body.weather-active .cream-field::placeholder { color: #6B5444 !important; opacity: 1; -webkit-text-fill-color: #6B5444; }
   body.weather-active .puzzle-card .translate-inline { color: var(--ink-soft); }
   body.weather-active .comment-send, body.weather-active .puzzle-guess-btn { background: #FFFFFF; color: #151A33; }
   body.weather-active .weather-widget-detail { max-width: none; border-radius: 20px; }
@@ -5138,7 +5148,7 @@ const RAW = String.raw`<!doctype html>
       wrap.appendChild(open);
       return wrap;
     }
-    var inp = h("input", { type: "email", placeholder: t("Their email address"), value: emailInvDraft });
+    var inp = h("input", { type: "email", class: "cream-field", placeholder: t("Their email address"), value: emailInvDraft });
     inp.setAttribute("autocapitalize", "off"); inp.setAttribute("autocorrect", "off"); inp.setAttribute("autocomplete", "off");
     inp.style.cssText = "width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #D9B99B;border-radius:14px;background:#F6E6D6;color:#1F1A17;font:inherit;font-size:16px;";
     inp.addEventListener("input", function () { emailInvDraft = inp.value; });
@@ -5176,7 +5186,7 @@ const RAW = String.raw`<!doctype html>
     var msg = inviteMessage(url);
     var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
     var wa = h("a", { class: "picker-btn", href: "https://wa.me/?text=" + encodeURIComponent(msg), target: "_blank", rel: "noopener", text: "\uD83D\uDCAC " + t("Send on WhatsApp") });
-    wa.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-decoration:none;text-align:center;background:#25D366;color:#fff;border-color:#25D366;font-weight:800;";
+    wa.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-decoration:none;text-align:center;background:#25D366;color:#111833;border-color:#25D366;font-weight:800;";
     var sms = h("a", { class: "picker-btn", href: "sms:" + (ios ? "&" : "?") + "body=" + encodeURIComponent(msg), text: "\u2709\uFE0F " + t("Send by text message") });
     sms.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-decoration:none;text-align:center;";
     [wa, sms].forEach(function (a) { a.addEventListener("click", function () { nrTrack("invite_sent"); markInviteShared(); funnelPing("invite_share_done"); metaInviteSent(); funnelPing(a === wa ? "invite_via_whatsapp" : "invite_via_sms"); shareLog("opened", a === wa ? "whatsapp" : "sms"); headsUpLater(); }); });
@@ -5564,7 +5574,7 @@ const RAW = String.raw`<!doctype html>
       kids.push(h("p", { style: "font-weight:700;margin-top:10px;", text: shareCatchMsg }));
     } else {
       var wa = h("a", { class: "picker-btn", href: "https://wa.me/?text=" + encodeURIComponent(msg), target: "_blank", rel: "noopener", text: "💬 " + t("Send on WhatsApp") });
-      wa.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-decoration:none;text-align:center;background:#25D366;color:#fff;border-color:#25D366;font-weight:800;";
+      wa.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-decoration:none;text-align:center;background:#25D366;color:#111833;border-color:#25D366;font-weight:800;";
       var sms = h("a", { class: "picker-btn", href: "sms:" + (ios ? "&" : "?") + "body=" + encodeURIComponent(msg), text: "✉️ " + t("Send by text message") });
       sms.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-decoration:none;text-align:center;";
       [wa, sms].forEach(function (a) { a.addEventListener("click", function () { nrTrack("invite_sent"); markInviteShared(); funnelPing("invite_share_done"); funnelPing(a === wa ? "invite_via_whatsapp" : "invite_via_sms"); shareLog("opened", a === wa ? "whatsapp" : "sms"); funnelPing("share_catch_sent"); metaInviteSent(); headsUpLater(); shareCatchOpen = false; setTimeout(renderApp, 800); }); });
@@ -5648,7 +5658,7 @@ const RAW = String.raw`<!doctype html>
       var on = chosen === pair[0];
       var chip = h("button", { type: "button", class: "reg-chip", text: (on ? "\u2713 " : "") + t(pair[1]) });
       if (on) chip.style.cssText = "background:#A8522A;color:#fff;border-color:#A8522A;";
-      if (chosen) { chip.disabled = true; if (!on) chip.style.opacity = "0.45"; }
+      if (chosen) { chip.disabled = true; if (!on) chip.style.opacity = "0.75"; }
       if (!chosen && inviteStepNeedsWho) chip.style.boxShadow = "0 0 0 3px rgba(179,54,31,0.25)";
       chip.addEventListener("click", function () {
         chip.disabled = true; inviteStepNeedsWho = false;
@@ -5670,7 +5680,9 @@ const RAW = String.raw`<!doctype html>
       }
     } else {
       main = h("button", { type: "button", class: "puzzle-upload-btn reg-cta", text: chosen ? t("Getting your link ready…") : t("Send your invite") });
-      main.style.opacity = "0.55";
+      // Not ready yet: a quiet outlined button. (It was the accent button at 55% opacity,
+      // which fell to about 2:1 contrast.)
+      main.style.background = "var(--surface-2)"; main.style.color = "var(--ink)"; main.style.border = "1px solid var(--line)";
       if (!chosen) main.addEventListener("click", function () { inviteStepNeedsWho = true; renderApp(); });
     }
     main.style.width = "100%"; main.style.marginTop = "16px";
@@ -5709,8 +5721,8 @@ const RAW = String.raw`<!doctype html>
     if (chosen) kids.push(inviteLangRow());
     var ownIn = null;
     if (chosen) {
-      ownIn = h("input", { type: "text", maxlength: "140", placeholder: t("Add a line in your own words, or their email (optional)") });
-      ownIn.value = myInviteLine(); ownIn.className = "inv-ans-ta";
+      ownIn = h("input", { type: "text", class: "cream-field", maxlength: "140", placeholder: t("Add a line in your own words, or their email (optional)") });
+      ownIn.value = myInviteLine(); ownIn.className = "inv-ans-ta cream-field";
       ownIn.style.cssText = "width:100%;box-sizing:border-box;margin-top:10px;padding:12px 14px;border:1px solid #D9B99B;border-radius:14px;background:#F6E6D6;color:#1F1A17;font:inherit;font-size:1rem;";
       ownIn.addEventListener("input", function () { try { localStorage.setItem(myInviteLineKey(), ownIn.value.slice(0, 140)); } catch (e) {} });
       kids.push(ownIn);
@@ -9802,6 +9814,7 @@ export function buildNewRoomPage(): string {
   .card { background:var(--surface); border:1px solid var(--line); border-radius:24px; box-shadow:var(--shadow); padding:24px 22px; margin:0 0 16px; }
   .card h2 { font-weight:800; font-size:1.25rem; margin:0 0 16px; }
   input[type=text] { width:100%; background:var(--field); border:1px solid var(--line); border-radius:14px; padding:14px 16px; color:var(--ink); font:inherit; font-size:1rem; outline:none; margin:0 0 12px; }
+  input[type=text]::placeholder { color:var(--ink-soft); opacity:1; -webkit-text-fill-color:var(--ink-soft); }
   input[type=text]:focus { border-color:var(--accent); }
   button.main { display:block; width:100%; background:var(--accent); color:var(--on-accent); border:none; border-radius:999px; padding:14px 22px; font:inherit; font-weight:700; font-size:1rem; cursor:pointer; }
   button.main:disabled { opacity:0.6; cursor:default; }
@@ -9810,7 +9823,7 @@ export function buildNewRoomPage(): string {
   .err { color:var(--danger); font-size:0.85rem; text-align:center; margin:12px 0 0; }
   .hint { color:var(--ink-soft); font-size:0.88rem; line-height:1.4; margin:-4px 0 12px; }
   .err:empty { display:none; }
-  .foot { text-align:center; margin-top:22px; font-size:0.72rem; opacity:0.7; }
+  .foot { text-align:center; margin-top:22px; font-size:0.72rem; }
   .foot a { color:var(--ink-soft); margin:0 6px; }
 </style>
 </head>

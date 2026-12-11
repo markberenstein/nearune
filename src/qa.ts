@@ -105,6 +105,44 @@ export async function runQa(): Promise<Report> {
     }
   } catch (e: any) { failures.push("contrast light inline boxes: " + (e?.message || e)); }
 
+  // 1d) Hardcoded colors in inline styles: any inline style that sets both a
+  // background and a text color as hex must reach 4.5:1 (Dec 11: WhatsApp button
+  // was white on #25D366, about 2:1), and cream form fields need a dark placeholder
+  // (iOS shows its pale default otherwise).
+  try {
+    const html2 = buildPageHtml("", "qa");
+    const norm = (h: string) => (h.length === 4 ? "#" + h[1] + h[1] + h[2] + h[2] + h[3] + h[3] : h);
+    const seen = new Set<string>();
+    for (const m of html2.matchAll(/"([^"\n]*background:\s*(#[0-9a-fA-F]{3,6})\b[^"\n]*)"/g)) {
+      const fgm = m[1].match(/(?:^|[;\s])color:\s*(#[0-9a-fA-F]{3,6})\b/);
+      if (!fgm) continue;
+      const bg = norm(m[2]), fg = norm(fgm[1]);
+      if (!HEX.test(bg) || !HEX.test(fg)) continue;
+      const key = fg + "/" + bg;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      contrast++;
+      const r = ratio(fg, bg);
+      if (r < 4.5) {
+        tokenItems.push({ label: "inline colors " + key, ok: false, note: r.toFixed(1) + ":1" });
+        failures.push("contrast inline " + fg + " on " + bg + ": " + r.toFixed(1) + ":1 (needs 4.5:1)");
+      }
+    }
+    tokenItems.push({ label: "inline hardcoded colors", ok: true, note: seen.size + " pairs checked" });
+    const ph = html2.match(/\.cream-field::placeholder[^{]*\{[^}]*color:\s*(#[0-9a-fA-F]{6})/);
+    contrast++;
+    if (!ph) failures.push("contrast cream field placeholder: no .cream-field::placeholder color");
+    else if (ratio(ph[1], "#F6E6D6") < 4.5) failures.push("contrast cream field placeholder " + ph[1] + ": " + ratio(ph[1], "#F6E6D6").toFixed(1) + ":1 (needs 4.5:1)");
+  } catch (e: any) { failures.push("contrast inline colors: " + (e?.message || e)); }
+
+  // 1e) Popups must scroll (Dec 11: the invite card grew taller than a phone
+  // screen and its top and bottom could not be reached).
+  try {
+    const html3 = buildPageHtml("", "qa");
+    const po = html3.match(/\.picker-overlay\s*\{[^}]*\}/);
+    if (!po || !/overflow-y:\s*auto/.test(po[0]) || /align-items:\s*center;\s*justify-content:\s*center/.test(po[0])) failures.push("layout .picker-overlay: popups must scroll (overflow-y:auto, no dead-center flex); a tall card gets cut off on phones");
+  } catch (e: any) { failures.push("layout popups: " + (e?.message || e)); }
+
   const tokenChecks = contrast;
   // 2) Every sky the app can show (day, night, dawn, dusk for each weather).
   // The live-sky look always uses WHITE text, written straight onto the sky

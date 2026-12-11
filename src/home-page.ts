@@ -50,7 +50,7 @@ export function buildHomePage(): string {
   .box.sky .small { color:rgba(255,255,255,0.88); }
   .box.sky .dot { position:absolute; top:16px; left:16px; }
   /* Things waiting for you in that room, same red as the in-room tab badges. */
-  .box .todo { position:absolute; top:12px; left:12px; min-width:24px; height:24px; padding:0 7px; box-sizing:border-box; border-radius:12px; background:#E5372B; color:#FFFFFF; font-size:0.8rem; font-weight:800; display:flex; align-items:center; justify-content:center; text-shadow:none; box-shadow:0 2px 8px rgba(0,0,0,0.3); }
+  .box .todo { position:absolute; top:12px; left:12px; min-width:24px; height:24px; padding:0 7px; box-sizing:border-box; border-radius:12px; background:#D32F2F; color:#FFFFFF; font-size:0.8rem; font-weight:800; display:flex; align-items:center; justify-content:center; text-shadow:none; box-shadow:0 2px 8px rgba(0,0,0,0.3); }
   .box.sky .x { color:#FFFFFF; }
   .box .big { font-weight:800; font-size:1.15rem; line-height:1.2; word-break:break-word; max-width:100%; }
   .box .small { font-size:0.78rem; color:var(--ink-soft); word-break:break-word; max-width:100%; }
@@ -71,7 +71,7 @@ export function buildHomePage(): string {
   .join-link { text-align:center; margin:18px 0 0; }
   .join-link button { background:none; border:0; padding:10px 14px; font:inherit; font-size:1rem; font-weight:700; color:var(--ink-soft); text-decoration:underline; cursor:pointer; }
   .msg { text-align:center; font-size:0.85rem; color:var(--danger); margin:14px 0 0; min-height:1em; }
-  .foot { text-align:center; margin-top:26px; font-size:0.72rem; opacity:0.7; }
+  .foot { text-align:center; margin-top:26px; font-size:0.72rem; }
   .foot a { color:var(--ink-soft); margin:0 6px; }
   /* On the live sky, softer text is near-white and the footer is full
      strength (it was 70% faded, unreadable on a light sky). */

@@ -337,7 +337,7 @@ async function store(p) { await p.route(/apps\.apple\.com|play\.google\.com|itun
     for (const [err, want] of [['AbortError', 'cancelled'], ['NotAllowedError', 'failed']]) {
       await p.evaluate((n) => { Object.defineProperty(navigator, 'share', { configurable: true, value: () => Promise.reject(new DOMException('x', n)) }); }, err);
       await p.waitForTimeout(7000); // the page redraws on its next poll
-      await p.click('.picker-overlay button:has-text("Send it to them")').catch(() => {}); await p.waitForTimeout(1000);
+      await p.click('.picker-overlay button:has-text("More ways to send"), .picker-overlay button:has-text("Send it to them")').catch(() => {}); await p.waitForTimeout(1000);
       rec('Send, share screen ' + want + ': reported, and the inviter is told it was not sent', shares.includes(want) && /Didn't send it/.test(await p.innerText('body')), shares.join(','));
       await later();
     }

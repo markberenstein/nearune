@@ -50,6 +50,21 @@ something here changes, update this file in the same commit.
 - **Daily self-check:** `src/qa.ts` runs after each boot and logs `[qa] PASS/FAIL`. It
   checks color contrast, including light inline boxes, which must set their own dark
   text color.
+- **Contrast rule (Dec 11, 2026):** every text/background pair must reach 4.5:1, including
+  hardcoded button colors (no white text on light or bright fills such as #25D366; use
+  dark #111833) and input placeholders (cream fields use the `cream-field` class, placeholder
+  #6B5444). qa.ts section 1d checks inline hex pairs and the cream placeholder; add any new
+  hardcoded color pair there if it is not a plain inline style.
+- **Popups must scroll (Dec 11, 2026):** `.picker-overlay` is the scroller for every popup
+  card (the invite card included). Never center a card in a fixed overlay without scrolling:
+  a card taller than the screen is cut off top and bottom. After adding anything to a popup
+  card, check it on a small phone screen (375x667): first and last items must be reachable.
+  qa.ts section 1e fails if the overlay stops scrolling.
+- **Phone-size audit (Dec 11, 2026):** `tests/invite-e2e/layout-audit.cjs` (run by `run.sh`
+  after the journeys) walks every invite screen on small phone screens, light and dark, and
+  fails on anything unreachable or under 4.5:1 (dimmed buttons and placeholders included; do
+  not dim with opacity). `run.sh` needs Linux (bash, fuser): run it in a cloud session, not in
+  Windows PowerShell. Never hand over an invite change with "tests not run".
 
 ## Checks before handing anything over
 

@@ -6920,6 +6920,7 @@ const RAW = String.raw`<!doctype html>
     function done(step) { try { localStorage.setItem("nearuneAlbaTabSeen", "1"); } catch (e) {} funnelPing(step); }
     var wk = worldKey();
     var hasSong = !!(themeSongs && wk && themeSongs[wk] && themeSongs[wk].title);
+    if (!hasSong && albaHiddenHere()) return null; // it would open the App Store, where Alba isn't yet
     var open = h("a", { class: "alba-pill", href: hasSong ? "#" : albaStoreLink(), "aria-label": "Alba by Nearune. " + t("Your daily theme song") });
     if (!hasSong) { open.setAttribute("target", "_blank"); open.setAttribute("rel", "noopener noreferrer"); }
     open.addEventListener("click", function (e) {
@@ -6977,7 +6978,9 @@ const RAW = String.raw`<!doctype html>
   // Under the song: for the person viewing, either "your song comes from your
   // Alba app" (linked) or the offer of a more personal song, with a code and an
   // "Open Alba" button to connect (Mark, Dec 10). See albalink.ts.
-  var albaCode = null, albaCodeOpen = false, albaCodeLoading = false, albaLinkOn = false;
+  var albaCode = null, albaCodeOpen = false, albaCodeLoading = false, albaLinkOn = false, albaIosLive = false;
+  // Alba isn't in the App Store yet (Mark, Dec 10): on iPhone, no Get Alba until ALBA_IOS_LIVE=on.
+  function albaHiddenHere() { return /iphone|ipad|ipod/i.test(navigator.userAgent || "") && !albaIosLive; }
   var ALBA_CONNECT_BASE = "https://alba.nearune.ai/c/";
   function albaButton(label, href) {
     var a = h("a", { class: "alba-btn", href: href || "#" });
@@ -6994,7 +6997,7 @@ const RAW = String.raw`<!doctype html>
     if (songKey && songKey !== viewerKey && !soloMode()) {
       var theyLinked = !!(state && state.albaLinked && state.albaLinked[songKey]);
       var nm = personName(songKey);
-      if (theyLinked || albaLinkOn) {
+      if (theyLinked || (albaLinkOn && !albaHiddenHere())) {
         box.appendChild(h("p", { class: "alba-partner", text: theyLinked
           ? (song && song.fromAlba
               ? tTemplate("{name} has Alba connected, so this song was picked from {name}'s own day.", { name: nm })
@@ -7008,6 +7011,7 @@ const RAW = String.raw`<!doctype html>
       box.appendChild(h("div", { class: "alba-links" }, [albaButton(t("Get Alba"), albaStoreLink())]));
       return box;
     }
+    if (!linked && albaHiddenHere()) return box;
     if (linked) {
       box.appendChild(document.createTextNode(t("Your own song comes from your Alba app.") + " "));
       var off = h("a", { href: "#", text: t("Disconnect") });
@@ -9557,6 +9561,7 @@ const RAW = String.raw`<!doctype html>
       var data = await res.json();
       themeSongs = (data && data.songs) || null;
       albaLinkOn = !!(data && data.albaLink);
+      albaIosLive = !!(data && data.albaIos);
     } catch (e) {
       return;
     }

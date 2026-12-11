@@ -2032,7 +2032,8 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
     if (req.method === "GET" && restPath === "/api/theme-song") {
       if (!rateLimit("theme-song:" + clientIp(req, server), 240, HOUR)) return json({ error: "rate_limited" }, { status: 429 });
       // ALBA_LINK=on shows "Already have Alba? Connect it" (turn on once Alba 1.3.0 is in the stores).
-      return json({ songs: await themeSongsForRoom(roomId), albaLink: Bun.env.ALBA_LINK === "on" });
+      // ALBA_IOS_LIVE=on shows Get Alba on iPhone (turn on once Alba is approved in the App Store).
+      return json({ songs: await themeSongsForRoom(roomId), albaLink: Bun.env.ALBA_LINK === "on", albaIos: Bun.env.ALBA_IOS_LIVE === "on" });
     }
 
     // The person's code to connect their Alba app, and disconnecting from the room side.

@@ -115,7 +115,8 @@ something here changes, update this file in the same commit.
   has Alba connected; their song shows "Picked in Alba". Nearune doesn't pick for a linked person
   until noon their time, then falls back to its own pick. Codes: side file `alba-link-codes.json`
   (7 days). Needs Alba 1.3.0: until then only "Get Alba" (store) shows; Railway `ALBA_LINK=on`
-  turns on the code link.
+  turns on the code link. On iPhone, Get Alba (and the Alba pill when there's no song) stays hidden
+  until Railway `ALBA_IOS_LIVE=on`, set once Alba is approved in the App Store.
 - `ALBA_SONG_REFRESH`: one-time re-pick of today's songs, `room:round` (`main` = the main room).
   Changing the round re-picks once. Set to `main:2` on Dec 10; safe to leave or unset.
 - `REGISTRATIONS_PAUSED`: manual switch that stops new rooms. There is no daily room

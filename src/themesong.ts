@@ -109,7 +109,8 @@ function sharedWith(state: State, who: PersonKey): string | undefined {
   const other: PersonKey = who === "mark" ? "nikita" : "mark";
   if (!state.people?.[other]?.confirmed) return undefined;
   if (state.origin === "friend") return "new_friend";
-  const rel = state.relationship;
+  // Rooms from before the relationship field (including the main room) count as partners, as everywhere else in Nearune.
+  const rel = state.relationship || "significant_other";
   return rel === "significant_other" ? "partner" : rel === "family" ? "family" : rel === "friend" ? "friend" : undefined;
 }
 

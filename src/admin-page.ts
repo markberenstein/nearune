@@ -247,7 +247,14 @@ export function buildAdminPage(rooms: AdminRoomSummary[], secret: string, notice
             <button type="submit" class="del-btn">Delete</button>
           </form>`
         : `<span class="muted">—</span>`);
-      return `<tr${r.roomId && r.people.length === 0 && !r.friend ? ' class="unset-row"' : ""}>
+      // Everything the search box looks at, in one lowercase string.
+      const searchText = [
+        r.roomNo ? "#" + r.roomNo : "", r.roomId || "original room", r.roomName || "",
+        ...r.people.flatMap((p) => [p.name, p.location || "", p.tz || ""]),
+        r.via || "", statusText, r.friend ? "make a friend" : "", r.closed ? "closed ended" : "", r.reported ? "reported" : "",
+        r.invite && r.invite.via ? r.invite.via : "",
+      ].join(" ").toLowerCase();
+      return `<tr data-search="${adminEsc(searchText)}"${r.roomId && r.people.length === 0 && !r.friend ? ' class="unset-row"' : ""}>
         <td data-sort="${r.roomNo || 0}">${label}${r.roomName ? `<br><span class="muted">\u201c${adminEsc(r.roomName)}\u201d</span>` : ""}</td>
         <td data-sort="${status === "active" ? 4 : status === "both" ? 3 : status === "joined" ? 2 : 1}">${`<span class="pill pill-${status}">${statusText}</span>`}${flags}</td>
         <td data-sort="${r.createdAt ? Date.parse(r.createdAt) || 0 : 0}">${created}</td>
@@ -331,6 +338,14 @@ ${ADMIN_HEAD}
   .bulk #bulk-del:disabled { opacity:0.4; cursor:default; }
   label.pick { display:block; margin-bottom:6px; font-size:0.78rem; color:var(--ink-soft); white-space:nowrap; cursor:pointer; }
   tr.picked td { background:rgba(179,68,47,0.08); }
+  .searchbar { display:flex; align-items:center; gap:10px; margin:0 0 12px; }
+  .searchbar input { flex:1; min-width:0; font-family:inherit; font-size:1rem; padding:10px 14px; border:1px solid var(--line); border-radius:999px; background:var(--surface); color:var(--ink); }
+  .searchbar input::placeholder { color:var(--ink-soft); }
+  .searchbar input:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  .searchbar #search-count { color:var(--ink-soft); font-size:0.8rem; white-space:nowrap; }
+  body.searching:not(.show-unset) tr.unset-row { display:table-row; }
+  tr.search-miss { display:none !important; }
+  #search-empty { display:none; color:var(--ink-soft); font-size:0.85rem; margin:10px 2px; }
 ${ADMIN_THEME_CSS}
 </style>
 </head>
@@ -367,6 +382,11 @@ ${ADMIN_THEME_CSS}
     <p id="pick-msg"></p>
     <input type="hidden" name="count" value="0">
   </form>
+  <div class="searchbar">
+    <input type="search" id="room-search" placeholder="Search rooms: number, code, name, person, city" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search rooms">
+    <span id="search-count"></span>
+  </div>
+  <p id="search-empty">No rooms match.</p>
   <div class="tblwrap"><table>
     <thead><tr><th class="sortable" data-type="num">Room</th><th class="sortable" data-type="num">Status</th><th class="sortable" data-type="num">Created</th><th class="sortable" data-type="text">People</th><th class="sortable" data-type="text">Where</th><th class="sortable" data-type="num">Last active</th><th class="sortable" data-type="num">Days answered</th><th class="sortable" data-type="num">Push subs</th><th></th></tr></thead>
     <tbody id="rooms-body">${rows}</tbody>
@@ -380,6 +400,33 @@ ${ADMIN_THEME_CSS}
     });
     var u = document.getElementById("updated");
     if (u) u.textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    // Search: type any part of a room number (#23), room code, room name, a
+    // person's name or city. Several words must all match. Rooms where nobody
+    // finished setup are normally hidden but show up here when they match.
+    (function () {
+      var box = document.getElementById("room-search");
+      var body = document.getElementById("rooms-body");
+      if (!box || !body) return;
+      var countEl = document.getElementById("search-count");
+      var emptyEl = document.getElementById("search-empty");
+      function run() {
+        var words = box.value.toLowerCase().split(/\s+/).filter(Boolean);
+        var rows = body.querySelectorAll("tr");
+        var shown = 0;
+        document.body.classList.toggle("searching", words.length > 0);
+        for (var i = 0; i < rows.length; i++) {
+          var hay = rows[i].getAttribute("data-search") || "";
+          var ok = true;
+          for (var w = 0; w < words.length; w++) { if (hay.indexOf(words[w]) < 0) { ok = false; break; } }
+          rows[i].classList.toggle("search-miss", !ok);
+          if (ok) shown++;
+        }
+        countEl.textContent = words.length ? shown + " of " + rows.length : "";
+        emptyEl.style.display = words.length && shown === 0 ? "block" : "none";
+      }
+      box.addEventListener("input", run);
+      run();
+    })();
     // Tap a column header to sort the rooms by it; tap again to flip the
     // order. Numbers and dates sort newest/biggest first on the first tap,
     // text A to Z. The choice is remembered on this device.

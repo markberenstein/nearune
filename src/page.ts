@@ -6469,6 +6469,7 @@ const RAW = String.raw`<!doctype html>
     // itself, respectively.
     if (activeTab === "puzzle" && friendLimited()) activeTab = "today";
     if (activeTab === "local") {
+      addPart(app, "themesong", themeSongBlock);
       addPart(app, "news", newsLineBlock);
       addPart(app, "music", musicLineBlock);
       addPart(app, "movies", moviesLineBlock);

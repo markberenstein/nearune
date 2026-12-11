@@ -647,7 +647,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
           new Promise((r) => setTimeout(r, 2500)),
         ]);
       }
-      const gHtml = buildStoreTapPage({ inviter: gInviter, roomId: gRoom, dest: gDest, store: gStore, intent: gIntent, copyText: "Nearune invite: " + publicOrigin + "/j/" + gRoom + "/" + gToken, web: "/j/" + gRoom + "/" + gToken, tr: gTr, lang: gLang });
+      const gHtml = buildStoreTapPage({ inviter: gInviter, roomId: gRoom, dest: gDest, store: gStore, apple: appleUrl, play: playUrl, intent: gIntent, copyText: "Nearune invite: " + publicOrigin + "/j/" + gRoom + "/" + gToken, web: "/j/" + gRoom + "/" + gToken, tr: gTr, lang: gLang });
       return new Response(gHtml, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
 
@@ -1036,10 +1036,12 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       // Paste your invite link found it) go to the log only, not Slack, so
       // drop-off along the way can be measured.
       if (ieRoom && (ie?.step === "form" || ie?.step === "join_tap" || ie?.step === "store_tap" || ie?.step === "browser_fallback_tap" || ie?.step === "pasted") && (await roomExists(ieRoom))) {
-        const lk = ieRoom + "|" + ie.step;
+        // Which store badge was tapped on the store-link page, if it was one.
+        const ieBadge = ie.step === "store_tap" && ie.store === "apple" ? "App Store badge" : ie.step === "store_tap" && ie.store === "google" ? "Google Play badge" : "";
+        const lk = ieRoom + "|" + ie.step + (ieBadge ? "|" + ieBadge : "");
         if (Date.now() - (inviteEventSent.get(lk) || 0) > 20 * 60 * 1000) {
           inviteEventSent.set(lk, Date.now());
-          console.log("[invite-event] room=" + ieRoom + " step=" + ie.step + " " + JSON.stringify(inviteDevice(req.headers.get("user-agent") || "")));
+          console.log("[invite-event] room=" + ieRoom + " step=" + ie.step + " " + JSON.stringify(inviteDevice(req.headers.get("user-agent") || "") + (ieBadge ? ", " + ieBadge : "")));
         }
         return json({ ok: true });
       }

@@ -215,6 +215,20 @@ async function store(p) { await p.route(/apps\.apple\.com|play\.google\.com|itun
     rec(`${label} store page: no script errors`, f.errors.length === 0, f.errors.join(' | '));
   }
 
+  // 9c. Store page badges: each copies the invite, logs its store, then goes there
+  for (const [label, dev, ua, kind, n] of [['iPhone', 'iPhone 13', IPHONE_UA, 'a', 1], ['Android', 'Pixel 5', ANDROID_UA, 'g', 3]]) {
+    for (const [id, which, host, m] of [['apple', 'apple', /apps\.apple\.com/, 0], ['play', 'google', /play\.google\.com/, 1]]) {
+      const invD = await makeInvite(b, BASE);
+      const f = await page(b, dev, { ip: NET + '18.' + (n + m), ua }); await store(f); const got = await recordCopies(f);
+      const taps = []; f.on('request', r => { if (r.url().includes('/api/invite-event')) taps.push(JSON.parse(r.postData() || '{}')); });
+      await f.goto(invD[kind]).catch(() => {}); await f.waitForTimeout(1200);
+      const order = await f.evaluate((id) => ['go', id, 'web'].map(x => document.getElementById(x).getBoundingClientRect().top), id).catch(() => []);
+      rec(`${label} store page: ${id} badge is between Get Nearune and the browser option`, order.length === 3 && order[0] < order[1] && order[1] < order[2], order.join(','));
+      await f.click('#' + id).catch(() => {}); await f.waitForTimeout(1500);
+      rec(`${label} store page: ${id} badge copies the invite, logs the store and goes there`, got.join(' ').includes('/j/' + invD.room + '/' + invD.token) && taps.some(t => t.step === 'store_tap' && t.store === which) && host.test(f.url()), JSON.stringify(taps) + ' -> ' + f.url());
+    }
+  }
+
   // 10. Links last 5 days: a 4-day-old one still joins, a 6-day-old one has expired
   { const inv9 = await makeInvite(b, BASE); const inv4d = await makeInvite(b, BASE);
     const fn4 = STATE_DIR + '/local-state-' + inv4d.room + '.json'; const s4 = JSON.parse(fs.readFileSync(fn4, 'utf8'));

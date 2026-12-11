@@ -74,8 +74,9 @@ something here changes, update this file in the same commit.
   `/a/<room>/<token>` and an `Android:` link `/g/<room>/<token>`. No page link.
 - **/a/ and /g/** (`src/server.ts`): the invite is held for the visitor's network
   (deferred invite, 48 h), then the visitor goes to their phone's store. Chat preview
-  robots get the personal invite card (Dec 9). Under Get Nearune, "Join here in your browser
-  instead" opens the room's own join form (logged as `step=browser_fallback_tap`). Inside the
+  robots get the personal invite card (Dec 9). Under Get Nearune are both store badges (each
+  copies the invite first, like the button; logged as `step=store_tap` with the badge), then
+  "Join here in your browser instead", which opens the room's own join form (logged as `step=browser_fallback_tap`). Inside the
   app, these links forward straight to the join screen. On Android an `intent://`
   opens the app if it's installed.
 - **Email invite** (the "✉️ Email invite" button): Nearune sends the email itself, with

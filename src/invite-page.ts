@@ -387,7 +387,7 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
 // invite link" box when the first open couldn't match the network (iCloud
 // Private Relay, Wi-Fi vs cellular). Now one tap copies the invite and then
 // opens the store. Inside the app it still forwards straight to the invite.
-export function buildStoreTapPage(opts: { inviter: string; roomId: string; dest: string; store: string; intent: string; copyText: string; web?: string; tr?: Tr; lang?: string }): string {
+export function buildStoreTapPage(opts: { inviter: string; roomId: string; dest: string; store: string; apple: string; play: string; intent: string; copyText: string; web?: string; tr?: Tr; lang?: string }): string {
   const who = opts.inviter || "Someone";
   const J = (v: string) => JSON.stringify(v).replace(/</g, "\\u003c");
   const t = (en: string) => esc(T(opts.tr, en, who));
@@ -395,24 +395,27 @@ export function buildStoreTapPage(opts: { inviter: string; roomId: string; dest:
 <style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#FFF7EC;color:#1F1A17;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:24px;box-sizing:border-box}
 .c{max-width:360px;width:100%}h1{font-size:1.5rem;line-height:1.25;margin:0 0 10px}p{margin:0 0 22px;color:#5B4D42;line-height:1.45}
 .b{display:block;background:#A8522A;color:#fff;text-decoration:none;font-weight:800;font-size:1.15rem;border-radius:999px;padding:17px 22px;margin:0 0 16px}
-.n{font-size:.86rem;color:#6F6054;margin:0}.w{display:block;border:2px solid #A8522A;color:#A8522A;text-decoration:none;font-weight:700;font-size:1rem;border-radius:999px;padding:13px 20px;margin:24px 0 0}.f{margin:-10px 0 22px;font-weight:700;color:#1F1A17}</style></head><body>
+.n{font-size:.86rem;color:#6F6054;margin:0}.w{display:block;border:2px solid #A8522A;color:#A8522A;text-decoration:none;font-weight:700;font-size:1rem;border-radius:999px;padding:13px 20px;margin:24px 0 0}.s{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:0 0 16px}.s img{display:block;height:48px;width:auto}.f{margin:-10px 0 22px;font-weight:700;color:#1F1A17}</style></head><body>
 <div class="c"><h1>${t("{0} invited you to Nearune")}</h1><p>${t("Get the app, and it opens right into {0}'s room.")}</p>
 <p class="f">${t("Joining by invite gives you the full version of Nearune.")}</p>
 <a id="go" class="b" href="${esc(opts.store)}">${t("Get Nearune")}</a>
+<div class="s" id="badges"><a id="apple" href="${esc(opts.apple)}"><img src="/app-store-badge.png" alt="Download on the App Store"></a><a id="play" href="${esc(opts.play)}"><img src="/google-play-badge.svg" alt="Get it on Google Play"></a></div>
 <p class="n">${t("This also copies your invite. If the app opens without {0}'s room, tap Paste your invite link.")}</p>
 <a id="web" class="w" href="${esc(opts.dest)}">${t("Join here in your browser instead")}</a></div>
 <script>(function(){var dest=${J(opts.dest)},store=${J(opts.store)},intent=${J(opts.intent)},copy=${J(opts.copyText)},room=${J(opts.roomId)};
 try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()){location.replace(dest);return;}}catch(e){}
 try{if(/Macintosh/i.test(navigator.userAgent||"")&&!(navigator.maxTouchPoints>1)){location.replace(${J(opts.web || "")});return;}}catch(e){}
-var go=document.getElementById("go"),android=/Android/i.test(navigator.userAgent||"");
-if(android)go.setAttribute("href",intent);
+var go=document.getElementById("go"),apple=document.getElementById("apple"),play=document.getElementById("play"),android=/Android/i.test(navigator.userAgent||"");
+if(android){go.setAttribute("href",intent);play.parentNode.insertBefore(play,apple);}
 // Their choice to skip the app: the link itself goes to the room's own join form.
 document.getElementById("web").addEventListener("click",function(){try{fetch("/api/invite-event",{method:"POST",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({room:room,step:"browser_fallback_tap"})}).catch(function(){});}catch(e){}});
 function old(){try{var x=document.createElement("textarea");x.value=copy;x.setAttribute("readonly","");x.style.position="fixed";x.style.opacity="0";document.body.appendChild(x);x.select();x.setSelectionRange(0,99999);document.execCommand("copy");document.body.removeChild(x);}catch(e){}}
-go.addEventListener("click",function(ev){ev.preventDefault();var done=false;
-function leave(){if(done)return;done=true;location.href=android?intent:store;}
-try{fetch("/api/invite-event",{method:"POST",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({room:room,step:"store_tap"})}).catch(function(){});}catch(e){}
+// Get Nearune and both badges do the same: log the tap, copy the invite, go to the store.
+function wire(el,url,which){el.addEventListener("click",function(ev){ev.preventDefault();var done=false;
+function leave(){if(done)return;done=true;location.href=url;}
+try{fetch("/api/invite-event",{method:"POST",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({room:room,step:"store_tap",store:which})}).catch(function(){});}catch(e){}
 try{navigator.clipboard.writeText(copy).then(leave,function(){old();leave();});}catch(e){old();leave();}
-setTimeout(leave,800);});})();</script>
+setTimeout(leave,800);});}
+wire(go,android?intent:store,"");wire(apple,apple.href,"apple");wire(play,play.href,"google");})();</script>
 </body></html>`;
 }

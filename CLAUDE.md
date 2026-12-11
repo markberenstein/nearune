@@ -101,6 +101,12 @@ something here changes, update this file in the same commit.
 - `INVITE_EASIER`: the one-time "your invite just got easier" push. `dry` logs who
   would get it; `send` sends it (once per room, 9 AM to 9 PM local time). It ends by
   itself after Dec 11, 2026. Set to `send` on Dec 8.
+- `ALBA_SONG_ROOMS`: rooms that get the Alba "song for today" card (`all` since Dec 10). Card is on
+  the Local Feel tab in two-person rooms, inside "See what's happening in your city" in solo rooms.
+  The line under the song mentions the person's city, holiday, trip and who they share the room with
+  (no names) and is written in the reader's language.
+- `ALBA_SONG_REFRESH`: one-time re-pick of today's songs, `room:round` (`main` = the main room).
+  Changing the round re-picks once. Set to `main:2` on Dec 10; safe to leave or unset.
 - `REGISTRATIONS_PAUSED`: manual switch that stops new rooms. There is no daily room
   cap (removed Dec 9); `REGISTRATION_DAILY_CAP` is no longer read.
 

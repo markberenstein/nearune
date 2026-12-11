@@ -5,8 +5,11 @@
 // the room so both people see the same song all day.
 //
 // What goes to Alba: a rounded location (about 1 km), their language, their
-// date and time zone, and the titles of their last few songs (to avoid
-// repeats). No names, answers, photos or anything else from the room.
+// date and time zone, the titles of their last few songs (to avoid
+// repeats), and a few plain details so the line can speak to their day: their
+// city, any public holiday there today, whether they're traveling, and who
+// they share the room with ("their partner", "family", "a friend"). No names,
+// answers, photos or anything else from the room.
 //
 // Switched on per room with ALBA_SONG_ROOMS ("all", or a comma list of room
 // ids; "main" is the original room). Needs ALBA_PARTNER_KEY, the same secret
@@ -14,7 +17,8 @@
 
 import type { PersonKey, State, ThemeSong } from "./types";
 import { loadState, saveState } from "./storage";
-import { effectiveLocation, effectiveTz, todayKeyFor } from "./util";
+import { effectiveLocation, effectiveTz, isTraveling, todayKeyFor } from "./util";
+import { holidaysOn } from "./holidays";
 import { resolveCoords } from "./geo";
 import { langCodeForName } from "./translate";
 
@@ -55,6 +59,7 @@ async function askAlba(state: State, who: PersonKey, day: string, tz: string | u
   const code = lang === "gib" || lang === "tlh" ? "en" : lang;
   const cc = coords?.country && /^[a-z]{2}$/i.test(coords.country) ? "-" + coords.country.toUpperCase() : "";
   const recent = (state.themeSongs?.[who]?.history || []).map((s) => ({ title: s.title, artist: s.artist }));
+  const context = await dayContext(state, who, place, coords?.country, day, today);
   const res = await fetch(ALBA_URL + "/api/partner/song", {
     method: "POST",
     headers: { "content-type": "application/json", authorization: "Bearer " + process.env.ALBA_PARTNER_KEY },
@@ -66,6 +71,7 @@ async function askAlba(state: State, who: PersonKey, day: string, tz: string | u
       signals: {},
       taste: { genres: [], artists: [] },
       recent,
+      context,
     }),
     signal: AbortSignal.timeout(45_000),
   });
@@ -81,6 +87,32 @@ async function askAlba(state: State, who: PersonKey, day: string, tz: string | u
     previewUrl: typeof s.previewUrl === "string" ? s.previewUrl : null,
     appleMusicUrl: typeof s.appleMusicUrl === "string" ? s.appleMusicUrl : null,
     spotifyUrl: typeof s.spotifyUrl === "string" ? s.spotifyUrl : null,
+  };
+}
+
+// Who they share the room with, in Alba's words (only once the other person has joined).
+function sharedWith(state: State, who: PersonKey): string | undefined {
+  const other: PersonKey = who === "mark" ? "nikita" : "mark";
+  if (!state.people?.[other]?.confirmed) return undefined;
+  if (state.origin === "friend") return "new_friend";
+  const rel = state.relationship;
+  return rel === "significant_other" ? "partner" : rel === "family" ? "family" : rel === "friend" ? "friend" : undefined;
+}
+
+async function dayContext(state: State, who: PersonKey, place: string, cc: string | undefined, day: string, today: string) {
+  let holiday = "";
+  if (cc && /^[a-z]{2}$/i.test(cc)) {
+    try {
+      let countryName = cc.toUpperCase();
+      try { countryName = new Intl.DisplayNames(["en"], { type: "region" }).of(cc.toUpperCase()) || countryName; } catch {}
+      holiday = (await holidaysOn(cc.toLowerCase(), day, countryName))[0]?.name || "";
+    } catch {}
+  }
+  return {
+    place: place.slice(0, 80),
+    ...(holiday ? { holiday: holiday.slice(0, 80) } : {}),
+    traveling: isTraveling(state.people?.[who], today),
+    ...(sharedWith(state, who) ? { sharedWith: sharedWith(state, who) } : {}),
   };
 }
 

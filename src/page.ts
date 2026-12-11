@@ -7005,13 +7005,14 @@ const RAW = String.raw`<!doctype html>
           : tTemplate("{name} hasn't connected Alba, so this song is picked from the weather and place.", { name: nm }) }));
       }
     }
+    // iPhone before Alba is in the App Store (ALBA_IOS_LIVE off): no offer, no Get Alba.
+    if (!linked && albaHiddenHere()) return box;
     // Before Alba 1.3.0 is in the stores (ALBA_LINK off): only the offer and Get Alba.
     if (!albaLinkOn && !linked) {
       box.appendChild(h("p", { class: "alba-more", text: t("Want a more personal song? Alba can pick yours from your sleep, stress, calendar and music taste.") }));
       box.appendChild(h("div", { class: "alba-links" }, [albaButton(t("Get Alba"), albaStoreLink())]));
       return box;
     }
-    if (!linked && albaHiddenHere()) return box;
     if (linked) {
       box.appendChild(document.createTextNode(t("Your own song comes from your Alba app.") + " "));
       var off = h("a", { href: "#", text: t("Disconnect") });

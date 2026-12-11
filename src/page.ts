@@ -601,7 +601,7 @@ const RAW = String.raw`<!doctype html>
   /* "New: Alba" pill (Mark, Dec 10): same look as the Alba ad tag. Fixed
      colors so it reads the same on the sky look and the light look. */
   .alba-pill-wrap { position: relative; margin: 10px 0 4px; }
-  .alba-pill { display: flex; align-items: center; gap: 14px; padding: 10px 52px 10px 18px; min-height: 64px; border-radius: 999px; background: #131A3B; color: #FFFFFF; text-decoration: none; font-family: inherit; box-sizing: border-box; }
+  .alba-pill { display: flex; align-items: center; gap: 14px; padding: 10px 22px 10px 18px; min-height: 64px; border-radius: 999px; background: #131A3B; color: #FFFFFF; text-decoration: none; font-family: inherit; box-sizing: border-box; }
   .alba-pill-left { display: flex; flex-direction: column; align-items: center; gap: 2px; flex-shrink: 0; }
   .alba-pill-name { font-size: 15px; font-weight: 700; line-height: 1; color: #FFFFFF; }
   .alba-pill-icon { width: 44px; height: 44px; border-radius: 50%; background: #F5B160; display: flex; align-items: center; justify-content: center; }
@@ -609,8 +609,6 @@ const RAW = String.raw`<!doctype html>
   .alba-pill-new { font-size: 11px; font-weight: 700; letter-spacing: 0.16em; color: #F5B160; }
   .alba-pill-by { font-size: 15px; line-height: 1.2; color: #C8CDEB; }
   .alba-pill-sub { font-size: 19px; line-height: 1.2; font-weight: 600; color: #F5B160; }
-  .alba-pill-x { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: #C8CDEB; font-size: 22px; line-height: 1; cursor: pointer; }
-  .alba-pill-x:hover { color: #FFFFFF; }
   body.weather-active .alba-pill { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22); }
   .music-line, .movie-line { text-align: center; font-size: 0.95rem; color: var(--ink-soft); padding: 2px 8px; margin: 0; text-wrap: balance; }
   .music-link, .movie-link { color: var(--accent); text-decoration: underline; }
@@ -6901,18 +6899,16 @@ const RAW = String.raw`<!doctype html>
   // the Alba ad tag. Tapping it goes straight to the song for today on the
   // Local Feel tab (where the Alba link is); with no song in the room yet it
   // opens Alba (App Store, Google Play, or its site on a computer). A red NEW
-  // on the Local Feel tab points there too. Gone for good on this device once
-  // tapped or closed.
+  // on the Local Feel tab points there too. It stays: no close button (Mark,
+  // Dec 10), so it is always the way to Alba from a room.
   function albaNewBadge() {
     if (!viewerKey) return false;
-    try { return !localStorage.getItem("nearuneAlbaPill") && !localStorage.getItem("nearuneAlbaTabSeen"); } catch (e) { return false; }
+    try { return !localStorage.getItem("nearuneAlbaTabSeen"); } catch (e) { return false; }
   }
   var ALBA_PILL_ICON = '<svg width="32" height="32" viewBox="0 0 120 120" fill="none" aria-hidden="true"><path d="M26 72 V62 a34 34 0 0 1 68 0 V72" stroke="#131A3B" stroke-width="8" stroke-linecap="round"/><rect x="18" y="64" width="16" height="28" rx="7" fill="#131A3B"/><rect x="86" y="64" width="16" height="28" rx="7" fill="#131A3B"/><path d="M44 94 a16 16 0 0 1 32 0 Z" fill="#131A3B"/><path d="M38 94 H82" stroke="#131A3B" stroke-width="5" stroke-linecap="round"/><path d="M60 68 V73 M47 74 L50 78 M73 74 L70 78" stroke="#131A3B" stroke-width="5" stroke-linecap="round"/></svg>';
   function albaPillCard() {
     if (!viewerKey) return null;
-    var pillKey = "nearuneAlbaPill";
-    try { if (localStorage.getItem(pillKey)) return null; } catch (e) {}
-    function done(step) { try { localStorage.setItem(pillKey, "1"); } catch (e) {} funnelPing(step); }
+    function done(step) { try { localStorage.setItem("nearuneAlbaTabSeen", "1"); } catch (e) {} funnelPing(step); }
     var wk = worldKey();
     var hasSong = !!(themeSongs && wk && themeSongs[wk] && themeSongs[wk].title);
     var open = h("a", { class: "alba-pill", href: hasSong ? "#" : albaStoreLink(), "aria-label": "Alba by Nearune. " + t("Your daily theme song") });
@@ -6936,10 +6932,8 @@ const RAW = String.raw`<!doctype html>
       h("span", { class: "alba-pill-by", text: "by Nearune" }),
       h("span", { class: "alba-pill-sub", text: t("Your daily theme song") }),
     ]));
-    var close = h("button", { type: "button", class: "alba-pill-x", "aria-label": t("Close"), text: "\u00D7" });
-    close.addEventListener("click", function () { done("alba_pill_close"); renderApp(); });
     funnelPing("alba_pill_shown");
-    return h("div", { class: "alba-pill-wrap" }, [open, close]);
+    return h("div", { class: "alba-pill-wrap" }, [open]);
   }
   function themeSongBlock() {
     var key = worldKey();

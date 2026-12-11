@@ -4300,7 +4300,7 @@ const RAW = String.raw`<!doctype html>
         .then(function (res) {
           regBusy = false;
           if (!res.ok && res.data && (res.data.error === "city_required" || res.data.error === "region_unavailable")) acceptDraft.cityEditing = true;
-          if (!res.ok) { regError = res.data && res.data.error === "region_unavailable" ? t("Nearune isn't available in that location.") : res.data && res.data.error === "city_required" ? t("Please enter a city, not just a state or country (for example, Los Angeles, CA).") : res.data && res.data.error === "invite_expired" ? t("This invite link has expired (links last 3 days). Ask them to send you a new one.") : t("That invite link isn't valid."); renderApp(); return; }
+          if (!res.ok) { regError = res.data && res.data.error === "region_unavailable" ? t("Nearune isn't available in that location.") : res.data && res.data.error === "city_required" ? t("Please enter a city, not just a state or country (for example, Los Angeles, CA).") : res.data && res.data.error === "invite_expired" ? t("This invite link has expired (links last 5 days). Ask them to send you a new one.") : t("That invite link isn't valid."); renderApp(); return; }
           state = res.data;
           viewerKey = res.data.who;
           nrTrack("signed_up");
@@ -4878,7 +4878,7 @@ const RAW = String.raw`<!doctype html>
   var inviteMsgTr = {};
   // Opening line of a follow-up (the 1-hour / 1-day / 2-day reminders open
   // the "They haven't joined yet" card, and what it sends starts with this).
-  // One per reminder: 1 hour, day 1, day 2, day 3 (link about to expire).
+  // One per reminder: 1 hour, day 1, day 2, last day (link about to expire).
   var FOLLOWUP_LINES = [
     "Hey! Did you see my Nearune invite? It's really from me, not spam.",
     "Hey! Just making sure my Nearune invite didn't get lost. It's really from me, not spam.",
@@ -5348,7 +5348,7 @@ const RAW = String.raw`<!doctype html>
       var main = shareLinkButton(lastInviteUrl, headsUpState ? t("Send it again") : t("Send them your invite"), "puzzle-upload-btn reg-cta");
       main.style.marginTop = "12px";
       card.appendChild(main);
-      card.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin-top:6px;", text: t("Your invite link works for 3 days.") }));
+      card.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin-top:6px;", text: t("Your invite link works for 5 days.") }));
       var emailBtn = h("button", { class: "puzzle-choose-btn", type: "button", text: "\u2709\uFE0F " + t("Email or text it") });
       emailBtn.addEventListener("click", function () { showEmailInvite = !showEmailInvite; regError = ""; renderApp(); });
       card.appendChild(h("div", { style: "display:flex;gap:8px;justify-content:center;margin-top:10px;" }, [
@@ -5646,7 +5646,7 @@ const RAW = String.raw`<!doctype html>
     var kids = [
       envelope,
       h("h2", { text: thanksgivingNow() ? t("Who are you thankful for? Send them your room.") : t("Who do you wish you talked to more?") }),
-      h("p", { text: t("Send them your room. Each day you both answer one question and see each other's answers, wherever you are. Your link works for 3 days.") }),
+      h("p", { text: t("Send them your room. Each day you both answer one question and see each other's answers, wherever you are. Your link works for 5 days.") }),
       stepHead(1, t("Pick someone you know to be your Nearune partner")),
       chips
     ];
@@ -10028,7 +10028,7 @@ export function buildPrivacyPage() {
     <p>Room data and uploaded photos are stored in a cloud object-storage bucket. Outgoing emails (confirmations, invites, recovery links) are sent through a transactional email provider (Resend or SendGrid) — the email content passes through that provider but isn't retained by us beyond what's needed to send it. Location text you enter is sent to a free geocoding service (Open-Meteo) solely to resolve a timezone and language default; it isn't stored by us beyond the fields above.</p>
     <p>To save you typing, the sign-up form suggests your city from your internet connection: your IP address is sent to a lookup service (ipapi.co), which returns an approximate city. When you sign up, and from time to time when you open Nearune, that approximate location is also compared with your city, to help us spot fake sign-ups and notice when you are traveling. We keep only the latest approximate city and its distance from your city on your profile, visible only to the Nearune team and never to the other person in your room. Your IP address itself is never saved, and you can change or clear the city on the sign-up form before you continue. We never use your phone's location unless you tap "Use my current location". If you do, the position, rounded to about a kilometer, is sent to OpenStreetMap's lookup service to find the city name, and only the city name is kept.</p>
     <h2>The people you invite</h2>
-    <p>We never ask for details about the person you invite. If you text an invite, the phone number you type opens a message on your own phone and is never sent to us. If you email an invite, the address is used only to send that one email through our email provider and is not saved by us. The invite itself is a private link that stops working after 3 days. When the person you invite joins, they enter their own name, city and language.</p>
+    <p>We never ask for details about the person you invite. If you text an invite, the phone number you type opens a message on your own phone and is never sent to us. If you email an invite, the address is used only to send that one email through our email provider and is not saved by us. The invite itself is a private link that stops working after 5 days. When the person you invite joins, they enter their own name, city and language.</p>
     <h2>Make a friend</h2>
     <p>If you choose Make a friend (for people 18 and older), we hold your first name, city and language in a waiting list until you're matched with another person who chose it. You're removed from the list as soon as you're matched, or after 30 days if no match comes. You and your match share a room like any other: each of you sees the other's first name, city, local time and weather, and your answers to the daily question. You can report or block your match and leave the room at any time.</p>
 

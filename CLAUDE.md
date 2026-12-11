@@ -74,7 +74,8 @@ something here changes, update this file in the same commit.
   `/a/<room>/<token>` and an `Android:` link `/g/<room>/<token>`. No page link.
 - **/a/ and /g/** (`src/server.ts`): the invite is held for the visitor's network
   (deferred invite, 48 h), then the visitor goes to their phone's store. Chat preview
-  robots get the personal invite card (Dec 9). Inside the
+  robots get the personal invite card (Dec 9). Under Get Nearune, "Join here in your browser
+  instead" opens the room's own join form (logged as `step=browser_fallback_tap`). Inside the
   app, these links forward straight to the join screen. On Android an `intent://`
   opens the app if it's installed.
 - **Email invite** (the "✉️ Email invite" button): Nearune sends the email itself, with
@@ -89,7 +90,8 @@ something here changes, update this file in the same commit.
   personal invite card (and the preview is logged). People who tap still go to the app or store.
 - **Google Play's test robots** open the Android app from Mountain View, CA and make
   rooms and invite links. Leave them out of user counts.
-- **Reminders to inviters:** `inviteSweep` (1 hour, then days 1, 2 and 3). Invited
+- **Reminders to inviters:** `inviteSweep` (1 hour, days 1 and 2, then 12 hours before the
+  link expires). Links last 5 days (`INVITE_TTL_MS`; was 3 until Dec 10). Invited
   friends can't be contacted directly; Nearune keeps no contact details for them.
 - **Universal links:** apple-app-site-association covers `/j/*`, `/a/*`, `/g/*`; the
   Android manifest has /a/ and /g/ from the next Android build on.

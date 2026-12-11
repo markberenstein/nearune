@@ -36,7 +36,7 @@ export const INVITE_STRINGS = [
   "No password, no phone number, and it's free. Your answers are shared only with the person who invited you. Leave anytime.",
   "Privacy",
   "This invite from {0} has expired",
-  "Invite links last 3 days. Tap below and we'll let {0} know, so they can send you a fresh one.",
+  "Invite links last 5 days. Tap below and we'll let {0} know, so they can send you a fresh one.",
   "Let {0} know",
   "Done! We let {0} know. Watch for a new link from them.",
   "{0} doesn't have notifications on, so send them a quick message asking for a new link.",
@@ -63,6 +63,7 @@ function STORE_TAP_LINES(): string[] {
     "Get the app, and it opens right into {0}'s room.",
     "Get Nearune",
     "This also copies your invite. If the app opens without {0}'s room, tap Paste your invite link.",
+    "Join here in your browser instead",
   ];
 }
 // Plus the full-version line, which is already in INVITE_STRINGS above.
@@ -124,7 +125,7 @@ ${css}
 <main class="card">
   <div class="brand"><img src="/apple-touch-icon.png" alt="">Nearune</div>
   <h1 class="who">${esc(T(tr, "This invite from {0} has expired", who))}</h1>
-  <p class="sub">${esc(T(tr, "Invite links last 3 days. Tap below and we'll let {0} know, so they can send you a fresh one.", who))}</p>
+  <p class="sub">${esc(T(tr, "Invite links last 5 days. Tap below and we'll let {0} know, so they can send you a fresh one.", who))}</p>
   <button class="accept" id="tellBtn" type="button" style="border:0;cursor:pointer;font-family:inherit">${esc(T(tr, "Let {0} know", who))}</button>
   <p class="acc-note" id="tellNote" style="display:none"></p>
   <a class="web" href="/new">${esc(T(tr, "Or start your own room"))}</a>
@@ -285,6 +286,7 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
     if (!ios && !android) return;
     var acc = document.getElementById("acceptBtn");
     if (!acc) return;
+    acc.textContent = ${JSON.stringify(T(tr, "Join here in your browser instead")).replace(/</g, "\\u003c")};
     var playBadge = document.querySelector("a.badge2"), appleBadge = document.querySelector("a.badge");
     // The link IS the app (Mark, Dec 8): a phone without Nearune goes straight
     // on to its app store. (A phone with the app never sees this page: the link
@@ -352,7 +354,7 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
       try { fetch("/api/invite-event", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ room: ROOM, step: step }) }).catch(function () {}); } catch (e) {}
     };
     var webs = document.querySelectorAll("a.web");
-    for (var wi = 0; wi < webs.length; wi++) webs[wi].addEventListener("click", function () { tell("web"); });
+    for (var wi = 0; wi < webs.length; wi++) webs[wi].addEventListener("click", function () { if (phoneOrTablet) tell("browser_fallback_tap"); tell("web"); });
     // On a computer there's no app to offer, so skip this page and go
     // straight to joining (Mark, Dec 2: three clicks was too many). Phones
     // and iPads (which can say "Macintosh") still see the app choice.
@@ -393,16 +395,19 @@ export function buildStoreTapPage(opts: { inviter: string; roomId: string; dest:
 <style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#FFF7EC;color:#1F1A17;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:24px;box-sizing:border-box}
 .c{max-width:360px;width:100%}h1{font-size:1.5rem;line-height:1.25;margin:0 0 10px}p{margin:0 0 22px;color:#5B4D42;line-height:1.45}
 .b{display:block;background:#A8522A;color:#fff;text-decoration:none;font-weight:800;font-size:1.15rem;border-radius:999px;padding:17px 22px;margin:0 0 16px}
-.n{font-size:.86rem;color:#6F6054;margin:0}.f{margin:-10px 0 22px;font-weight:700;color:#1F1A17}</style></head><body>
+.n{font-size:.86rem;color:#6F6054;margin:0}.w{display:block;border:2px solid #A8522A;color:#A8522A;text-decoration:none;font-weight:700;font-size:1rem;border-radius:999px;padding:13px 20px;margin:24px 0 0}.f{margin:-10px 0 22px;font-weight:700;color:#1F1A17}</style></head><body>
 <div class="c"><h1>${t("{0} invited you to Nearune")}</h1><p>${t("Get the app, and it opens right into {0}'s room.")}</p>
 <p class="f">${t("Joining by invite gives you the full version of Nearune.")}</p>
 <a id="go" class="b" href="${esc(opts.store)}">${t("Get Nearune")}</a>
-<p class="n">${t("This also copies your invite. If the app opens without {0}'s room, tap Paste your invite link.")}</p></div>
+<p class="n">${t("This also copies your invite. If the app opens without {0}'s room, tap Paste your invite link.")}</p>
+<a id="web" class="w" href="${esc(opts.dest)}">${t("Join here in your browser instead")}</a></div>
 <script>(function(){var dest=${J(opts.dest)},store=${J(opts.store)},intent=${J(opts.intent)},copy=${J(opts.copyText)},room=${J(opts.roomId)};
 try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()){location.replace(dest);return;}}catch(e){}
 try{if(/Macintosh/i.test(navigator.userAgent||"")&&!(navigator.maxTouchPoints>1)){location.replace(${J(opts.web || "")});return;}}catch(e){}
 var go=document.getElementById("go"),android=/Android/i.test(navigator.userAgent||"");
 if(android)go.setAttribute("href",intent);
+// Their choice to skip the app: the link itself goes to the room's own join form.
+document.getElementById("web").addEventListener("click",function(){try{fetch("/api/invite-event",{method:"POST",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({room:room,step:"browser_fallback_tap"})}).catch(function(){});}catch(e){}});
 function old(){try{var x=document.createElement("textarea");x.value=copy;x.setAttribute("readonly","");x.style.position="fixed";x.style.opacity="0";document.body.appendChild(x);x.select();x.setSelectionRange(0,99999);document.execCommand("copy");document.body.removeChild(x);}catch(e){}}
 go.addEventListener("click",function(ev){ev.preventDefault();var done=false;
 function leave(){if(done)return;done=true;location.href=android?intent:store;}

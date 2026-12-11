@@ -1031,10 +1031,11 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const ie = await readJson(req);
       const ieRoom = typeof ie?.room === "string" && /^[a-zA-Z0-9]{1,40}$/.test(ie.room) ? ie.room : "";
       // "form" (the join form showed), "join_tap" (tapped Join), "store_tap"
-      // (tapped Get Nearune on the store-link page) and "pasted" (the app's
+      // (tapped Get Nearune on the store-link page), "browser_fallback_tap"
+      // (tapped Join here in your browser instead) and "pasted" (the app's
       // Paste your invite link found it) go to the log only, not Slack, so
       // drop-off along the way can be measured.
-      if (ieRoom && (ie?.step === "form" || ie?.step === "join_tap" || ie?.step === "store_tap" || ie?.step === "pasted") && (await roomExists(ieRoom))) {
+      if (ieRoom && (ie?.step === "form" || ie?.step === "join_tap" || ie?.step === "store_tap" || ie?.step === "browser_fallback_tap" || ie?.step === "pasted") && (await roomExists(ieRoom))) {
         const lk = ieRoom + "|" + ie.step;
         if (Date.now() - (inviteEventSent.get(lk) || 0) > 20 * 60 * 1000) {
           inviteEventSent.set(lk, Date.now());
@@ -2445,7 +2446,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       // 12 hex chars keeps the shareable link short; invites are rate-limited.
       // A resend keeps the same token, so the link in an earlier email or
       // message never stops working just because a newer one was sent.
-      // An invite link works for 3 days from when it was made (INVITE_TTL_MS);
+      // An invite link works for 5 days from when it was made (INVITE_TTL_MS);
       // re-sending it doesn't restart the clock, and an expired one is
       // replaced with a fresh link here.
       const priorInvite = cur.pendingInvite && cur.pendingInvite[other];
@@ -3498,8 +3499,8 @@ ensurePuzzleMigrated("").catch((err) => console.error("[puzzle-migrate] failed",
 // the admin list. Once a day, remove ones that are over 7 days old with no
 // people, no answers and no puzzle. Rooms with any registered person, and the
 // original room, are never touched.
-// ---- Invite links: 3 days, with reminders on days 1, 2 and 3 ------------
-// A partner invite link works for 3 days from when it was made. While it's
+// ---- Invite links: 5 days, with reminders on days 1, 2 and the last day --
+// A partner invite link works for 5 days from when it was made. While it's
 // waiting, the person who sent it (if they have notifications on) gets up to
 // three reminders: after 1 day, 2 days, and on the last day before it
 // expires. Then the link is deleted; the next time the inviter opens their
@@ -3507,7 +3508,7 @@ ensurePuzzleMigrated("").catch((err) => console.error("[puzzle-migrate] failed",
 // and 9 PM the inviter's time. Not for Make a friend rooms (those close on
 // their own after 24 hours). Checked every 10 minutes. There's also one
 // reminder 1 hour after the invite was sent if they still haven't joined.
-const INVITE_TTL_MS = 3 * 24 * 60 * 60 * 1000; // 3 days (Mark kept 3, Dec 1)
+const INVITE_TTL_MS = 5 * 24 * 60 * 60 * 1000; // 5 days (Mark, Dec 10; was 3)
 const HOUR_NUDGE_MS = 60 * 60 * 1000;
 // A link a friend already joined with (Mark, Dec 10: it keeps working forever and
 // takes that person back into the room). Only while that person is still in it.
@@ -3523,7 +3524,7 @@ function inviteLive(inv: { at: string }): boolean {
 // Two sets of reminders. If the app saw the invite go out (link shared or
 // copied, or emailed), they're written to someone who DID send it and is
 // waiting on the person they invited. If it never went out, they're about
-// sending it for the first time. Day 3 says how many hours are left.
+// sending it for the first time. The last one says how many hours are left.
 type InviteNudge = { title: (h: number, w: string) => string; body: (h: number, w: string) => string };
 // Reminders name the person, not the app: "your partner", "your friend".
 // w is that phrase; cap() starts a sentence with it.
@@ -3531,7 +3532,8 @@ function invitedLabel(rel: string | undefined): string {
   return rel === "significant_other" ? "your partner" : rel === "family" ? "your family member" : rel === "friend" ? "your friend" : "the person you invited";
 }
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
-const INVITE_NUDGE_AFTER = [24 * 60 * 60 * 1000, 48 * 60 * 60 * 1000, 60 * 60 * 60 * 1000];
+// Day 1, day 2, then 12 hours before the link expires.
+const INVITE_NUDGE_AFTER = [24 * 60 * 60 * 1000, 48 * 60 * 60 * 1000, INVITE_TTL_MS - 12 * 60 * 60 * 1000];
 const hrs = (h: number) => h + (h === 1 ? " hour" : " hours");
 const INVITE_NUDGES_SENT: InviteNudge[] = [
   { title: (_h, w) => cap(w) + " hasn't seen today's question yet", body: () => "A quick note from you can help. Tap to send your link again, so you can start answering together." },
@@ -3653,7 +3655,7 @@ async function inviteSweep(): Promise<void> {
         const sub = st.pushSubs && st.pushSubs[inviterKey];
         if (!sub) continue;
         // One hour after the invite went out with no join yet: one quick
-        // reminder to the inviter, before the day 1/2/3 ones.
+        // reminder to the inviter, before the later ones.
         {
           const f0 = st.funnel || {};
           const sentAt = inviteSentAt(f0, inv);
@@ -3715,7 +3717,7 @@ async function inviteSweep(): Promise<void> {
         const wasSent = inviteSentAt(f, inv) > 0;
         const nudge = (wasSent ? INVITE_NUDGES_SENT : INVITE_NUDGES_UNSENT)[count];
         const wN = invitedLabel(st.relationship);
-        // n tells the follow-up card which message to offer (day 1, 2 or 3).
+        // n tells the follow-up card which message to offer (day 1, day 2 or last day).
         const res = await sendPush(sub, { title: nudge.title(hoursLeft, wN), body: nudge.body(hoursLeft, wN), tag: "invite-nudge", url: (id ? "/r/" + id : "") + "/?resend=1&n=" + (count + 1) } as any);
         if (res.ok) {
           console.log("[invite-nudge] room=" + (id || "main") + " #" + (count + 1));

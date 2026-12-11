@@ -194,20 +194,41 @@ async function store(p) { await p.route(/apps\.apple\.com|play\.google\.com|itun
   { const inv8 = await makeInvite(b, BASE);
     const f = await page(b, 'iPhone 13', { ip: NET + '7.1', ua: IPHONE_UA }); await store(f);
     await f.goto(BASE + '/j/' + inv8.room + '/' + inv8.token + '?web=1'); await f.waitForTimeout(1500);
-    const link = await f.$('text=Or join in the browser');
+    const link = await f.$('text=Join here in your browser instead');
     rec('Phone browser fallback (?web=1): join in the browser is offered', !!link, f.url());
     if (link) { await link.click(); rec('Phone browser fallback: friend joins', await finishJoin(f, inv8.room, 'web1')); }
   }
 
-  // 10. Expired link (older than 3 days)
-  { const inv9 = await makeInvite(b, BASE);
+  // 9b. Phone with no app: the store page's "Join here in your browser instead"
+  for (const [label, dev, ua, kind, ip] of [['iPhone', 'iPhone 13', IPHONE_UA, 'a', '7.2'], ['Android', 'Pixel 5', ANDROID_UA, 'g', '7.3']]) {
+    const invB = await makeInvite(b, BASE);
+    const f = await page(b, dev, { ip: NET + ip, ua }); await store(f);
+    const steps = []; f.on('request', r => { if (r.url().includes('/api/invite-event')) steps.push(JSON.parse(r.postData() || '{}').step); });
+    await f.goto(invB[kind]).catch(() => {}); await f.waitForTimeout(1200);
+    const link = await f.$('#web');
+    rec(`${label} store page: "Join here in your browser instead" is visible`, !!link && await link.isVisible());
+    if (link) {
+      await link.click(); await f.waitForTimeout(1500);
+      rec(`${label} store page: browser option is logged and opens the join form`, steps.includes('browser_fallback_tap') && !steps.includes('store_tap') && f.url().includes('/r/' + invB.room + '/?invite='), steps.join(',') + ' -> ' + f.url());
+      rec(`${label} store page: friend joins in the browser`, await finishJoin(f, invB.room, 'fallback-' + kind));
+    }
+    rec(`${label} store page: no script errors`, f.errors.length === 0, f.errors.join(' | '));
+  }
+
+  // 10. Links last 5 days: a 4-day-old one still joins, a 6-day-old one has expired
+  { const inv9 = await makeInvite(b, BASE); const inv4d = await makeInvite(b, BASE);
+    const fn4 = STATE_DIR + '/local-state-' + inv4d.room + '.json'; const s4 = JSON.parse(fs.readFileSync(fn4, 'utf8'));
+    s4.pendingInvite.nikita.at = new Date(Date.now() - 4 * 864e5).toISOString(); fs.writeFileSync(fn4, JSON.stringify(s4));
     const fn = STATE_DIR + '/local-state-' + inv9.room + '.json'; const s = JSON.parse(fs.readFileSync(fn, 'utf8'));
-    s.pendingInvite.nikita.at = new Date(Date.now() - 4 * 864e5).toISOString(); fs.writeFileSync(fn, JSON.stringify(s));
+    s.pendingInvite.nikita.at = new Date(Date.now() - 6 * 864e5).toISOString(); fs.writeFileSync(fn, JSON.stringify(s));
     await restartServer();
     const f = await page(b, 'iPhone 13', { ip: NET + '8.1', ua: IPHONE_UA }); await store(f);
     await f.goto(inv9.a).catch(() => {}); await f.waitForTimeout(2000);
     const txt = await f.innerText('body').catch(() => '');
-    rec('Expired iPhone link: friend sees an explanation, not the store', !/apps\.apple\.com/.test(f.url()), f.url() + ' :: ' + txt.slice(0, 140).replace(/\s+/g, ' '));
+    rec('Expired iPhone link: friend sees an explanation, not the store', !/apps\.apple\.com/.test(f.url()) && /last 5 days/.test(txt), f.url() + ' :: ' + txt.slice(0, 140).replace(/\s+/g, ' '));
+    const f4 = await page(b, 'iPhone 13', { ip: NET + '8.2', ua: IPHONE_UA }); await store(f4);
+    await f4.goto(inv4d.a).catch(() => {}); await f4.click('#web').catch(() => {});
+    rec('4-day-old link: friend still joins', await finishJoin(f4, inv4d.room, 'day4'));
   }
 
   // 11. Link already used (friend joined), opened again

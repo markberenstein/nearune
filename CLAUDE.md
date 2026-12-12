@@ -183,5 +183,6 @@ something here changes, update this file in the same commit.
 - **Japanese push wording:** one machine translation was off. Consider hand-checked
   wording for alerts that are important.
 - **Blitz goal:** a marketing blitz once 12 invited people have joined from invites.
-  Mark's own tests (Test… names, tester1, cosmicyarrow60, mossyraven11, tidydune93)
+  Mark's own tests (Test… names, tester1, cosmicyarrow60, mossyraven11, tidydune93,
+  merrybadger83, merrycomet27)
   and Sam (dandypebble86) don't count.

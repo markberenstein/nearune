@@ -363,7 +363,7 @@ const FUNNEL_STEPS = new Set([
   "invite_shared", "invite_emailed",
   // What happened in the share screen after Send: finished (picked an app or
   // person), closed without sending, or copied the link instead.
-  "invite_share_done", "invite_share_cancel", "invite_copied", "share_catch_shown", "share_catch_sent", "share_catch_remind", "invite_page_opened", "invite_answer_step", "invite_answered_first", "invite_answer_skipped", "friend_answered_first", "alba_pill_shown", "alba_pill_tap", "friend_streak_invite_shown", "friend_streak_invite_tap", "friend_ask_shown", "friend_ask_sent", "friend_ask_yes",
+  "invite_share_done", "invite_share_cancel", "invite_copied", "share_catch_shown", "share_catch_sent", "share_catch_remind", "share_catch_later","invite_page_opened", "invite_answer_step", "invite_answered_first", "invite_answer_skipped", "friend_answered_first", "alba_pill_shown", "alba_pill_tap", "friend_streak_invite_shown", "friend_streak_invite_tap", "friend_ask_shown", "friend_ask_sent", "friend_ask_yes",
   "invite_via_messages", "invite_via_whatsapp", "invite_via_mail", "invite_via_messenger", "invite_via_instagram", "invite_via_telegram", "invite_via_otherchat", "invite_via_sms", "invite_via_copy", "invite_via_sheet", "invite_via_other", "invite_via_email", "invite_email_open",
   "reach_yes", "reach_unsure", "reach_notsent",
   // Changed the "Invitation language" picker on the invite card.
@@ -2456,7 +2456,14 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       if (!isPerson(who) || (!viaLink && !email && !handle)) {
         return json({ error: "invalid" }, { status: 400 });
       }
-      if (!rateLimit("invite-ip:" + clientIp(req, server), 10, HOUR) || (email && !rateLimit("invite-email:" + email.toLowerCase(), 3, HOUR))) {
+      // Link-only asks (Dec 12) have their own, looser limit: every room page load
+      // asks for its link (same link each time; nothing is sent), and sharing the
+      // 10-an-hour limit with emails left people who reopened the app, or many
+      // phones behind one mobile network address, with no link and no Send button.
+      const ipOk = viaLink
+        ? rateLimit("invite-link-ip:" + clientIp(req, server), 120, HOUR)
+        : rateLimit("invite-ip:" + clientIp(req, server), 10, HOUR);
+      if (!ipOk || (email && !rateLimit("invite-email:" + email.toLowerCase(), 3, HOUR))) {
         return json({ error: "rate_limited" }, { status: 429 });
       }
       const cur = await loadState(roomId);
@@ -3912,9 +3919,16 @@ async function inviteStuckSweep(): Promise<void> {
       try { if (!(await roomExists(id))) { lines.push(id + " (no such room)"); continue; } st = await loadState(id); } catch { continue; }
       if (st.inviteStuckSent) { lines.push(id + " (already sent)"); continue; }
       if (st.closed || st.origin === "friend") { lines.push(id + " (closed or Make a friend)"); continue; }
-      for (const other of ["mark", "nikita"] as PersonKey[]) {
-        const inv = st.pendingInvite && st.pendingInvite[other];
-        if (!inv || !inv.token) continue;
+      // Who's waiting comes from who signed up, not from the pending invite (Dec 12):
+      // that record is deleted when the 5-day link expires, and those rooms were
+      // skipped without a log line though the friend never got in. Tapping the push
+      // makes a fresh link if the old one expired.
+      const ppl0: any = st.people || {};
+      const inviter0 = (["mark", "nikita"] as PersonKey[]).find((k) => ppl0[k] && ppl0[k].confirmed);
+      if (!inviter0) { lines.push(id + " (nobody signed up)"); continue; }
+      // No second apology the same day: the Dec 11 sorry alert may have just reached them.
+      if (st.inviteSorryPushAt && Date.now() - Date.parse(st.inviteSorryPushAt) < 20 * 60 * 60 * 1000) { lines.push(id + " (sorry alert pushed under 20h ago, later)"); continue; }
+      for (const other of [inviter0 === "mark" ? "nikita" : "mark"] as PersonKey[]) {
         if (st.people && st.people[other] && st.people[other].confirmed) { lines.push(id + " (friend joined, skipped)"); continue; }
         const inviterKey: PersonKey = other === "mark" ? "nikita" : "mark";
         const inviter = st.people && st.people[inviterKey];
@@ -4161,7 +4175,9 @@ const SORRY_ALERT = {
   body: "Sending an invite on Nearune was harder than it should have been. That's fixed now. Please give us another chance: open your room and send your invite again.",
 };
 // Mark's own test rooms never get it; neither does anyone whose name starts with "Test".
-const SORRY_SKIP_ROOMS = ["cosmiccomet14", "speedydaisy24", "tester1"];
+// Dec 12: added the other test rooms named in CLAUDE.md; checked again when sending,
+// since the list of rooms was fixed the first time it ran.
+const SORRY_SKIP_ROOMS = ["cosmiccomet14", "speedydaisy24", "tester1", "cosmicyarrow60", "mossyraven11", "tidydune93"];
 let sorryDryLogged = false;
 async function sorryTargets(): Promise<{ rid: string; who: PersonKey }[]> {
   const targets: { rid: string; who: PersonKey }[] = [];
@@ -4202,6 +4218,7 @@ async function sendSorryAlert(): Promise<void> {
     for (const t of rec.targets) {
       const key = t.rid + ":" + t.who;
       if (rec.done.includes(key)) continue;
+      if (SORRY_SKIP_ROOMS.includes(t.rid)) { rec.done.push(key); console.log("[invite-sorry] room " + t.rid + " is a test room, skipped"); continue; }
       let st: any;
       try { st = await loadState(t.rid); } catch { rec.done.push(key); continue; }
       const other: PersonKey = t.who === "mark" ? "nikita" : "mark";
@@ -4212,9 +4229,19 @@ async function sendSorryAlert(): Promise<void> {
       notes++;
       const sub: any = st2.pushSubs && st2.pushSubs[t.who];
       let how = "room note only (no notifications on)";
-      if (sub) {
-        const res = await sendPush(sub, { title: SORRY_ALERT.title, body: SORRY_ALERT.body, tag: "invite-nudge", url: "/r/" + t.rid + "/?resend=1" } as any);
-        how = res.ok ? "push sent" : "push failed";
+      // No second apology push the same day: INVITE_STUCK may have just sent one (the note still shows).
+      const stuckRecent = (st2 as any).inviteStuckSent && Date.now() - Date.parse((st2 as any).inviteStuckSent) < 20 * 60 * 60 * 1000;
+      if (sub && stuckRecent) how = "room note only (INVITE_STUCK push under 20h ago)";
+      if (sub && !stuckRecent) {
+        // In the person's own language (Dec 12), like the other one-time pushes: the
+        // language-by-subscription cache is empty after a restart, so this went out in English.
+        const me: any = st2.people && st2.people[t.who];
+        let pLang = me && me.language ? langCodeForName(String(me.language)) : null;
+        if (pLang === "pt" && /Portugal$/i.test(String((me && me.location) || ""))) pLang = "pt-PT";
+        if (pLang && /^(gib|tlh)$/.test(pLang)) pLang = null;
+        const res = await sendPush(sub, { title: SORRY_ALERT.title, body: SORRY_ALERT.body, tag: "invite-nudge", url: "/r/" + t.rid + "/?resend=1", ...(pLang && pLang !== "en" ? { lang: pLang } : {}) } as any);
+        how = res.ok ? "push sent" + (pLang && pLang !== "en" ? " (" + pLang + ")" : "") : "push failed";
+        if (res.ok) await saveState(t.rid, (s: any) => { s.inviteSorryPushAt = new Date().toISOString(); });
         if (res.ok) pushes++;
         if (res.gone) await saveState(t.rid, (s) => { if (s.pushSubs) delete s.pushSubs[t.who]; });
       }

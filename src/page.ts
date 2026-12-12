@@ -445,7 +445,7 @@ const RAW = String.raw`<!doctype html>
   .inv-steps li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 0.92rem; line-height: 1.35; color: var(--ink-soft, var(--ink)); }
   .inv-steps .n { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; border: 1.5px solid var(--line); color: var(--ink-soft, var(--ink)); }
   .inv-steps li.now { color: var(--ink); font-weight: 700; }
-  .inv-steps li.now .n { background: var(--ink); color: var(--bg, #1b2140); border-color: var(--ink); }
+  .inv-steps li.now .n { background: var(--ink); color: var(--on-accent, #1b2140); border-color: var(--ink); }
   .inv-steps li.done { opacity: 1; }
   .inv-steps li.done .n { background: rgba(127, 200, 140, 0.25); border-color: rgba(127, 200, 140, 0.8); color: var(--ink); }
   .inv-steps .alt { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
@@ -4020,7 +4020,10 @@ const RAW = String.raw`<!doctype html>
   function makeLocNote() {
     locNoteEl = document.createElement("p");
     locNoteEl.className = "puzzle-guess-note";
-    locNoteEl.style.color = "#f0605a";
+    // Dec 12: #f0605a was 3.2:1 on the cream form. Dark red on light, light red on
+    // dark mode and on the sky look.
+    var darkBg = document.body.classList.contains("weather-active") || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    locNoteEl.style.color = darkBg ? "#FFB4A8" : "#B3361F";
     locNoteEl.setAttribute("role", "alert");
     locNoteEl.textContent = locCityError;
     return locNoteEl;
@@ -5014,7 +5017,7 @@ const RAW = String.raw`<!doctype html>
     // Answer first (Mark, Dec 3): when the inviter already answered, the
     // message says so; the friend answers theirs to see it.
     var answered = q && iAnsweredToday();
-    return (own ? own + "\n\n" : "") + (resendOpen ? tInvite(FOLLOWUP_LINES[resendN] || FOLLOWUP_LINES[0]) + "\n\n" : "") +
+    return (own ? own + "\n\n" : "") + (resendOpen && inviteWentOut() ? tInvite(FOLLOWUP_LINES[resendN] || FOLLOWUP_LINES[0]) + "\n\n" : "") +
       tInvite(thanksgivingNow() ? "Happy Thanksgiving! I'm thankful for you. Nearune gives us one question a day, and we see each other's answers." : INVITE_OPENER) +
       (q ? "\n\n" + tInvite(answered ? INVITE_ANSWERED_LINE : "Today's question:") + " \u201c" + tInvite(q) + "\u201d" + (answered ? " " + tInvite(INVITE_UNLOCK_LINE) : "") : "") +
       "\n\n" + tInvite(INVITE_LINK_LINE) + "\n\n" + tInvite(INVITE_IPHONE) + " " + storeLink(url, "a") + "\n\n" + tInvite(INVITE_ANDROID) + " " + storeLink(url, "g");
@@ -5181,6 +5184,36 @@ const RAW = String.raw`<!doctype html>
     if (emailInvMsg) wrap.appendChild(h("p", { style: "text-align:center;font-weight:700;margin:6px 0 0;", text: emailInvMsg }));
     return wrap;
   }
+  // The one big Send invite button (Dec 12): the share sheet with the written
+  // message (copies it where there is no share sheet). Same on every invite screen.
+  function bigSendButton(label) {
+    var b = shareLinkButton(lastInviteUrl, "📨 " + (label || t("Send invite")), "puzzle-upload-btn reg-cta invite-send-big");
+    b.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:18px 16px;font-size:1.15rem;font-weight:800;";
+    return b;
+  }
+  // The message exactly as it goes out, so they see what they're sending.
+  function inviteMessagePreview() {
+    return h("div", { style: "background:#F6E6D6;color:#1F1A17;text-shadow:none;border:1px solid #D9B99B;border-radius:16px;padding:12px 14px;margin:10px 0 0;text-align:left;font-size:0.9rem;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere;", text: inviteMessage(lastInviteUrl) });
+  }
+  // WhatsApp first, then text, then Copy link: under the big button.
+  function sendOptionsRow() {
+    var wrap = h("div", {});
+    wrap.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin:12px 0 0;", text: t("Or send it with") }));
+    var ds = directSendRow(lastInviteUrl, true);
+    if (ds) wrap.appendChild(ds);
+    var cp = copyLinkButton(lastInviteUrl, "🔗 " + t("Copy link"), "picker-btn invite-copy");
+    cp.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-align:center;";
+    cp.addEventListener("click", function () { headsUpLater(); });
+    wrap.appendChild(cp);
+    return wrap;
+  }
+  // "No one in mind? Make a friend instead" on every invite screen (Dec 12).
+  function makeFriendLink(strong) {
+    var b = h("button", { class: strong ? "puzzle-choose-btn" : "switch-link", type: "button", text: "🤝 " + (strong ? t("While you wait, get matched with someone now") : t("No one in mind? Make a friend instead")) });
+    b.style.cssText = strong ? "display:block;width:100%;box-sizing:border-box;margin:14px 0 0;font-weight:700;" : "display:block;margin:14px auto 0;font-size:0.95rem;font-weight:700;";
+    b.addEventListener("click", function () { funnelPing("invite_wait_friend"); location.href = "/home?friend=1"; });
+    return b;
+  }
   function directSendRow(url, always) {
     if (!url || (!always && !directSendWanted())) return null;
     var msg = inviteMessage(url);
@@ -5195,12 +5228,10 @@ const RAW = String.raw`<!doctype html>
   function shareLinkButton(url, label, cls) {
     var labelText = label || t("Share invite link");
     if (noShareSheet() && url === lastInviteUrl) labelText = t("Copy your invite");
-    // Android with the WhatsApp/text buttons above: this becomes the quieter
-    // "other apps" button so there's one clear first choice.
-    var underDirect = !noShareSheet() && directSendWanted() && url === lastInviteUrl;
-    if (underDirect) { labelText = t("More ways to send"); cls = "picker-btn"; }
+    // Dec 12: the label and style passed in are kept. (It used to turn every Send
+    // into a plain "More ways to send" once WhatsApp/text showed on every phone,
+    // so no invite screen had one clear Send button.)
     var btn = h("button", { class: cls || "switch-link", text: labelText });
-    if (underDirect) btn.style.cssText = "display:block;width:100%;box-sizing:border-box;";
     btn.addEventListener("click", function () {
       nrTrack("invite_sent"); markInviteShared();
       var mine = url === lastInviteUrl;
@@ -5358,6 +5389,13 @@ const RAW = String.raw`<!doctype html>
         : t("Send your invite, then answer today's question below. They'll see your answer when they join.") })
     ]);
     if (state && state.origin !== "friend") card.appendChild(inviteSteps());
+    // The link is made right away (Dec 12), before "who is it for", so the Send
+    // button is ready the moment they choose. Same link either way; choosing
+    // only updates today's question on it.
+    if (!lastInviteUrl && !regBusy && !inviteAutoTried) {
+      inviteAutoTried = true;
+      setTimeout(submitInviteLink, 0);
+    }
     // Who the invite is for, asked here instead of on the sign-up form. It
     // picks the daily question set, so it's chosen before the invite goes
     // out (and before today's question shows).
@@ -5370,30 +5408,24 @@ const RAW = String.raw`<!doctype html>
           chip.disabled = true;
           fetch(RP + "/api/relationship", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, relationship: pair[0] }) })
             .then(function (r) { return r.json(); })
-            .then(function (d) { if (d && d.people) state = d; renderApp(); })
+            .then(function (d) { if (d && d.people) state = d; renderApp(); if (lastInviteUrl && !regBusy) submitInviteLink(); })
             .catch(function () { chip.disabled = false; });
         });
         relChips.appendChild(chip);
       });
       card.appendChild(relChips);
+      card.appendChild(makeFriendLink(false));
       return card;
-    }
-    if (!lastInviteUrl && !regBusy && !inviteAutoTried) {
-      inviteAutoTried = true;
-      setTimeout(submitInviteLink, 0);
     }
     if (lastInviteUrl) {
       if (stillWaiting) { var rq = reachQuestion(); if (rq) card.appendChild(rq); }
       card.appendChild(inviteLangRow());
-      // Every way to send, on every phone, until they join. Android leads with
-      // WhatsApp and text; elsewhere the main Send button comes first.
-      var dsHome = directSendRow(lastInviteUrl, true), dsFirst = directSendWanted();
-      if (dsFirst) card.appendChild(dsHome);
       if (!inviteWasShared()) card.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin-top:10px;", text: "\uD83D\uDCAC " + t("Tip: text or call them first so they know to expect it.") }));
-      var main = shareLinkButton(lastInviteUrl, out || opened ? t("Send it again") : t("Send them your invite"), "puzzle-upload-btn reg-cta");
-      main.style.marginTop = "12px";
-      card.appendChild(main);
-      if (!dsFirst) card.appendChild(dsHome);
+      // One big Send invite button first (Dec 12), then WhatsApp and text, then
+      // Email invite and Copy link.
+      card.appendChild(bigSendButton(out || opened ? t("Send it again") : t("Send invite")));
+      card.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin:12px 0 0;", text: t("Or send it with") }));
+      card.appendChild(directSendRow(lastInviteUrl, true));
       card.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin:12px 0 0;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;", text: lastInviteUrl }));
       card.appendChild(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin-top:6px;", text: t("Your invite link works for 5 days.") }));
       var emailBtn = h("button", { class: "puzzle-choose-btn", type: "button", text: "\u2709\uFE0F " + t("Email invite") });
@@ -5454,24 +5486,20 @@ const RAW = String.raw`<!doctype html>
       // Offered from the start (not only after a day): many people install
       // without a specific person in mind, and a match gets them a real
       // second person right away instead of an empty room.
-      {
-        // After the invite is out, this becomes a real button: Make a friend is
-        // what gets new people a second person, and invites from ad visitors
-        // mostly go unanswered.
-        var afterSend = stillWaiting || inviteWasShared();
-        var mfl = h("button", { class: afterSend ? "puzzle-choose-btn" : "switch-link", type: "button", text: "\uD83E\uDD1D " + (afterSend ? t("While you wait, get matched with someone now") : t("No one in mind? Make a friend instead")) });
-        mfl.style.cssText = afterSend ? "display:block;width:100%;box-sizing:border-box;margin:14px 0 0;font-weight:700;" : "display:block;margin:6px auto 0;font-size:0.9rem;";
-        mfl.addEventListener("click", function () { funnelPing("invite_wait_friend"); location.href = "/home?friend=1"; });
-        // Before sending, step 2 in the list above already offers this.
-        if (afterSend || state.origin === "friend") card.appendChild(mfl);
-      }
+      // After the invite is out, this becomes a real button: Make a friend is what
+      // gets new people a second person, and invites from ad visitors mostly go
+      // unanswered. Before sending it's a link. (Dec 12: it used to show only after
+      // sending; the "step 2" that offered it before sending was gone.)
+      card.appendChild(makeFriendLink(stillWaiting || inviteWasShared()));
     } else if (regError) {
       card.appendChild(h("p", { class: "puzzle-guess-note", style: "color: var(--danger, #B3361F);", text: t(regError) }));
       var retry = h("button", { class: "puzzle-upload-btn reg-cta", text: t("Try again") });
       retry.addEventListener("click", submitInviteLink);
       card.appendChild(retry);
+      card.appendChild(makeFriendLink(false));
     } else {
       card.appendChild(h("p", { class: "puzzle-guess-note", text: t("Getting your link…") }));
+      card.appendChild(makeFriendLink(false));
     }
     return card;
   }
@@ -5494,6 +5522,12 @@ const RAW = String.raw`<!doctype html>
     try { history.replaceState(null, "", location.pathname + location.search.replace(/[?&]resend=1/, "").replace(/^&/, "?")); } catch (e) {}
     renderApp();
   }
+  // Whether this invite really went out (shared, copied or emailed, from any phone,
+  // or sent to an Instagram handle).
+  function inviteWentOut() {
+    var other = viewerKey === "mark" ? "nikita" : "mark";
+    return inviteOutAt(other) > 0 || !!sentInviteEmail() || !!(state && state.pendingInviteHandle && state.pendingInviteHandle[other]);
+  }
   function resendCard() {
     if (!resendOpen || !state || state.origin === "friend" || !viewerKey || !isConfirmedKey(viewerKey)) return null;
     var other = viewerKey === "mark" ? "nikita" : "mark";
@@ -5502,8 +5536,12 @@ const RAW = String.raw`<!doctype html>
     var envelope = h("div", { style: "position:relative;width:84px;height:62px;margin:0 auto 12px;", html: ENVELOPE_SVG + '<div style="position:absolute;left:50%;top:54%;width:36px;height:36px;transform:translate(-50%,-50%);">' + LOGO_MARK_SVG.replace(/wmSky/g, "rsSky").replace(/wmHeartClip/g, "rsHeartClip") + '</div>' });
     var handle = state.pendingInviteHandle && state.pendingInviteHandle[other];
     var email = sentInviteEmail();
-    var kids = [envelope, h("h2", { text: t("They haven't joined yet") }),
-      h("p", { text: t("Unexpected invites are easy to ignore, even from friends. Send a quick follow-up so they know it's really you.") })];
+    // Dec 12: the Dec 11 "sorry" alert opens this card for people whose invite never
+    // went out (the card was cut off). They get "send it now" wording, and the
+    // message has no "did you see my invite?" line.
+    var wasOut = inviteWentOut();
+    var kids = [envelope, h("h2", { text: wasOut ? t("They haven't joined yet") : t("Your invite hasn't gone out yet") }),
+      h("p", { text: wasOut ? t("Unexpected invites are easy to ignore, even from friends. Send a quick follow-up so they know it's really you.") : t("Send it now, and today's question opens for you both as soon as they join.") })];
     if (lastInviteUrl && !email) {
       kids.push(h("div", { style: "background:var(--cream,#FFF7EC);color:#1F1A17;text-shadow:none;border:1px solid var(--line,#E8D9C8);border-radius:16px;padding:12px 14px;margin:10px 0 4px;text-align:left;font-size:0.92rem;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere;", text: inviteMessage(lastInviteUrl) }));
     }
@@ -5526,13 +5564,14 @@ const RAW = String.raw`<!doctype html>
       kids.push(eb);
       if (lastInviteUrl) { var sl = shareLinkButton(lastInviteUrl, t("Or share the link"), "picker-btn"); sl.style.cssText = "width:100%;margin-top:10px;"; kids.push(sl); }
     } else if (lastInviteUrl) {
-      var sb = shareLinkButton(lastInviteUrl, handle ? t("Send to @") + handle : t("Send a follow-up"), "puzzle-upload-btn reg-cta");
-      sb.style.cssText = "width:100%;margin-top:8px;";
+      var sb = shareLinkButton(lastInviteUrl, "📨 " + (handle ? t("Send to @") + handle : wasOut ? t("Send a follow-up") : t("Send invite")), "puzzle-upload-btn reg-cta");
+      sb.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;padding:18px 16px;font-size:1.15rem;font-weight:800;";
       sb.addEventListener("click", function () { setTimeout(closeResend, 800); });
-      var dsRe = directSendRow(lastInviteUrl);
-      if (dsRe) kids.push(dsRe);
+      // Big Send first, then WhatsApp and text, then Copy link.
       kids.push(sb);
-      var cp = copyLinkButton(lastInviteUrl, t("Copy link"), "picker-btn"); cp.style.cssText = "width:100%;margin-top:10px;"; kids.push(cp);
+      var dsRe = directSendRow(lastInviteUrl, true);
+      if (dsRe) kids.push(dsRe);
+      var cp = copyLinkButton(lastInviteUrl, "🔗 " + t("Copy link"), "picker-btn"); cp.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-align:center;"; kids.push(cp);
     } else {
       if (!regBusy && !inviteAutoTried) { inviteAutoTried = true; setTimeout(submitInviteLink, 0); }
       kids.push(h("p", { text: t("Getting your invite link ready…") }));
@@ -5563,42 +5602,52 @@ const RAW = String.raw`<!doctype html>
     d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0);
     return { at: d, label: t("Remind me tomorrow") };
   }
+  // "Send it later" (Dec 12): closes the full-screen invite step for the rest of this
+  // visit, so the room (its invite card has the same Send button) is right there.
+  // "Not now" used to bring the full-screen step straight back, with no way into
+  // the room except sending.
+  var INVITE_LATER_KEY = "nearuneInviteLater:" + (ROOM || "main");
+  function inviteLaterSet() { try { sessionStorage.setItem(INVITE_LATER_KEY, "1"); } catch (e) {} }
+  function inviteLater() { try { return sessionStorage.getItem(INVITE_LATER_KEY) === "1"; } catch (e) { return false; } }
   function shareCatchCard() {
     if (!shareCatchOpen || !lastInviteUrl || !state || state.origin === "friend" || !viewerKey) return null;
-    var msg = inviteMessage(lastInviteUrl);
-    var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-    var close = function () { shareCatchOpen = false; renderApp(); };
+    var close = function () { shareCatchOpen = false; inviteLaterSet(); funnelPing("share_catch_later"); renderApp(); };
     var kids = [h("h2", { text: t("Didn't send it? No rush.") }),
-      h("p", { text: t("Pick how to send it, or we'll remind you later.") })];
+      h("p", { text: t("Send it another way, copy the link into any chat, or send it later. Your invite stays ready on your room screen.") })];
     if (shareCatchMsg) {
       kids.push(h("p", { style: "font-weight:700;margin-top:10px;", text: shareCatchMsg }));
     } else {
-      var wa = h("a", { class: "picker-btn", href: "https://wa.me/?text=" + encodeURIComponent(msg), target: "_blank", rel: "noopener", text: "💬 " + t("Send on WhatsApp") });
-      wa.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-decoration:none;text-align:center;background:#25D366;color:#111833;border-color:#25D366;font-weight:800;";
-      var sms = h("a", { class: "picker-btn", href: "sms:" + (ios ? "&" : "?") + "body=" + encodeURIComponent(msg), text: "✉️ " + t("Send by text message") });
-      sms.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-decoration:none;text-align:center;";
-      [wa, sms].forEach(function (a) { a.addEventListener("click", function () { nrTrack("invite_sent"); markInviteShared(); funnelPing("invite_share_done"); funnelPing(a === wa ? "invite_via_whatsapp" : "invite_via_sms"); shareLog("opened", a === wa ? "whatsapp" : "sms"); funnelPing("share_catch_sent"); metaInviteSent(); headsUpLater(); shareCatchOpen = false; setTimeout(renderApp, 800); }); });
-      kids.push(wa); kids.push(sms);
-      var cp = copyLinkButton(lastInviteUrl, t("Copy link"), "picker-btn"); cp.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;";
+      // WhatsApp first, then text, then Copy link (same order as the invite screen).
+      var ds = directSendRow(lastInviteUrl, true);
+      if (ds) {
+        Array.prototype.forEach.call(ds.querySelectorAll("a"), function (a) { a.addEventListener("click", function () { funnelPing("share_catch_sent"); shareCatchOpen = false; setTimeout(renderApp, 800); }); });
+        kids.push(ds);
+      }
+      var cp = copyLinkButton(lastInviteUrl, "🔗 " + t("Copy link"), "picker-btn invite-copy");
+      cp.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;text-align:center;font-weight:800;";
       cp.addEventListener("click", function () { funnelPing("share_catch_sent"); headsUpLater(); });
       kids.push(cp);
       var emCatch = emailInviteBlock(); if (emCatch) kids.push(emCatch);
+      // Send it later: a reminder where notifications work. Without them (or if they
+      // say no to notifications) it still works: the card closes into the room.
       var slot = remindSlot();
-      var rm = h("button", { class: "switch-link", type: "button", text: "⏰ " + slot.label });
-      rm.style.cssText = "display:block;margin:14px auto 0;font-size:0.95rem;font-weight:700;";
+      var rm = h("button", { class: "picker-btn invite-later", type: "button", text: "⏰ " + (pushSupported() ? slot.label : t("Send it later")) });
+      rm.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:14px;text-align:center;font-weight:700;";
       rm.addEventListener("click", function () {
         rm.disabled = true;
+        inviteLaterSet();
+        if (!pushSupported()) { close(); return; }
         var go = function () {
           fetch(RP + "/api/invite-remind-me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, at: slot.at.toISOString() }) })
             .then(function (r) { return r.json(); })
-            .then(function (d) { funnelPing("share_catch_remind"); shareCatchMsg = d && d.ok ? (slot.at.getDate() === new Date().getDate() ? t("Got it. We'll remind you at 7 PM.") : t("Got it. We'll remind you tomorrow at 10 AM.")) : t("Couldn't set the reminder. Try again later."); renderApp(); })
-            .catch(function () { shareCatchMsg = t("Couldn't set the reminder. Try again later."); renderApp(); });
+            .then(function (d) { funnelPing("share_catch_remind"); shareCatchMsg = d && d.ok ? (slot.at.getDate() === new Date().getDate() ? t("Got it. We'll remind you at 7 PM.") : t("Got it. We'll remind you tomorrow at 10 AM.")) : t("Couldn't set the reminder. Your invite is waiting on your room screen."); renderApp(); })
+            .catch(function () { shareCatchMsg = t("Couldn't set the reminder. Your invite is waiting on your room screen."); renderApp(); });
         };
         // The reminder is a notification, so turn them on first if needed.
-        var after = function () { if (pushState === "on") go(); else { shareCatchMsg = t("Turn on notifications so we can remind you."); renderApp(); } };
+        var after = function () { if (pushState === "on") go(); else { shareCatchMsg = t("No problem. Your invite is waiting on your room screen whenever you're ready."); renderApp(); } };
         if (pushState !== "on") { dismissPushPrompt(); Promise.resolve(enablePush()).then(after, after); } else go();
       });
-      if (pushSupported()) kids.push(rm);
+      kids.push(rm);
     }
     var nn = h("button", { class: "switch-link", type: "button", text: shareCatchMsg ? t("Done") : t("Not now") });
     nn.style.cssText = "display:block;margin:12px auto 0;font-size:0.9rem;";
@@ -5645,6 +5694,10 @@ const RAW = String.raw`<!doctype html>
     // on top of each other were unreadable (Mark, Dec 2).
     if (shareCatchOpen) return null;
     if (!isConfirmedKey(viewerKey) || inviteWasShared()) return null;
+    // Chose "Send it later" on the "Didn't send it?" card: the room shows, with its
+    // invite card, for the rest of this visit. Also gone once the invite went out
+    // from another phone (the server's record, not only this phone's).
+    if (inviteLater() || inviteOutAt(viewerKey === "mark" ? "nikita" : "mark") > 0) return null;
     funnelPing("invite_step");
     if (!state.relationship && inviteStepMode !== "invite") return startChoiceCard();
     if (!state.relationship && !inviteStepPinged) { inviteStepPinged = true; funnelPing("start_choice_invite"); }
@@ -5668,33 +5721,22 @@ const RAW = String.raw`<!doctype html>
         chip.disabled = true; inviteStepNeedsWho = false;
         fetch(RP + "/api/relationship", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: viewerKey, relationship: pair[0] }) })
           .then(function (r) { return r.json(); })
-          .then(function (d) { if (d && d.people) state = d; renderApp(); })
+          .then(function (d) {
+            if (d && d.people) state = d;
+            renderApp();
+            // Same link; this just tells the server today's question for the new choice.
+            if (lastInviteUrl && !regBusy) submitInviteLink();
+          })
           .catch(function () { chip.disabled = false; });
       });
       chips.appendChild(chip);
     });
-    var main, copy = null;
-    if (chosen && lastInviteUrl) {
-      main = shareLinkButton(lastInviteUrl, t("Send it to them"), "puzzle-upload-btn reg-cta");
-      // Without a share sheet the main button already copies, so skip the
-      // second copy button.
-      if (!noShareSheet()) {
-        copy = copyLinkButton(lastInviteUrl, t("Copy message and link"), "picker-btn");
-        copy.style.cssText = "width:100%;margin-top:10px;";
-      }
-    } else {
-      main = h("button", { type: "button", class: "puzzle-upload-btn reg-cta", text: chosen ? t("Getting your link ready…") : t("Send your invite") });
-      // Not ready yet: a quiet outlined button. (It was the accent button at 55% opacity,
-      // which fell to about 2:1 contrast.)
-      main.style.background = "var(--surface-2)"; main.style.color = "var(--ink)"; main.style.border = "1px solid var(--line)";
-      if (!chosen) main.addEventListener("click", function () { inviteStepNeedsWho = true; renderApp(); });
-    }
-    main.style.width = "100%"; main.style.marginTop = "16px";
-    // Numbered in Mark's order: 1 pick someone you know, 2 send it, 3 let
-    // them know it's coming, then 4 answer your first question and 5 greet
-    // them when they join. (Make a friend is the choice on the card before.)
+    // Dec 12: one big Send invite button, with the link already made (it is fetched
+    // as soon as the room is set up, before "who is it for"), the written message
+    // above it, and WhatsApp first under it. Send is never hidden behind the answer
+    // step any more: answering first is optional and sits under the send buttons.
     function stepHead(n, text) {
-      return h("div", { class: "reg-label", style: "margin-top:16px;text-align:center;", text: n + " \u00B7 " + text });
+      return h("div", { class: "reg-label", style: "margin-top:16px;text-align:center;", text: n + " · " + text });
     }
     var kids = [
       envelope,
@@ -5704,54 +5746,59 @@ const RAW = String.raw`<!doctype html>
       chips
     ];
     if (!chosen && inviteStepNeedsWho) kids.push(h("p", { class: "puzzle-guess-note", style: "color:#B3361F;text-align:center;margin-top:8px;", text: t("Pick who it's for first. It sets your daily questions.") }));
-    // 2 · answer it first (until answered or skipped, the send part waits).
-    var answerFirst = chosen && !iAnsweredToday() && !inviteAnswerSkipped && todaysQuestionText();
-    if (chosen) {
-      kids.push(stepHead(2, t("Answer today's question for them")));
-      var ab = inviteAnswerBlock();
-      if (ab) kids.push(ab);
-      if (answerFirst) {
-        funnelPing("invite_answer_step");
-        var skip = h("button", { type: "button", class: "switch-link", text: t("Skip, just send the invite") });
-        skip.style.cssText = "display:block;margin:10px auto 0;font-size:0.9rem;";
-        skip.addEventListener("click", function () { inviteAnswerSkipped = true; funnelPing("invite_answer_skipped"); renderApp(); });
-        kids.push(skip);
-        kids.push(stepHead(3, t("Send the invite from Nearune")));
-        kids.push(stepHead(4, t("Let them know your invite is coming")));
-        return h("div", { class: "picker-overlay", style: "z-index:50;" }, [h("div", { class: "picker-card" }, kids)]);
+    kids.push(stepHead(2, t("Send the invite from Nearune")));
+    if (!chosen) {
+      // Not chosen yet: a quiet outlined button that points back at step 1. (The accent
+      // button at 55% opacity fell to about 2:1 contrast.)
+      var pick = h("button", { type: "button", class: "puzzle-upload-btn reg-cta invite-send-big", text: "📨 " + t("Send invite") });
+      pick.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:18px 16px;font-size:1.15rem;font-weight:800;background:var(--surface-2);color:var(--ink);border:1px solid var(--line);";
+      pick.addEventListener("click", function () { inviteStepNeedsWho = true; renderApp(); });
+      kids.push(pick);
+    } else if (!lastInviteUrl) {
+      if (regError && !regBusy) {
+        kids.push(h("p", { class: "puzzle-guess-note", style: "color:#B3361F;text-align:center;margin-top:10px;", text: t(regError) }));
+        var again = h("button", { type: "button", class: "puzzle-upload-btn reg-cta", text: t("Try again") });
+        again.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;";
+        again.addEventListener("click", submitInviteLink);
+        kids.push(again);
+      } else {
+        if (!regBusy && !inviteAutoTried) { inviteAutoTried = true; setTimeout(submitInviteLink, 0); }
+        var wait = h("button", { type: "button", class: "puzzle-upload-btn reg-cta invite-send-big", text: t("Getting your link ready…") });
+        wait.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:18px 16px;font-size:1.15rem;font-weight:800;background:var(--surface-2);color:var(--ink);border:1px solid var(--line);";
+        kids.push(wait);
       }
-    }
-    kids.push(stepHead(chosen ? 3 : 2, t("Send the invite from Nearune")));
-    if (chosen) kids.push(inviteLangRow());
-    var ownIn = null;
-    if (chosen) {
-      ownIn = h("input", { type: "text", class: "cream-field", maxlength: "140", placeholder: t("Add a line in your own words, or their email (optional)") });
-      ownIn.value = myInviteLine(); ownIn.className = "inv-ans-ta cream-field";
+    } else {
+      // Send comes first so it's on the first screen of a small phone (375x667); the
+      // message and the optional personal line sit right under the send buttons.
+      var ownIn = h("input", { type: "text", class: "inv-ans-ta cream-field", maxlength: "140", placeholder: t("Add a line in your own words, or their email (optional)") });
+      ownIn.value = myInviteLine();
       ownIn.style.cssText = "width:100%;box-sizing:border-box;margin-top:10px;padding:12px 14px;border:1px solid #D9B99B;border-radius:14px;background:#F6E6D6;color:#1F1A17;font:inherit;font-size:1rem;";
-      ownIn.addEventListener("input", function () { try { localStorage.setItem(myInviteLineKey(), ownIn.value.slice(0, 140)); } catch (e) {} });
-      kids.push(ownIn);
-      kids.push(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin:4px 0 0;font-size:0.82rem;", text: t("Like \"It's me! Try this with me.\" Your own words show it's really you.") }));
-    }
-    var dsStep = chosen && lastInviteUrl ? directSendRow(lastInviteUrl) : null;
-    if (dsStep) kids.push(dsStep);
-    var emStep = chosen && lastInviteUrl ? emailInviteBlock() : null;
-    main.style.marginTop = "10px";
-    // An email address typed in the line above (Mark, Dec 2): people expect
-    // the invite to go to that address, so offer to email it instead of
-    // opening the share sheet.
-    var emailOf = function (v) { var m = String(v || "").match(/[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[a-z]{2,}/i); return m ? m[0] : ""; };
-    var emailBtn = null;
-    if (chosen && lastInviteUrl && ownIn) {
-      emailBtn = h("button", { type: "button", class: "puzzle-upload-btn reg-cta" });
-      emailBtn.style.cssText = "width:100%;margin-top:10px;";
+      // The message as it will go out; it follows the line typed in ownIn.
+      var preview = inviteMessagePreview();
+      var main = bigSendButton(t("Send invite"));
+      var opts = sendOptionsRow();
+      // An email address typed in the line above (Mark, Dec 2): people expect the
+      // invite to go to that address, so offer to email it instead.
+      var emailOf = function (v) { var m = String(v || "").match(/[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[a-z]{2,}/i); return m ? m[0] : ""; };
+      var emailBtn = h("button", { type: "button", class: "puzzle-upload-btn reg-cta" });
+      emailBtn.style.cssText = "width:100%;margin-top:12px;padding:18px 16px;font-size:1.1rem;font-weight:800;";
       var syncEmail = function () {
         var em = emailOf(ownIn.value);
-        emailBtn.textContent = inviteEmailBusy ? t("Sending…") : t("Email it to ") + em;
+        emailBtn.textContent = inviteEmailBusy ? t("Sending…") : "✉️ " + t("Email it to ") + em;
         emailBtn.style.display = em ? "" : "none";
-        main.style.display = em ? "none" : "";
-        if (copy) copy.style.display = em ? "none" : "";
+        main.style.display = em ? "none" : "block";
+        opts.style.display = em ? "none" : "";
+        preview.style.display = em ? "none" : "";
       };
-      ownIn.addEventListener("input", function () { inviteEmailMsg = ""; syncEmail(); });
+      ownIn.addEventListener("input", function () {
+        try { localStorage.setItem(myInviteLineKey(), ownIn.value.slice(0, 140)); } catch (e) {}
+        inviteEmailMsg = "";
+        preview.textContent = inviteMessage(lastInviteUrl);
+        syncEmail();
+      });
+      // The WhatsApp/text links carry the message as it was when drawn: redraw them
+      // once typing stops so they carry the new line too.
+      ownIn.addEventListener("change", function () { renderApp(); });
       emailBtn.addEventListener("click", function () {
         var em = emailOf(ownIn.value);
         if (!em || inviteEmailBusy) return;
@@ -5775,16 +5822,31 @@ const RAW = String.raw`<!doctype html>
           })
           .catch(function () { inviteEmailBusy = false; inviteEmailMsg = t("Couldn't send the email. Try sending the link another way."); renderApp(); });
       });
+      kids.push(main);
+      kids.push(opts);
+      var emStep = emailInviteBlock();
+      if (emStep) kids.push(emStep);
+      kids.push(h("div", { class: "reg-label", style: "margin-top:16px;text-align:center;", text: t("Your message") }));
+      kids.push(inviteLangRow());
+      kids.push(ownIn);
+      kids.push(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin:4px 0 0;font-size:0.82rem;", text: t("Like \"It's me! Try this with me.\" Your own words show it's really you.") }));
+      // An email typed in the line: "Email it to ..." shows right here, where they typed it.
+      if (inviteEmailMsg) kids.push(h("p", { style: "font-weight:700;margin-top:10px;text-align:center;", text: inviteEmailMsg }));
+      kids.push(emailBtn);
+      kids.push(preview);
       syncEmail();
     }
-    if (inviteEmailMsg) kids.push(h("p", { style: "font-weight:700;margin-top:10px;text-align:center;", text: inviteEmailMsg }));
-    if (emailBtn) kids.push(emailBtn);
-    kids.push(main);
-    if (copy) kids.push(copy);
-    if (emStep) kids.push(emStep);
-    kids.push(stepHead(chosen ? 4 : 3, t("Let them know your invite is coming")));
+    kids.push(stepHead(3, t("Let them know your invite is coming")));
     kids.push(h("p", { class: "puzzle-guess-note", style: "text-align:center;margin:4px 0 0;", text: t("Text or call them so they watch for your invite.") }));
-    kids.push(stepHead(chosen ? 5 : 4, t("Greet your new Nearune partner when they join")));
+    // Optional: answer today's question for them. Once answered, the message says
+    // "I answered today's question for you", a real reason to open it.
+    if (chosen && todaysQuestionText()) {
+      kids.push(stepHead(4, t("Optional: answer today's question for them")));
+      var ab = inviteAnswerBlock();
+      if (ab) kids.push(ab);
+      if (!iAnsweredToday()) funnelPing("invite_answer_step");
+    }
+    kids.push(makeFriendLink(false));
     return h("div", { class: "picker-overlay", style: "z-index:50;" }, [h("div", { class: "picker-card" }, kids)]);
   }
 
@@ -6780,11 +6842,22 @@ const RAW = String.raw`<!doctype html>
     var ok = h("button", { class: "puzzle-upload-btn", type: "button", text: t("OK") });
     ok.style.marginTop = "10px";
     ok.addEventListener("click", function () { try { localStorage.setItem(key, "1"); } catch (e) {} renderApp(); });
-    return h("div", { class: "card", style: "border:2px solid var(--accent);" }, [
+    var kids = [
       h("p", { class: "question", style: "margin:0 0 6px;", text: t(n.title || "") }),
-      h("p", { class: "reg-sub", style: "margin:0;", text: t(n.body || "") }),
-      ok
-    ]);
+      h("p", { class: "reg-sub", style: "margin:0;", text: t(n.body || "") })
+    ];
+    // Invite alerts ask them to send the invite again (Dec 12): the note says so, so
+    // it gets the button too, while the room is still waiting on its second person.
+    var other = viewerKey === "mark" ? "nikita" : "mark";
+    if (/^alert-(invite|resend)/.test(String(n.id)) && state.origin !== "friend" && isConfirmedKey(viewerKey) && !(state.people && state.people[other] && state.people[other].confirmed)) {
+      var go = h("button", { class: "puzzle-upload-btn reg-cta", type: "button", text: "📨 " + t("Send my invite") });
+      go.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:10px;";
+      go.addEventListener("click", function () { try { localStorage.setItem(key, "1"); } catch (e) {} resendOpen = true; resendDone = ""; renderApp(); });
+      kids.push(go);
+      ok.className = "switch-link"; ok.textContent = t("Not now"); ok.style.cssText = "display:block;margin:10px auto 0;font-size:0.9rem;";
+    }
+    kids.push(ok);
+    return h("div", { class: "card", style: "border:2px solid var(--accent);" }, kids);
   }
 
   // A registered person shows their real name ("I'm Dan"). The legacy room

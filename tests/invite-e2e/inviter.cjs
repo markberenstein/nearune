@@ -7,8 +7,8 @@ async function makeInvite(b, BASE, dev='iPhone 13', opts={}) {
   await p.click('text=Continue'); await p.waitForSelector('text=Invite someone to your room', {timeout:30000});
   await p.click('text=Invite someone you know'); await p.waitForTimeout(600);
   await p.click('.picker-overlay button.reg-chip:has-text("Friend")'); await p.waitForTimeout(800);
-  if (opts.answer !== false) { await p.fill('.picker-overlay textarea', 'Inviter answer'); await p.click('.picker-overlay button:has-text("Save my answer")'); }
-  else await p.click('.picker-overlay button:has-text("Skip, just send the invite")');
+  // Answering first is optional (Dec 12): Send is on the card either way.
+  if (opts.answer !== false) { await p.fill('.picker-overlay textarea', 'Inviter answer'); await p.click('.picker-overlay button:has-text("Save my answer")'); await p.waitForTimeout(800); }
   await p.waitForSelector('.picker-overlay a:has-text("WhatsApp")', {timeout:15000});
   const href = await p.$eval('.picker-overlay a:has-text("WhatsApp")', e => e.href);
   const message = decodeURIComponent(href.split('text=')[1]);

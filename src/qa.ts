@@ -129,6 +129,13 @@ export async function runQa(): Promise<Report> {
       }
     }
     tokenItems.push({ label: "inline hardcoded colors", ok: true, note: seen.size + " pairs checked" });
+    // The city note on the sign-up form ("Several places have that name"), set from
+    // script (Dec 12: #f0605a was 3.2:1 on the cream form).
+    for (const [fg, bg, where] of [["#B3361F", "#FBF3EC", "light"], ["#FFB4A8", "#14171F", "dark"], ["#FFB4A8", "#0B1230", "sky"]]) {
+      contrast++;
+      const r = ratio(fg, bg);
+      if (r < 4.5) failures.push("contrast city note (" + where + ") " + fg + " on " + bg + ": " + r.toFixed(1) + ":1 (needs 4.5:1)");
+    }
     const ph = html2.match(/\.cream-field::placeholder[^{]*\{[^}]*color:\s*(#[0-9a-fA-F]{6})/);
     contrast++;
     if (!ph) failures.push("contrast cream field placeholder: no .cream-field::placeholder color");

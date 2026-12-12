@@ -60,9 +60,15 @@ async function audit(p,label){ await p.waitForTimeout(700); const r=await p.eval
     // share sheet fails -> Didn't send it card
     await p.evaluate(()=>{Object.defineProperty(navigator,'share',{configurable:true,value:()=>Promise.reject(new DOMException('x','AbortError'))});});
     await p.waitForTimeout(7000); await audit(p,dn+' 07 invite card send (share sheet phone)');
-    const btn=p.locator('.picker-overlay button:has-text("More ways to send"), .picker-overlay button:has-text("Send it to them")').first();
-    if(await btn.count()){ await btn.click().catch(()=>{}); await p.waitForTimeout(1200); await audit(p,dn+' 08 didnt send it card'); const x=p.locator('button:has-text("Not now"), button:has-text("Maybe later")').first(); if(await x.count()) await x.click().catch(()=>{}); await p.waitForTimeout(1500);} else { console.log('    no share button found'); findings.push(dn+' 08 | missing | no share-sheet button on invite card'); }
-    const cp=p.locator('.picker-overlay button:has-text("Copy message and link")').first(); if(await cp.count()){ await cp.click().catch(()=>{}); await p.waitForTimeout(2500); await audit(p,dn+' 09 after copy'); }
+    // Dec 12: one big Send invite button (class invite-send-big) on the full-screen card.
+    const btn=p.locator('.picker-overlay button.invite-send-big').last();
+    if(await btn.count()){ await btn.click().catch(()=>{}); await p.waitForTimeout(1200); await audit(p,dn+' 08 didnt send it card');
+      const hasLater=await p.locator('.picker-overlay button.invite-later').count(), hasCopy=await p.locator('.picker-overlay button.invite-copy').count(); console.log(((hasLater&&hasCopy)?'CLEAN  ':'ISSUES ')+dn+' 08a didnt-send-it card has Copy link and Send it later'); if(!(hasLater&&hasCopy)) findings.push(dn+' 08a | missing | Copy link or Send it later missing on the didnt-send-it card');
+      const x=p.locator('button:has-text("Not now"), button:has-text("Maybe later")').first(); if(await x.count()) await x.click().catch(()=>{}); await p.waitForTimeout(1500);
+      // "Not now" goes to the room (Dec 12: the full-screen step used to come straight back).
+      const still=await p.locator('.picker-overlay').count(); console.log((still?'ISSUES ':'CLEAN  ')+dn+' 08b not now lands in the room'); if(still) findings.push(dn+' 08b | trap | full-screen invite step came back after Not now'); await audit(p,dn+' 08c room after send later');
+    } else { console.log('    no share button found'); findings.push(dn+' 08 | missing | no big Send invite button on invite card'); }
+    const cp=p.locator('button:has-text("Copy link")').first(); if(await cp.count()){ await cp.click().catch(()=>{}); await p.waitForTimeout(2500); await audit(p,dn+' 09 after copy'); }
     const x2=p.locator('button:has-text("Not now"), button:has-text("Maybe later")').first(); if(await x2.count()) await x2.click().catch(()=>{});
     await p.reload(); await p.waitForTimeout(4000); await audit(p,dn+' 10 room after sending (not opened yet)');
     await p.goto(BASE+'/home'); await p.waitForTimeout(2500); await audit(p,dn+' 11 home rooms');

@@ -111,6 +111,18 @@ something here changes, update this file in the same commit.
 - **Reminders to inviters:** `inviteSweep` (1 hour, days 1 and 2, then 12 hours before the
   link expires). Links last 5 days (`INVITE_TTL_MS`; was 3 until Dec 10). Invited
   friends can't be contacted directly; Nearune keeps no contact details for them.
+- **Invite screen after sign-up** (Dec 12, `sendInviteStep` in `src/page.ts`): the link is made as
+  soon as the room exists (before "who is it for"). Then: who it's for, one big "📨 Send invite"
+  button (`invite-send-big`: share sheet with the written message; copies where there is no share
+  sheet), the message shown above it, then WhatsApp, text, Copy link and Email invite, then
+  "let them know it's coming", then an optional "answer today's question" (it no longer hides
+  Send), then "No one in mind? Make a friend instead". The room's invite card uses the same big
+  button and always offers Make a friend. Link-only asks (`via=link`) have their own limit,
+  120 an hour per address; email and Instagram invites keep 10.
+- **Share sheet closed without sending:** the "Didn't send it?" card has WhatsApp, text, Copy link
+  (`invite-copy`), Email, and "⏰ Remind me tonight/tomorrow" (or "Send it later" without
+  notifications, `invite-later`). Later or "Not now" closes the full-screen step for the rest of
+  that visit (sessionStorage), so they land in the room. It used to come straight back.
 - **After Send:** the room's invite card says "Not opened yet. Send it again?" with the link and
   every way to send, then "Opened, but not joined yet" once a person opens it (`step=seen`, kept as
   `pendingInvite.openedAt`). Each Send tap logs `[invite-share] result=completed|cancelled|opened|copied|failed`;
@@ -123,13 +135,19 @@ something here changes, update this file in the same commit.
 
 - `BLOCKED_COUNTRIES`: comma list of country codes blocked at sign-up and join.
   Without the variable the default is `BT,IR,KP`.
-- `INVITE_EASIER`: the one-time "your invite just got easier" push. `dry` logs who
-  would get it; `send` sends it (once per room, 9 AM to 9 PM local time). It ends by
-  itself after Dec 11, 2026. Set to `send` on Dec 8.
+- `INVITE_EASIER`: the one-time "your invite just got easier" push. Ended by itself at
+  Dec 12, 2026 00:00 PT; the code does nothing now. Unset the variable.
+- `INVITE_STUCK` + `INVITE_STUCK_ROOMS`: the one-time Dec 10 "We're sorry, that was our mistake"
+  push, only to the rooms named in `INVITE_STUCK_ROOMS` (comma list), whose friend reached the store
+  but never landed in the room. `dry` logs; `send` sends, once per room, 9 AM to 9 PM local time,
+  while the friend still hasn't joined (also when the link has expired). Ends by itself after
+  Dec 12, 2026; unset both then.
 - `INVITE_SORRY`: the one-time Dec 11 'Sorry about the invite trouble' alert (wording approved by
-  Mark) to every room still waiting on its second person: a note at the top of the room plus a
-  push, once per room, 9 AM to 9 PM local time, for 48 hours. `dry` logs the list; `send` sends.
-  Unset it after Dec 13, 2026.
+  Mark) to every room still waiting on its second person: a note at the top of the room (with a
+  "Send my invite" button) plus a push in the person's language, once per room, 9 AM to 9 PM local
+  time, for 48 hours. `dry` logs the list; `send` sends. A room never gets both apology pushes within
+  20 hours (`inviteSorryPushAt` / `inviteStuckSent`). The `?resend=1` card it opens says "Your invite
+  hasn't gone out yet" when the invite never went out. Unset it after Dec 13, 2026.
 - `ALBA_SONG_ROOMS`: rooms that get the Alba "song for today" card (`all` since Dec 10). Card is on
   the Local Feel tab in two-person rooms, inside "See what's happening in your city" in solo rooms.
   The line under the song mentions the person's city, holiday, trip and who they share the room with
@@ -158,8 +176,7 @@ something here changes, update this file in the same commit.
   /g/ manifest change.
 - **Iraq:** Mark asked to unblock it on Dec 8, which means removing `IQ` from
   `BLOCKED_COUNTRIES` in Railway. Confirm it's done.
-- **Invite-easier push:** the rest go out on their morning of Dec 9. Afterwards, unset
-  `INVITE_EASIER`.
+- **Invite-easier push:** ended Dec 12. Unset `INVITE_EASIER` in Railway.
 - **Next Android build idea:** read the room from Google Play's install referrer
   (`utm_content=<room>.<token>` is already on the Play links), so installs land in the
   room even after a network change.

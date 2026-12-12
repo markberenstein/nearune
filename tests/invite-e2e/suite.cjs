@@ -338,11 +338,13 @@ async function store(p) { await p.route(/apps\.apple\.com|play\.google\.com|itun
     for (const [err, want] of [['AbortError', 'cancelled'], ['NotAllowedError', 'failed']]) {
       await p.evaluate((n) => { Object.defineProperty(navigator, 'share', { configurable: true, value: () => Promise.reject(new DOMException('x', n)) }); }, err);
       await p.waitForTimeout(7000); // the page redraws on its next poll
-      await p.click('.picker-overlay button:has-text("More ways to send"), .picker-overlay button:has-text("Send it to them")').catch(() => {}); await p.waitForTimeout(1000);
+      // The big Send invite button: on the full-screen card the first time, then (after
+      // "Not now" goes to the room) on the room's invite card. The last one is on top.
+      await p.locator('button.invite-send-big').last().click().catch(() => {}); await p.waitForTimeout(1000);
       rec('Send, share screen ' + want + ': reported, and the inviter is told it was not sent', shares.includes(want) && /Didn't send it/.test(await p.innerText('body')), shares.join(','));
       await later();
     }
-    await p.click('.picker-overlay button:has-text("Copy message and link")').catch(() => {}); await p.waitForTimeout(2500); await later();
+    await p.locator('button:has-text("Copy link")').first().click().catch(() => {}); await p.waitForTimeout(2500); await later();
     const body = async () => { await p.reload(); await p.waitForTimeout(4000); await later(); return p.innerText('body'); };
     const t1 = await body();
     rec('After sending: says Not opened yet, with every way to send and the link', shares.includes('copied') && ['Not opened yet', 'WhatsApp', 'text message', 'Email invite', 'Copy link', '/j/' + invO.room + '/'].every(x => t1.includes(x)), shares.join(',') + ' ' + t1.slice(0, 200).replace(/\s+/g, ' '));
@@ -353,6 +355,51 @@ async function store(p) { await p.route(/apps\.apple\.com|play\.google\.com|itun
     const t2 = await body();
     rec('Friend opens it: the room page says Opened, but not joined yet', t2.includes('Opened, but not joined yet') && !t2.includes('Not opened yet'));
     rec('After Send: no script errors', p.errors.length === 0, p.errors.join(' | '));
+  }
+
+  // 16. The invite screen right after sign-up (Dec 12): one big Send invite button with
+  // the link already made, the written message, WhatsApp first, Make a friend; the
+  // "Didn't send it?" card has Copy link and Send it later, and later lands in the room.
+  {
+    const p = await page(b, 'iPhone 13', { ip: NET + '16.1', ua: IPHONE_UA });
+    const links = []; p.on('request', r => { if (r.url().includes('/api/invite') && /"via":"link"/.test(r.postData() || '')) links.push(Date.now()); });
+    await p.goto(BASE + '/new'); await p.click('text=Create room');
+    await p.fill('input[placeholder="What your friend calls you"]', 'Inviter');
+    await p.fill('input[placeholder^="City"]', 'San Mateo, CA');
+    await p.click('text=Continue'); await p.waitForSelector('text=Invite someone to your room', { timeout: 30000 });
+    await p.waitForTimeout(1500);
+    rec('Sign-up: the invite link is made before "who is it for" is picked', links.length >= 1, links.length + ' link requests');
+    await p.click('text=Invite someone you know'); await p.waitForTimeout(600);
+    const pre = await p.innerText('.picker-overlay').catch(() => '');
+    rec('Invite screen: Make a friend is offered before choosing who', /Make a friend instead/.test(pre));
+    await p.click('.picker-overlay button.reg-chip:has-text("Friend")'); await p.waitForTimeout(1200);
+    const big = p.locator('.picker-overlay button.invite-send-big');
+    const bigText = await big.innerText().catch(() => '');
+    rec('Invite screen: one big Send button, ready at once, without answering first', (await big.count()) === 1 && !/Getting your link/.test(bigText), bigText);
+    const order = await p.evaluate(() => { const o = document.querySelector('.picker-overlay'); const els = [...o.querySelectorAll('button.invite-send-big, a, button.invite-copy')].map(e => e.className.includes('invite-send-big') ? 'send' : e.className.includes('invite-copy') ? 'copy' : /WhatsApp/.test(e.textContent) ? 'whatsapp' : /text message/.test(e.textContent) ? 'text' : 'other'); return els.filter(x => x !== 'other').join(','); });
+    rec('Invite screen: Send first, then WhatsApp, text, Copy link', order === 'send,whatsapp,text,copy', order);
+    const msg = await p.locator('.picker-overlay div').filter({ hasText: 'Get Nearune and it opens right into our spot' }).last().innerText().catch(() => '');
+    rec('Invite screen: shows the written message with both store links', /\/a\//.test(msg) && /\/g\//.test(msg), msg.slice(0, 120).replace(/\s+/g, ' '));
+    rec('Invite screen: Make a friend is offered after choosing who', /Make a friend instead/.test(await p.innerText('.picker-overlay')));
+    await p.evaluate(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: () => Promise.reject(new DOMException('x', 'AbortError')) }); });
+    await p.waitForTimeout(7000);
+    await p.locator('.picker-overlay button.invite-send-big').last().click().catch(() => {}); await p.waitForTimeout(1000);
+    const c = await p.innerText('.picker-overlay').catch(() => '');
+    rec('Share screen closed: card offers Copy link and Send it later', /Didn't send it/.test(c) && (await p.locator('.picker-overlay button.invite-copy').count()) === 1 && (await p.locator('.picker-overlay button.invite-later').count()) === 1, c.slice(0, 160).replace(/\s+/g, ' '));
+    await p.locator('button:has-text("Not now")').first().click().catch(() => {}); await p.waitForTimeout(1500);
+    await p.waitForTimeout(6000); // through a redraw
+    const room = await p.innerText('body');
+    rec('Not now / later: lands in the room, the full-screen step does not come back', (await p.locator('.picker-overlay').count()) === 0 && (await p.locator('.card button.invite-send-big').count()) === 1 && /Make a friend instead/.test(room));
+    // Room never sent: a ?resend=1 link (the Dec 11 sorry alert) says "hasn't gone out yet", no "did you see my invite".
+    const rid = p.url().match(/\/r\/([a-z0-9]+)/)[1];
+    await p.goto(BASE + '/r/' + rid + '/?resend=1'); await p.waitForTimeout(4000);
+    const rs = await p.innerText('.picker-overlay').catch(() => '');
+    rec('Never sent + resend link: "Your invite hasn\'t gone out yet", no follow-up line', /hasn't gone out yet/.test(rs) && !/Did you see my Nearune invite/.test(rs), rs.slice(0, 160).replace(/\s+/g, ' '));
+    rec('Invite screen: no script errors', p.errors.length === 0, p.errors.join(' | '));
+    // Asking for the link again (every page load does) is not stopped by the 10-an-hour email limit.
+    const statuses = [];
+    for (let i = 0; i < 14; i++) statuses.push((await fetch(BASE + '/r/' + rid + '/api/invite', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': NET + '16.1' }, body: JSON.stringify({ who: 'mark', via: 'link' }) })).status);
+    rec('Link asked for 14 times in an hour from one address: all answered', statuses.every(s => s === 200), statuses.join(','));
   }
 
   await b.close();

@@ -4566,8 +4566,9 @@ setInterval(numberRooms, 60 * 60 * 1000);
 // Make a friend matches and test/reviewer rooms don't count.
 const INVITE_GOAL = 12;
 // speedydaisy24: Google Play reviewer. speedyiris23, dandypebble86: Mark's own test invites (Dec 2-3).
+// tester1, cosmicyarrow60, mossyraven11, tidydune93: Mark's own test rooms (see CLAUDE.md).
 // Dec 4: goldenbadger81, mellowdaisy12, silverfern44 and merryzebra26 were the live invite-flow checks (mellowdaisy12 and merryzebra26 have test friends who joined).
-const NOT_REAL_ROOMS = new Set<string>(["speedydaisy24", "speedyiris23", "dandypebble86", "goldenbadger81", "mellowdaisy12", "silverfern44", "merryzebra26"]);
+const NOT_REAL_ROOMS = new Set<string>(["speedydaisy24", "speedyiris23", "dandypebble86", "goldenbadger81", "mellowdaisy12", "silverfern44", "merryzebra26", "tester1", "cosmicyarrow60", "mossyraven11", "tidydune93"]);
 const INVITE_GOAL_SINCE = Date.parse("2026-11-27T03:56:00Z");
 async function inviteJoinCount(): Promise<number> {
   let n = 0;
@@ -4577,7 +4578,8 @@ async function inviteJoinCount(): Promise<number> {
     if (!st || st.origin === "friend" || !st.createdAt || Date.parse(st.createdAt) < INVITE_GOAL_SINCE) continue;
     const ps = (["mark", "nikita"] as const).map((k) => st.people && st.people[k]).filter((p: any) => p && p.confirmed);
     if (ps.length < 2) continue;
-    if (ps.some((p: any) => /^(test|reviewer)\b/i.test(String(p.name || "").trim()))) continue;
+    // Any name starting with "test" (Test, Tester2, Test68, tester...) is one of Mark's checks.
+    if (ps.some((p: any) => /^(test|reviewer\b)/i.test(String(p.name || "").trim()))) continue;
     // Not real people: speedydaisy24 is Google Play's app reviewer ("Alex",
     // Mountain View), who joined their own invite on the same phone.
     if (NOT_REAL_ROOMS.has(id)) continue;

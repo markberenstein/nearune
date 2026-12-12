@@ -36,6 +36,10 @@ export type AdminRoomSummary = {
   // person finished sign-up; null with bothJoined = joined before join times
   // were recorded (Nov 22, 2026).
   invite?: { sentAt: string | null; acceptedAt: string | null; bothJoined: boolean; via?: string | null; reach?: string | null };
+  // ISO time each person in the room finished sign-up: the same moment the
+  // app sends the funnel's "signed_up" (register or accept invite). Used by
+  // Analytics' "Sign-up activity per hour".
+  signups?: string[];
 };
 
 // "2 h 5 min", "3 days 4 h", "12 min".

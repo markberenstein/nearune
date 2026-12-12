@@ -55,6 +55,75 @@ function activityChart(rep: FunnelReport): string {
   return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="People using Nearune each day">${grid}<line x1="${padL}" x2="${W - padR}" y1="${y(0)}" y2="${y(0)}" class="base"/>${bars}</svg>`;
 }
 
+// Sign-up activity per hour: new sign-ups (the funnel's "signed_up" moment,
+// read from each room's saved sign-up times) in each of the last 24 hours,
+// Pacific time, newest hour = the current, unfinished one. Test rooms (anyone
+// named Test or Reviewer) are left out, like the rest of the admin.
+const HOUR_MS = 3600000;
+const isTestRoom = (r: AdminRoomSummary) => r.people.some((p) => /^(test|reviewer)\b/i.test(String(p.name || "").trim()));
+function pacificHour(ms: number): string {
+  return new Date(ms).toLocaleString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric" });
+}
+function pacificDayHour(ms: number): string {
+  return new Date(ms).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric" });
+}
+export function signupHours(rooms: AdminRoomSummary[], now = Date.now()): { start: number; count: number }[] {
+  // Pacific offsets are whole hours, so UTC hour boundaries are Pacific ones.
+  const first = Math.floor(now / HOUR_MS) * HOUR_MS - 23 * HOUR_MS;
+  const hours = Array.from({ length: 24 }, (_, i) => ({ start: first + i * HOUR_MS, count: 0 }));
+  for (const r of rooms) {
+    if (isTestRoom(r)) continue;
+    for (const iso of r.signups || []) {
+      const t = Date.parse(iso);
+      if (!isFinite(t) || t < first || t > now) continue;
+      hours[Math.floor((t - first) / HOUR_MS)]!.count++;
+    }
+  }
+  return hours;
+}
+function signupHoursHtml(rooms: AdminRoomSummary[]): string {
+  const now = Date.now();
+  const hours = signupHours(rooms, now);
+  const total = hours.reduce((a, h) => a + h.count, 0);
+  const W = 560, H = 230, padL = 30, padR = 8, padT = 10, padB = 26;
+  const max = Math.max(1, ...hours.map((h) => h.count));
+  const nice = max <= 4 ? 4 : max <= 10 ? 10 : Math.ceil(max / 5) * 5;
+  const iw = W - padL - padR, ih = H - padT - padB;
+  const bw = iw / hours.length;
+  const barW = Math.max(3, Math.min(22, bw - 6));
+  const y = (v: number) => padT + ih - (v / nice) * ih;
+  const grid = [0, nice / 2, nice]
+    .map((g) => `<line x1="${padL}" x2="${W - padR}" y1="${y(g)}" y2="${y(g)}" class="grid"/><text x="${padL - 6}" y="${y(g) + 4}" class="ax" text-anchor="end">${g}</text>`)
+    .join("");
+  const span = (h: { start: number }, i: number) => i === hours.length - 1 ? pacificDayHour(h.start) + " to now" : pacificDayHour(h.start) + " hour";
+  const bars = hours
+    .map((h, i) => {
+      const x = padL + i * bw + (bw - barW) / 2;
+      let out = "";
+      if (h.count > 0) {
+        const hgt = Math.max(2, y(0) - y(h.count));
+        out += `<rect x="${x}" y="${y(0) - hgt}" width="${barW}" height="${hgt}" rx="${Math.min(4, hgt / 2)}" class="b-ret"/>`;
+      }
+      out += `<rect x="${padL + i * bw}" y="${padT}" width="${bw}" height="${ih}" class="hit" data-tip="${esc(span(h, i) + " PT: " + h.count + " sign-up" + (h.count === 1 ? "" : "s"))}"/>`;
+      if (i % 3 === 0 || i === hours.length - 1) out += `<text x="${x + barW / 2}" y="${H - 8}" class="ax" text-anchor="middle">${i === hours.length - 1 ? "now" : esc(pacificHour(h.start))}</text>`;
+      return out;
+    })
+    .join("");
+  const chart = `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="New sign-ups in each of the last 24 hours, Pacific time">${grid}<line x1="${padL}" x2="${W - padR}" y1="${y(0)}" y2="${y(0)}" class="base"/>${bars}</svg>`;
+  // Table: newest hour first, as two 12-hour tables (side by side on a
+  // computer, one under the other on a phone).
+  const newest = hours.slice().reverse();
+  const row = (h: { start: number; count: number }, i: number) =>
+    `<tr><td>${i === 0 ? "Now (" + esc(pacificHour(h.start)) + ")" : esc(pacificDayHour(h.start))}</td><td class="${h.count ? "yes" : "no"}">${h.count || "—"}</td></tr>`;
+  const table = (part: { start: number; count: number }[], off: number) =>
+    `<table class="hrtbl"><thead><tr><th>Hour (PT)</th><th>Sign-ups</th></tr></thead><tbody>${part.map((h, i) => row(h, i + off)).join("")}</tbody></table>`;
+  return `<div class="hrtotal"><b>${total}</b><span>new sign-up${total === 1 ? "" : "s"} in the last 24 hours &middot; ${esc(pacificDayHour(hours[0]!.start))} PT to now</span></div>
+    <div class="grid2 hrgrid">
+      <div>${chart}</div>
+      <div class="hrtbls">${table(newest.slice(0, 12), 0)}${table(newest.slice(12), 12)}</div>
+    </div>`;
+}
+
 const EVERYONE_GROUPS = new Set(["Using Nearune", "Features"]);
 function stepsTable(rep: FunnelReport, everyone = false): string {
   let lastGroup = "";
@@ -225,6 +294,15 @@ ${ADMIN_HEAD}
   .yes { font-weight:600; }
   .no { color:var(--ink-soft); }
   .note { color:var(--ink-soft); font-size:0.78rem; margin-top:10px; }
+  .hrtotal { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin:0 0 12px; }
+  .hrtotal b { font-size:1.9rem; font-weight:800; font-variant-numeric:tabular-nums; }
+  .hrtotal span { color:var(--ink-soft); font-size:0.85rem; }
+  .hrgrid { align-items:start; grid-template-columns:1.4fr 1fr; }
+  @media (max-width: 820px) { .hrgrid { grid-template-columns:1fr; } }
+  .hrtbls { display:grid; grid-template-columns:1fr 1fr; gap:0 18px; }
+  @media (max-width: 520px) { .hrtbls { grid-template-columns:1fr; } .hrgrid .chart .ax { font-size:17px; } }
+  table.hrtbl td, table.hrtbl th { padding:4px 8px; white-space:nowrap; }
+  table.hrtbl td:nth-child(2), table.hrtbl th:nth-child(2) { text-align:right; font-variant-numeric:tabular-nums; }
 ${ADMIN_THEME_CSS}
 </style>
 </head>
@@ -245,6 +323,12 @@ ${ADMIN_THEME_CSS}
     ${activityChart(rep)}
     <p class="note">Hover a day for details, including minutes on screen. Shows up to the last 30 days.</p>
   </div>` : ""}
+
+  <div class="card">
+    <h2>Sign-up activity per hour</h2>
+    <p class="hint">People who finished sign-up (started a room or joined from an invite), each hour of the last 24 hours in Pacific time. Test rooms (anyone named Test or Reviewer) are left out.</p>
+    ${signupHoursHtml(rooms)}
+  </div>
 
   ${rep ? `<div class="grid2">
     <div class="card">

@@ -164,6 +164,17 @@ async function summarizeRoom(id: string): Promise<AdminRoomSummary> {
       const reach = fn.reach_yes ? "yes" : fn.reach_unsure ? "unsure" : fn.reach_notsent ? "notsent" : null;
       return { sentAt: sentTimes[0] || null, acceptedAt: bothJoined && joins.length ? joins[joins.length - 1] : null, bothJoined, via, reach };
     })(),
+    // When each person finished sign-up. /api/register sets joinedAt;
+    // /api/accept-invite doesn't, but keeps the used link with who and when.
+    signups: (["mark", "nikita"] as PersonKey[]).map((k) => {
+      const p: any = state.people?.[k];
+      if (!p || !p.confirmed) return "";
+      if (typeof p.joinedAt === "string" && isFinite(Date.parse(p.joinedAt))) return p.joinedAt;
+      const used = Object.values((state as any).usedInvites || {})
+        .filter((u: any) => u && u.who === k && typeof u.at === "string" && isFinite(Date.parse(u.at)))
+        .map((u: any) => u.at as string).sort();
+      return used[0] || "";
+    }).filter(Boolean),
     remindable: (["mark", "nikita"] as PersonKey[])
       .filter((k) => state.people?.[k] && state.people[k]!.emailVerified === false && !!state.pendingConfirm?.[k]?.email)
       .map((k) => ({ who: k, name: state.people![k]!.name, reminders: state.pendingConfirm![k]!.reminders || 0, remindedAt: state.pendingConfirm![k]!.remindedAt || null })),

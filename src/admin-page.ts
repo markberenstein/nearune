@@ -35,12 +35,23 @@ export type AdminRoomSummary = {
   // out (link shared or copied, or emailed). acceptedAt = when the invited
   // person finished sign-up; null with bothJoined = joined before join times
   // were recorded (Nov 22, 2026).
-  invite?: { sentAt: string | null; acceptedAt: string | null; bothJoined: boolean; via?: string | null; reach?: string | null };
+  invite?: { sentAt: string | null; acceptedAt: string | null; bothJoined: boolean; via?: string | null; reach?: string | null; notSent?: boolean };
   // ISO time each person in the room finished sign-up: the same moment the
   // app sends the funnel's "signed_up" (register or accept invite). Used by
   // Analytics' "Sign-up activity per hour".
   signups?: string[];
 };
+
+// Waiting for their partner with the invite never sent, and the room is over
+// 7 days old (Mark, Dec 13: the "Select" shortcut for clearing these out).
+// Make a friend rooms, closed rooms and test names are never picked.
+function staleUnsent(r: AdminRoomSummary): boolean {
+  if (!r.roomId || r.friend || r.closed || !r.invite || !r.invite.notSent) return false;
+  if (r.people.filter((p) => p.confirmed).length !== 1) return false;
+  if (r.people.some((p) => /^test/i.test(String(p.name || "").trim()))) return false;
+  const t = r.createdAt ? Date.parse(r.createdAt) : NaN;
+  return isFinite(t) && Date.now() - t > 7 * 86400000;
+}
 
 // "2 h 5 min", "3 days 4 h", "12 min".
 export function adminDuration(ms: number): string {
@@ -243,7 +254,7 @@ export function buildAdminPage(rooms: AdminRoomSummary[], secret: string, notice
           </form>`).join("")
         : "";
       const pickBox = r.roomId
-        ? `<label class="pick"><input type="checkbox" class="pick-box" value="${adminEsc(r.roomId)}" data-no="${r.roomNo || ""}" data-both="${bothIn ? 1 : 0}"> Select</label>`
+        ? `<label class="pick"><input type="checkbox" class="pick-box" value="${adminEsc(r.roomId)}" data-no="${r.roomNo || ""}" data-both="${bothIn ? 1 : 0}"${staleUnsent(r) ? ' data-stale7="1"' : ""}> Select</label>`
         : "";
       const action = pickBox + remind + renameBtn + nhieBtn + locBtns + closeBtn + (r.roomId
         ? `<form method="POST" action="/delete-room?${secretQS}" onsubmit="return confirm('Delete room ${adminEsc(r.roomId)}? This permanently erases its answers, comments, and photos. This cannot be undone.');">
@@ -380,6 +391,7 @@ ${ADMIN_THEME_CSS}
     <div class="row">
       <span id="pick-count">0 selected</span>
       <button type="button" class="remind-btn" id="pick-go">Select these</button>
+      <button type="button" class="remind-btn" id="pick-stale">Select invite not sent, over 7 days</button>
       <button type="button" class="del-btn" id="pick-clear">Clear</button>
       <button type="submit" class="del-btn" id="bulk-del" disabled>Delete selected</button>
     </div>
@@ -511,6 +523,12 @@ ${ADMIN_THEME_CSS}
         if (missing.length) t += " Not found: " + missing.join(", ") + ".";
         if (both.length) t += " Both people are in: " + both.join(", ") + ". Untick them if you want to keep them.";
         msg.textContent = t;
+      });
+      document.getElementById("pick-stale").addEventListener("click", function () {
+        var n = 0;
+        for (var i = 0; i < boxes.length; i++) if (boxes[i].getAttribute("data-stale7") === "1" && !boxes[i].checked) { boxes[i].checked = true; n++; }
+        update();
+        msg.textContent = n ? "Selected " + n + " room" + (n === 1 ? "" : "s") + " waiting for their partner with the invite never sent, over 7 days old. Check the list, then tap Delete selected." : "No rooms waiting with the invite unsent for over 7 days.";
       });
       document.getElementById("pick-clear").addEventListener("click", function () {
         for (var i = 0; i < boxes.length; i++) boxes[i].checked = false;

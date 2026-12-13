@@ -162,7 +162,10 @@ async function summarizeRoom(id: string): Promise<AdminRoomSummary> {
       const bothJoined = conf.length === 2;
       const via = Object.keys(fn).filter((k) => k.startsWith("invite_via_")).map((k) => k.slice(11)).join(", ") || null;
       const reach = fn.reach_yes ? "yes" : fn.reach_unsure ? "unsure" : fn.reach_notsent ? "notsent" : null;
-      return { sentAt: sentTimes[0] || null, acceptedAt: bothJoined && joins.length ? joins[joins.length - 1] : null, bothJoined, via, reach };
+      // Never went out in any way (shared, share completed, emailed or copied),
+      // the same test as "Invite not sent yet" on the Overview card.
+      const notSent = !(fn.invite_shared || fn.invite_share_done || fn.invite_emailed || fn.invite_copied);
+      return { sentAt: sentTimes[0] || null, acceptedAt: bothJoined && joins.length ? joins[joins.length - 1] : null, bothJoined, via, reach, notSent };
     })(),
     // When each person finished sign-up. /api/register sets joinedAt;
     // /api/accept-invite doesn't, but keeps the used link with who and when.

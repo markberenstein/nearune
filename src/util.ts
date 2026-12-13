@@ -294,9 +294,10 @@ export function piecesForStreakLength(streakLen: number): number {
   return 1;
 }
 
-export const PUZZLE_TOTAL = 25;
+// 20 pieces, 5 across and 4 down (Mark, Dec 13: 25 was too many).
+export const PUZZLE_TOTAL = 20;
 // Make a friend rooms that became friends get a quicker 10-piece puzzle
-// (Mark, Nov 30); everyone else keeps 25.
+// (Mark, Nov 30); everyone else gets 20.
 export const PUZZLE_TOTAL_FRIEND = 10;
 export function puzzleTotal(state: State): number {
   return state && state.origin === "friend" ? PUZZLE_TOTAL_FRIEND : PUZZLE_TOTAL;

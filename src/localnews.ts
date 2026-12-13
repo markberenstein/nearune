@@ -608,6 +608,10 @@ export async function topLocalStory(location: string): Promise<LocalStory> {
       { query: '"' + country + '" (quirky OR unusual OR funny OR heartwarming OR adorable OR "first-ever") ' + SHORT_EXCLUDE + " when:14d", strict: false },
       { query: '"' + country + '" (festival OR celebrates OR unveils OR tradition OR wins OR award) ' + SHORT_EXCLUDE + " when:14d", strict: "any" },
       { query: '"' + country + '" ' + SHORT_EXCLUDE + " when:7d", strict: "any" },
+      // Mark, Dec 13: Ain Kercha, Algeria got 30 headlines a day from the steps
+      // above, nearly all politics and football, so Claude passed on every one.
+      // Culture, food and travel news is what's left that's light.
+      { query: '"' + country + '" (culture OR heritage OR cuisine OR food OR music OR museum OR tourism OR travel OR animals OR wildlife) ' + SHORT_EXCLUDE + " when:30d", strict: "any" },
     ];
     for (let ci = 0; ci < coTiers.length && !value; ci++) {
       const raw = await fetchCandidates(coTiers[ci].query);
@@ -636,7 +640,14 @@ export async function topLocalStory(location: string): Promise<LocalStory> {
     await saveNewsState();
   }
   const throttled = Date.now() - gnThrottledAt < 2 * 60 * 1000;
-  const good = lastGood.get(q);
+  // lastGood lives in memory, so a restart (any deploy) used to forget it and a
+  // hard place went blank (Mark, Dec 13: Ain Kercha had Dec 12's story, but not
+  // after the restart). Fall back to this place's saved pick from the last 3 days.
+  let good = lastGood.get(q);
+  if (!good) {
+    const days = [1, 2, 3].map((d) => new Date(Date.parse(todayKeyPT() + "T12:00:00Z") - d * 864e5).toISOString().slice(0, 10));
+    for (const d of days) { const p = dailyPick.get(d + "|" + q); if (p) { good = p; break; } }
+  }
   if (!value && good && storyFits(good, q) && !oldNearby(good)) {
     // Fresh search found nothing (or was throttled): keep showing the last good story.
     value = good;

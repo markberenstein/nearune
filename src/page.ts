@@ -1595,18 +1595,19 @@ const RAW = String.raw`<!doctype html>
   var DAY_MS = 86400000;
   var POLL_MS = 6000;
 
+  // 20 pieces, 5 across and 4 down (Mark, Dec 13: 25 was too many).
   var PUZZLE_COLS = 5;
-  var PUZZLE_ROWS = 5;
+  var PUZZLE_ROWS = 4;
   var PUZZLE_TOTAL = PUZZLE_COLS * PUZZLE_ROWS;
-  var PUZZLE_ORDER = [16, 12, 9, 19, 18, 6, 5, 10, 15, 21, 11, 17, 1, 14, 22, 13, 2, 23, 4, 24, 7, 8, 0, 3, 20];
+  var PUZZLE_ORDER = [12, 7, 11, 13, 6, 8, 16, 2, 17, 10, 14, 1, 18, 5, 9, 3, 15, 0, 19, 4];
   // Make a friend rooms that became friends: a quicker 10-piece puzzle, 5
   // across and 2 down (Mark, Nov 30). Set from the room each time it draws.
   function setPuzzleSize() {
     var small = !!(state && state.origin === "friend");
     PUZZLE_COLS = 5;
-    PUZZLE_ROWS = small ? 2 : 5;
+    PUZZLE_ROWS = small ? 2 : 4;
     PUZZLE_TOTAL = PUZZLE_COLS * PUZZLE_ROWS;
-    PUZZLE_ORDER = small ? [6, 3, 8, 1, 5, 9, 2, 7, 0, 4] : [16, 12, 9, 19, 18, 6, 5, 10, 15, 21, 11, 17, 1, 14, 22, 13, 2, 23, 4, 24, 7, 8, 0, 3, 20];
+    PUZZLE_ORDER = small ? [6, 3, 8, 1, 5, 9, 2, 7, 0, 4] : [12, 7, 11, 13, 6, 8, 16, 2, 17, 10, 14, 1, 18, 5, 9, 3, 15, 0, 19, 4];
   }
 
   // A room's day rolls over at 6:30am in whichever of its two people's home

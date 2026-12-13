@@ -128,6 +128,9 @@ export async function computeStats(full = true) {
   // Rooms by stage for the Overview tab (Mark, Dec 13): who is still waiting,
   // and how the two-person rooms came together. Closed rooms and Mark's test
   // rooms (any name starting with "test") are left out.
+  // One entry per counted room so each Rooms by stage line can open to its
+  // rooms (Mark, Dec 13): stage key, room number, created, names and cities.
+  const stageRooms: { k: string; n: number; c: string; p: string; la: string | null }[] = [];
   const stages = { waitingInviteNotSent: 0, waitingForJoiner: 0, waitingForMatch: 0, bothFriendMatch: 0, bothInvite: { friend: 0, family: 0, significant_other: 0, its_complicated: 0, not_chosen: 0 } as Record<string, number> };
   const dayAgo = Date.now() - 86400000;
   for (const id of ids) {
@@ -151,15 +154,16 @@ export async function computeStats(full = true) {
       if (!st?.closed && !isTest) {
         const inCount = sp.filter((p) => p.confirmed).length;
         const f = (st && st.funnel) || {};
+        const sr = (k: string) => stageRooms.push({ k, n: st?.roomNo || 0, c: st?.createdAt || "", p: sp.map((p) => String(p.name || "?").slice(0, 30) + (p.location ? " (" + String(p.location).slice(0, 40) + ")" : "")).join(" + "), la: Object.keys(st?.answers || {}).filter((d) => { const a = st.answers[d]; return a && (a.mark || a.nikita); }).sort().pop() || null });
         if (st?.origin === "friend") {
-          if (inCount >= 2) stages.bothFriendMatch++;
-          else if (st.friendWaiting) stages.waitingForMatch++;
+          if (inCount >= 2) { stages.bothFriendMatch++; sr("f"); }
+          else if (st.friendWaiting) { stages.waitingForMatch++; sr("m"); }
         } else if (inCount >= 2) {
           const rel = ["friend", "family", "significant_other", "its_complicated"].includes(st?.relationship) ? st.relationship : "not_chosen";
-          stages.bothInvite[rel]++;
+          stages.bothInvite[rel]++; sr("i_" + rel);
         } else if (inCount === 1) {
-          if (f.invite_share_done || f.invite_shared || f.invite_emailed || f.invite_copied) stages.waitingForJoiner++;
-          else stages.waitingInviteNotSent++;
+          if (f.invite_share_done || f.invite_shared || f.invite_emailed || f.invite_copied) { stages.waitingForJoiner++; sr("b"); }
+          else { stages.waitingInviteNotSent++; sr("a"); }
         }
       }
     } catch {}
@@ -232,7 +236,7 @@ export async function computeStats(full = true) {
     }
     return {
       at: new Date().toISOString(),
-      rooms, activeRooms: active, answeredRooms: answered, bothWeekRooms: bothWeek, people, roomList, stages, signups: { started: signupsStarted, finished: signupsFinished, abandoned, abandonedErrors, unfinished: unfinished.sort((a, b) => Date.parse(b.created) - Date.parse(a.created)) }, platform,
+      rooms, activeRooms: active, answeredRooms: answered, bothWeekRooms: bothWeek, people, roomList, stages, stageRooms, signups: { started: signupsStarted, finished: signupsFinished, abandoned, abandonedErrors, unfinished: unfinished.sort((a, b) => Date.parse(b.created) - Date.parse(a.created)) }, platform,
       cities: [...byCity.values()].sort((a, b) => b.n - a.n),
       qa: lastFull.qa,
       weatherkit: lastFull.weatherkit,
@@ -405,7 +409,7 @@ export async function computeStats(full = true) {
   const at = new Date().toISOString();
   lastFull = {
     at,
-    rooms, activeRooms: active, answeredRooms: answered, bothWeekRooms: bothWeek, people, roomList, stages, signups: { started: signupsStarted, finished: signupsFinished, abandoned, abandonedErrors, unfinished: unfinished.sort((a, b) => Date.parse(b.created) - Date.parse(a.created)) }, platform,
+    rooms, activeRooms: active, answeredRooms: answered, bothWeekRooms: bothWeek, people, roomList, stages, stageRooms, signups: { started: signupsStarted, finished: signupsFinished, abandoned, abandonedErrors, unfinished: unfinished.sort((a, b) => Date.parse(b.created) - Date.parse(a.created)) }, platform,
     cities: [...byCity.values()].sort((a, b) => b.n - a.n),
     qa,
     weatherkit: wk,

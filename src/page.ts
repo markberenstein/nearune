@@ -1582,12 +1582,18 @@ const RAW = String.raw`<!doctype html>
   // that was actually asked.
   var FRIEND_MATCH_POOL_START = "2026-11-13";
   var NEW_FRIEND_POOL_START = "2026-11-14";
+  var DIDNT_SAY_FRIEND_START = "2026-12-15";
   function questionPoolFor(key) {
     var rel = (state && state.relationship) || (fq && fq.rel) || "";
     if (state && state.origin === "friend" && (!key || key >= NEW_FRIEND_POOL_START)) return QUESTIONS_NEW_FRIEND;
     if (rel === "family") return QUESTIONS_FAMILY;
     if (rel === "friend") return QUESTIONS_FRIEND;
     if (!rel && state && state.origin === "friend" && (!key || key >= FRIEND_MATCH_POOL_START)) return QUESTIONS_FRIEND;
+    // Rooms where nobody picked a relationship ("Didn't say") get the friend
+    // questions from Dec 15 on (Mark, Dec 13), so nobody's current day changes,
+    // even where it's already Dec 14. The legacy main room (ROOM "") keeps the
+    // couples questions it has always had.
+    if (!rel && ROOM && key && key >= DIDNT_SAY_FRIEND_START) return QUESTIONS_FRIEND;
     return QUESTIONS_SIGNIFICANT_OTHER_V1;
   }
 

@@ -125,6 +125,10 @@ export async function computeStats(full = true) {
   // The unfinished rooms themselves (last 24 hours), newest first, so the
   // admin page can list them next to the real ones.
   const unfinished: { id: string; created: string; via: string; stopped: string; steps: string[]; last: string | null }[] = [];
+  // Rooms by stage for the Overview tab (Mark, Dec 13): who is still waiting,
+  // and how the two-person rooms came together. Closed rooms and Mark's test
+  // rooms (any name starting with "test") are left out.
+  const stages = { waitingInviteNotSent: 0, waitingForJoiner: 0, waitingForMatch: 0, bothFriendMatch: 0, bothInvite: { friend: 0, family: 0, significant_other: 0, its_complicated: 0, not_chosen: 0 } as Record<string, number> };
   const dayAgo = Date.now() - 86400000;
   for (const id of ids) {
     let st: any;
@@ -141,6 +145,24 @@ export async function computeStats(full = true) {
       unfinished.push({ id: String(id).slice(0, 40), created: st.createdAt, via: String(st.createdVia || "").slice(0, 40), stopped: step, steps: Object.keys(f).sort((a, b) => Date.parse(f[a]) - Date.parse(f[b])), last: times.length ? times[times.length - 1] : null });
     }
     if (!signedUp) continue;
+    try {
+      const sp = ["mark", "nikita"].map((k) => st?.people?.[k]).filter(Boolean) as any[];
+      const isTest = sp.some((p) => /^test/i.test(String(p.name || "").trim()));
+      if (!st?.closed && !isTest) {
+        const inCount = sp.filter((p) => p.confirmed).length;
+        const f = (st && st.funnel) || {};
+        if (st?.origin === "friend") {
+          if (inCount >= 2) stages.bothFriendMatch++;
+          else if (st.friendWaiting) stages.waitingForMatch++;
+        } else if (inCount >= 2) {
+          const rel = ["friend", "family", "significant_other", "its_complicated"].includes(st?.relationship) ? st.relationship : "not_chosen";
+          stages.bothInvite[rel]++;
+        } else if (inCount === 1) {
+          if (f.invite_share_done || f.invite_shared || f.invite_emailed || f.invite_copied) stages.waitingForJoiner++;
+          else stages.waitingInviteNotSent++;
+        }
+      }
+    } catch {}
     rooms++;
     try { if (Object.values(st?.answers || {}).some((day: any) => day && (day.mark || day.nikita))) answered++; } catch {}
     let both7 = false;
@@ -210,7 +232,7 @@ export async function computeStats(full = true) {
     }
     return {
       at: new Date().toISOString(),
-      rooms, activeRooms: active, answeredRooms: answered, bothWeekRooms: bothWeek, people, roomList, signups: { started: signupsStarted, finished: signupsFinished, abandoned, abandonedErrors, unfinished: unfinished.sort((a, b) => Date.parse(b.created) - Date.parse(a.created)) }, platform,
+      rooms, activeRooms: active, answeredRooms: answered, bothWeekRooms: bothWeek, people, roomList, stages, signups: { started: signupsStarted, finished: signupsFinished, abandoned, abandonedErrors, unfinished: unfinished.sort((a, b) => Date.parse(b.created) - Date.parse(a.created)) }, platform,
       cities: [...byCity.values()].sort((a, b) => b.n - a.n),
       qa: lastFull.qa,
       weatherkit: lastFull.weatherkit,
@@ -383,7 +405,7 @@ export async function computeStats(full = true) {
   const at = new Date().toISOString();
   lastFull = {
     at,
-    rooms, activeRooms: active, answeredRooms: answered, bothWeekRooms: bothWeek, people, roomList, signups: { started: signupsStarted, finished: signupsFinished, abandoned, abandonedErrors, unfinished: unfinished.sort((a, b) => Date.parse(b.created) - Date.parse(a.created)) }, platform,
+    rooms, activeRooms: active, answeredRooms: answered, bothWeekRooms: bothWeek, people, roomList, stages, signups: { started: signupsStarted, finished: signupsFinished, abandoned, abandonedErrors, unfinished: unfinished.sort((a, b) => Date.parse(b.created) - Date.parse(a.created)) }, platform,
     cities: [...byCity.values()].sort((a, b) => b.n - a.n),
     qa,
     weatherkit: wk,

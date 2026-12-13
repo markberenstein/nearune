@@ -28,8 +28,39 @@ export function buildAdminHome(statsJson: string | null, secret: string, notice 
     return head(qs) + '<div class="wrap"><div class="topbar"><span class="tbt">No snapshot yet</span>' + refresh + '</div><header class="hd"><div><h1>Nearune Admin</h1></div>' + tabs + "</header>" + ntc +
       '<section><p class="note">The first snapshot is saved a minute after the main app starts, then every hour. Tap Refresh now to make one.</p></section></div>' + ADMIN_PTR + '</body></html>';
   }
-  return head(qs) + BODY_A.replace("@@REFRESH@@", () => refresh).replace("@@NAV@@", () => tabs).replace("@@NOTICE@@", () => ntc) +
+  const stagesHtml = roomStages(statsJson);
+  return head(qs) + BODY_A.replace("@@REFRESH@@", () => refresh).replace("@@NAV@@", () => tabs).replace("@@NOTICE@@", () => ntc + stagesHtml) +
     "/*DATA*/const DATA = " + safe + ";/*END*/" + BODY_B + "/*HIST*/var HIST = " + safeHist + ";/*ENDHIST*/" + BODY_C + HOME_TABS + ADMIN_PTR + "</body></html>";
+}
+
+// "Rooms by stage" (Mark, Dec 13), first on the Overview tab: rooms still
+// waiting for their second person, and how the two-person rooms came together.
+function roomStages(statsJson: string | null): string {
+  let st: any = null;
+  try { st = statsJson ? JSON.parse(statsJson).stages : null; } catch {}
+  if (!st) return "";
+  const n = (v: any) => Number(v) || 0;
+  const bi = st.bothInvite || {};
+  const inviteBoth = n(bi.friend) + n(bi.family) + n(bi.significant_other) + n(bi.its_complicated) + n(bi.not_chosen);
+  const waiting = n(st.waitingInviteNotSent) + n(st.waitingForJoiner);
+  const both = n(st.bothFriendMatch) + inviteBoth;
+  const row = (label: string, v: number, lvl: number) =>
+    '<li class="stg l' + lvl + '"><span class="sl">' + label + '</span><span class="sv">' + v + "</span></li>";
+  return '\n  <section id="stages"><h2>Rooms by stage</h2><ul class="stgl">' +
+    row("1. Waiting for their partner", waiting, 0) +
+    row("1a. Invite not sent yet", n(st.waitingInviteNotSent), 1) +
+    row("1b. Invite sent, waiting for them to join", n(st.waitingForJoiner), 1) +
+    row("2. Waiting for a Make a friend match", n(st.waitingForMatch), 0) +
+    row("3. Both in and answering", both, 0) +
+    row("3a. Make a friend match", n(st.bothFriendMatch), 1) +
+    row("3b. Joined from an invite", inviteBoth, 1) +
+    row("Friends", n(bi.friend), 2) +
+    row("Family", n(bi.family), 2) +
+    row("Significant other", n(bi.significant_other), 2) +
+    row("It&rsquo;s complicated", n(bi.its_complicated), 2) +
+    (n(bi.not_chosen) ? row("Didn&rsquo;t say", n(bi.not_chosen), 2) : "") +
+    '</ul><p class="note">Counts every signed-up room from the latest snapshot. Closed rooms and test rooms (names starting with &ldquo;Test&rdquo;) are left out.</p></section>' +
+    "<style>.stgl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.stg{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:7px 0;font-size:.92rem}.stg .sv{font-family:var(--mono);font-variant-numeric:tabular-nums}.stg.l0{font-weight:600}.stg.l1{padding-left:18px;color:var(--soft)}.stg.l1 .sv{color:var(--ink)}.stg.l2{padding-left:36px;font-size:.86rem;color:var(--soft)}.stg.l2 .sv{color:var(--ink)}</style>";
 }
 
 function head(qs: string): string {

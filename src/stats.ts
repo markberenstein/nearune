@@ -130,7 +130,7 @@ export async function computeStats(full = true) {
   // rooms (any name starting with "test") are left out.
   // One entry per counted room so each Rooms by stage line can open to its
   // rooms (Mark, Dec 13): stage key, room number, created, names and cities.
-  const stageRooms: { k: string; n: number; c: string; p: string; la: string | null }[] = [];
+  const stageRooms: { k: string; n: number; c: string; p: string; la: string | null; j?: string }[] = [];
   const stages = { waitingInviteNotSent: 0, waitingForJoiner: 0, waitingForMatch: 0, bothFriendMatch: 0, bothInvite: { friend: 0, family: 0, significant_other: 0, its_complicated: 0, not_chosen: 0 } as Record<string, number> };
   const dayAgo = Date.now() - 86400000;
   for (const id of ids) {
@@ -161,6 +161,16 @@ export async function computeStats(full = true) {
         } else if (inCount >= 2) {
           const rel = ["friend", "family", "significant_other", "its_complicated"].includes(st?.relationship) ? st.relationship : "not_chosen";
           stages.bothInvite[rel]++; sr("i_" + rel);
+          // When the second person joined: the latest sign-up time in the room
+          // (joinedAt from /api/register, else the used invite link's time).
+          const joins = (["mark", "nikita"] as const).map((k) => {
+            const p: any = st?.people?.[k];
+            if (!p || !p.confirmed) return "";
+            if (typeof p.joinedAt === "string" && isFinite(Date.parse(p.joinedAt))) return p.joinedAt;
+            const used = Object.values((st as any).usedInvites || {}).filter((u: any) => u && u.who === k && typeof u.at === "string" && isFinite(Date.parse(u.at))).map((u: any) => u.at as string).sort();
+            return used[0] || "";
+          }).filter(Boolean).sort();
+          if (joins.length) stageRooms[stageRooms.length - 1].j = joins[joins.length - 1];
         } else if (inCount === 1) {
           if (f.invite_share_done || f.invite_shared || f.invite_emailed || f.invite_copied) { stages.waitingForJoiner++; sr("b"); }
           else { stages.waitingInviteNotSent++; sr("a"); }

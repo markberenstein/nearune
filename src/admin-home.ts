@@ -36,31 +36,41 @@ export function buildAdminHome(statsJson: string | null, secret: string, notice 
 // "Rooms by stage" (Mark, Dec 13), first on the Overview tab: rooms still
 // waiting for their second person, and how the two-person rooms came together.
 function roomStages(statsJson: string | null): string {
-  let st: any = null;
-  try { st = statsJson ? JSON.parse(statsJson).stages : null; } catch {}
+  let st: any = null, rooms: any = null;
+  try { const d = statsJson ? JSON.parse(statsJson) : null; st = d && d.stages; rooms = d && d.stageRooms; } catch {}
   if (!st) return "";
   const n = (v: any) => Number(v) || 0;
   const bi = st.bothInvite || {};
   const inviteBoth = n(bi.friend) + n(bi.family) + n(bi.significant_other) + n(bi.its_complicated) + n(bi.not_chosen);
-  const waiting = n(st.waitingInviteNotSent) + n(st.waitingForJoiner);
-  const both = n(st.bothFriendMatch) + inviteBoth;
-  const row = (label: string, v: number, lvl: number) =>
-    '<li class="stg l' + lvl + '"><span class="sl">' + label + '</span><span class="sv">' + v + "</span></li>";
+  // Each line is a button that opens the rooms in that stage (Mark, Dec 13).
+  // keys: which stage keys of stageRooms the line covers.
+  const row = (label: string, v: number, lvl: number, keys: string) =>
+    '<li class="stg l' + lvl + '"><button type="button" class="stgbtn" data-k="' + keys + '" aria-expanded="false"' + (v ? "" : " disabled") + '><span class="sl">' + label + '</span><span class="sv">' + v + "</span></button></li>";
+  const list = JSON.stringify(Array.isArray(rooms) ? rooms : []).replace(/</g, "\\u003c");
   return '\n  <section id="stages"><h2>Rooms by stage</h2><ul class="stgl">' +
-    row("1. Waiting for their partner", waiting, 0) +
-    row("1a. Invite not sent yet", n(st.waitingInviteNotSent), 1) +
-    row("1b. Invite sent, waiting for them to join", n(st.waitingForJoiner), 1) +
-    row("2. Waiting for a Make a friend match", n(st.waitingForMatch), 0) +
-    row("3. Both in and answering", both, 0) +
-    row("3a. Make a friend match", n(st.bothFriendMatch), 1) +
-    row("3b. Joined from an invite", inviteBoth, 1) +
-    row("Friends", n(bi.friend), 2) +
-    row("Family", n(bi.family), 2) +
-    row("Significant other", n(bi.significant_other), 2) +
-    row("It&rsquo;s complicated", n(bi.its_complicated), 2) +
-    (n(bi.not_chosen) ? row("Didn&rsquo;t say", n(bi.not_chosen), 2) : "") +
-    '</ul><p class="note">Counts every signed-up room from the latest snapshot. Closed rooms and test rooms (names starting with &ldquo;Test&rdquo;) are left out.</p></section>' +
-    "<style>.stgl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.stg{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:7px 0;font-size:.92rem}.stg .sv{font-family:var(--mono);font-variant-numeric:tabular-nums}.stg.l0{font-weight:600}.stg.l1{padding-left:18px;color:var(--soft)}.stg.l1 .sv{color:var(--ink)}.stg.l2{padding-left:36px;font-size:.86rem;color:var(--soft)}.stg.l2 .sv{color:var(--ink)}</style>";
+    row("1. Waiting for their partner", n(st.waitingInviteNotSent) + n(st.waitingForJoiner), 0, "a b") +
+    row("1a. Invite not sent yet", n(st.waitingInviteNotSent), 1, "a") +
+    row("1b. Invite sent, waiting for them to join", n(st.waitingForJoiner), 1, "b") +
+    row("2. Waiting for a Make a friend match", n(st.waitingForMatch), 0, "m") +
+    row("3. Both in and answering", n(st.bothFriendMatch) + inviteBoth, 0, "f i_friend i_family i_significant_other i_its_complicated i_not_chosen") +
+    row("3a. Make a friend match", n(st.bothFriendMatch), 1, "f") +
+    row("3b. Joined from an invite", inviteBoth, 1, "i_friend i_family i_significant_other i_its_complicated i_not_chosen") +
+    row("Friends", n(bi.friend), 2, "i_friend") +
+    row("Family", n(bi.family), 2, "i_family") +
+    row("Significant other", n(bi.significant_other), 2, "i_significant_other") +
+    row("It&rsquo;s complicated", n(bi.its_complicated), 2, "i_its_complicated") +
+    (n(bi.not_chosen) ? row("Didn&rsquo;t say", n(bi.not_chosen), 2, "i_not_chosen") : "") +
+    '</ul><p class="note">Tap a line to see its rooms. Counts every signed-up room from the latest snapshot. Closed rooms and test rooms (names starting with &ldquo;Test&rdquo;) are left out.</p></section>' +
+    "<style>.stgl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.stg{border-bottom:1px solid var(--line)}.stgbtn{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;font:inherit;font-size:.92rem;color:inherit;background:none;border:0;padding:9px 6px;min-height:44px;text-align:left;cursor:pointer;border-radius:8px}.stgbtn:hover:not([disabled]){background:var(--bg)}.stgbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.stgbtn[disabled]{cursor:default}.stgbtn .sl{color:var(--accent)}.stgbtn[disabled] .sl{color:inherit}.stgbtn[aria-expanded=true]{background:var(--bg)}.stgbtn .sv{font-family:var(--mono);font-variant-numeric:tabular-nums}.stg.l0 .stgbtn{font-weight:600}.stg.l1 .stgbtn{padding-left:24px}.stg.l2 .stgbtn{padding-left:42px;font-size:.86rem}.stgrooms{list-style:none;margin:0 0 8px;padding:4px 10px;background:var(--bg);border-radius:8px;font-size:.86rem}.stgrooms li{padding:6px 0;border-bottom:1px solid var(--line)}.stgrooms li:last-child{border-bottom:0}.stgrooms .pt{color:var(--soft);font-family:var(--mono);font-size:.76rem;margin-top:2px}</style>" +
+    "<script>(function(){var R=" + list + ";" +
+    "function age(c){var h=(Date.now()-Date.parse(c))/36e5;if(!isFinite(h))return \"\";return h<1?\"under 1 hour\":h<48?Math.round(h)+\" hours\":Math.round(h/24)+\" days\"}" +
+    "[].forEach.call(document.querySelectorAll(\"#stages .stgbtn\"),function(b){b.addEventListener(\"click\",function(){" +
+    "var li=b.parentNode,open=li.querySelector(\".stgrooms\");if(open){open.remove();b.setAttribute(\"aria-expanded\",\"false\");return}" +
+    "var ks=b.getAttribute(\"data-k\").split(\" \"),items=R.filter(function(r){return ks.indexOf(r.k)>=0}).sort(function(x,y){return Date.parse(y.c)-Date.parse(x.c)});" +
+    "var ul=document.createElement(\"ul\");ul.className=\"stgrooms\";" +
+    "if(!items.length){var e=document.createElement(\"li\");e.textContent=\"No room details in this snapshot yet. Tap Refresh now.\";ul.appendChild(e)}" +
+    "items.forEach(function(r){var e=document.createElement(\"li\"),t=document.createElement(\"div\"),m=document.createElement(\"div\");t.textContent=\"Room \"+(r.n||\"?\")+\": \"+r.p;m.className=\"pt\";m.textContent=\"created \"+age(r.c)+\" ago\"+(r.la?\" \\u00b7 last answer \"+r.la:\" \\u00b7 no answers yet\");e.appendChild(t);e.appendChild(m);ul.appendChild(e)});" +
+    "li.appendChild(ul);b.setAttribute(\"aria-expanded\",\"true\")})})})();</script>";
 }
 
 function head(qs: string): string {

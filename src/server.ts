@@ -548,6 +548,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       const w = invitedLabel(st.relationship);
       const res = await sendPush(sub, { title: cap(w) + " tried to open your invite", body: "Your link had expired. Tap to send a fresh one.", tag: "invite-nudge", url: "/r/" + room + "/?resend=1" } as any);
       console.log("[invite-expired-ping] room=" + room + " " + (res.ok ? "sent" : "failed"));
+      if (res.gone) await dropDeadPush(room, inviterKey, sub, "expired-invite ping");
       slackFunnel("OPENED", ":hourglass: An expired invite was opened and the inviter was asked to send a new link. Room " + room + " · " + nowPT());
       return json({ ok: true, notified: !!res.ok });
     }
@@ -1815,7 +1816,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       if (anyPushConfigured && sub) {
         sendPush(sub, accepting
           ? { title: "You and " + me + " are friends on Nearune \uD83E\uDD1D", body: "Photos, the photo puzzle and links are on now.", tag: "became-friends", url: "/r/" + roomId + "/" }
-          : { title: me + " wants to become friends \uD83E\uDD1D", body: "Say yes to share photos, the photo puzzle and links.", tag: "friend-request", url: "/r/" + roomId + "/" } as any).catch(() => {});
+          : { title: me + " wants to become friends \uD83E\uDD1D", body: "Say yes to share photos, the photo puzzle and links.", tag: "friend-request", url: "/r/" + roomId + "/" } as any).then((r) => { if (r.gone) dropDeadPush(roomId, other, sub, "friends alert"); }).catch(() => {});
       }
       return json(forClient(st));
     }
@@ -4048,7 +4049,7 @@ async function sweepFriendNoShows(): Promise<void> {
           title: "Your match didn't show up",
           body: "Sorry about that. Tap to find a new friend on Nearune.",
           tag: "friend-no-show",
-        }).catch(() => {});
+        }).then((r) => { if (r.gone) dropDeadPush(id, k, sub, "friend no-show"); }).catch(() => {});
       }
     }
   } catch (err) {
@@ -4089,6 +4090,7 @@ async function sendApologiesOnce(): Promise<void> {
           pushed.add(key);
           const res = await sendPush(sub, { title: a.title, body: a.body, tag: "apology", url: "/r/" + rid + "/" } as any);
           if (res.ok) pushes++;
+          if (res.gone) await dropDeadPush(rid, who, sub, "apology");
           console.log("[apology] room " + rid + " " + who + " push " + (res.ok ? "sent" : "failed"));
         }
       }
@@ -4421,10 +4423,27 @@ function ownTodos(st: State, me: PersonKey): number {
   if (!friendLimited(st) && !st.puzzleCurrentId) n++;
   return n;
 }
-let badgeScan: { at: number; byToken: Map<string, number> } | null = null;
+// A push service said this phone's subscription is dead (the app was removed,
+// or notifications were reset): forget it so nothing keeps retrying it.
+// Only removes it if it's still the same subscription (the person may have
+// turned notifications back on since).
+async function dropDeadPush(roomId: string, who: PersonKey, sub: any, why: string): Promise<void> {
+  const key = sub && (sub.token || sub.endpoint);
+  if (!key) return;
+  try {
+    let dropped = false;
+    await saveState(roomId, (s: any) => {
+      const cur = s.pushSubs && s.pushSubs[who];
+      if (cur && (cur.token || cur.endpoint) === key) { delete s.pushSubs[who]; dropped = true; }
+    });
+    if (dropped) console.log("[push] dropped dead " + (sub.kind || "web") + " subscription room=" + (roomId || "(original)") + " who=" + who + " (" + why + ")");
+  } catch (e) {}
+}
+let badgeScan: { at: number; byToken: Map<string, number>; owners: Map<string, { id: string; who: PersonKey }[]> } | null = null;
 async function scanBadges(force = false): Promise<Map<string, number>> {
   if (!force && badgeScan && Date.now() - badgeScan.at < 3000) return badgeScan.byToken;
   const byToken = new Map<string, number>();
+  const owners = new Map<string, { id: string; who: PersonKey }[]>();
   const ids = await listRoomIds();
   for (const id of ids) {
     try {
@@ -4434,10 +4453,11 @@ async function scanBadges(force = false): Promise<Map<string, number>> {
         const sub: any = st.pushSubs[who];
         if (!sub || sub.kind !== "apns" || !sub.token) continue;
         byToken.set(sub.token, (byToken.get(sub.token) || 0) + ownTodos(st, who));
+        owners.set(sub.token, [...(owners.get(sub.token) || []), { id, who }]);
       }
     } catch (e) {}
   }
-  badgeScan = { at: Date.now(), byToken };
+  badgeScan = { at: Date.now(), byToken, owners };
   return byToken;
 }
 setBadgeResolver(async (token) => {
@@ -4455,6 +4475,13 @@ async function badgeSweep() {
       if (lastBadgeSent.get(token) === n) continue;
       const r = await sendPush({ kind: "apns", token } as any, { title: "", body: "", badge: n, tag: "badge-sync", silent: true });
       if (r.ok) lastBadgeSent.set(token, n);
+      // Apple says this iPhone no longer has the app (410 Unregistered):
+      // forget the token in every room that holds it, so this sweep stops
+      // retrying it every 10 minutes (Dec 12 daily check found two).
+      if (r.gone) {
+        lastBadgeSent.delete(token);
+        for (const o of (badgeScan && badgeScan.owners.get(token)) || []) await dropDeadPush(o.id, o.who, { kind: "apns", token }, "badge sync: app removed");
+      }
     }
   } catch (err) {
     console.error("[badge-sweep] failed", err);

@@ -106,9 +106,9 @@ function gnFetch(url: string): Promise<Response> {
 // (or Google is throttling) so a place is not left with nothing.
 const lastGood = new Map<string, LocalStory>();
 
-async function fetchCandidates(query: string): Promise<{ headline: string; source: string; url: string }[]> {
+async function fetchCandidates(query: string, lang: "en" | "fr" = "en"): Promise<{ headline: string; source: string; url: string }[]> {
   try {
-    const url = "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en-US&gl=US&ceid=US:en";
+    const url = "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + (lang === "fr" ? "&hl=fr&gl=FR&ceid=FR:fr" : "&hl=en-US&gl=US&ceid=US:en");
     const res = await gnFetch(url);
     if (!res.ok) {
       console.log("[localnews] fetch " + JSON.stringify(query) + " -> HTTP " + res.status + " " + res.statusText);
@@ -133,6 +133,35 @@ async function fetchCandidates(query: string): Promise<{ headline: string; sourc
 // Outlets that hard-paywall or meter most articles: skip them so the story opens for everyone.
 const PAYWALLED = /(chronicle|mercury news|east bay times|san jose spotlight|new york times|nytimes|wall street journal|wsj|washington post|financial times|bloomberg|the athletic|los angeles times|latimes|boston globe|newsday|telegraph|the times|economist|business insider|wired|the information|seattle times|chicago tribune|denver post|baltimore sun|orlando sentinel|sun sentinel|miami herald|tampa bay times|star tribune|dallas morning|houston chronicle|atlantic|new yorker|politico pro|barron|forbes|insider|bild|le monde|le figaro|nikkei|haaretz|jerusalem post|the hindu|hindustan times|indian express|economic times|business standard|livemint|business today|moneycontrol|firstpost|scroll\.in|the print|theprint|kyiv independent plus|deccan herald|outlook business|hindu businessline|the week|straits times|south china morning post|scmp|sydney morning herald|the age|the australian|herald sun|courier mail|globe and mail|toronto star|national post|irish times|japan times|nation media|financial express|\bmint\b)/i;
 const BAD_HEADLINE = /\b(dies|died|dead|death|killed|kill|murder|shooting|shot|stabb|crash|fatal|victim|tragedy|tragic|police say|arrest|charged|sentenced|court|lawsuit|trump|biden|election|vote|senate|congress|governor|mayor says|war|attack|abuse|assault|missing|body found|overdose|obituary|lottery|powerball|stock|earnings|forecast|weather alert|weekend events|things to do|top \d+|best of|sale|coupon|deal|score|recap|playoff|vs\.?)\b/i;
+
+// French-speaking countries whose news is mostly in French: English name ->
+// French name used in the French Google News search (Mark, Dec 13).
+const FR_COUNTRIES: Record<string, string> = { algeria: "Algérie", morocco: "Maroc", tunisia: "Tunisie" };
+const FR_EXCLUDE = "-mort -morts -tué -décès -accident -incendie -arrestation -police";
+const BAD_HEADLINE_FR = /(?<![\p{L}])(morts?|tués?|décès|décédée?|meurtre|accident|incendie|arrestation|arrêtée?s?|condamnée?s?|tribunal|procès|élections?|vote|présidente?|ministres?|guerre|attaque|agression|disparue?s?|séisme|inondations?|match|score|promo|soldes)(?![\p{L}])/iu;
+
+// Translates a French headline into natural English for the app (Mark, Dec 13).
+async function translateHeadline(headline: string, country: string): Promise<string | null> {
+  const key = Bun.env.ANTHROPIC_API_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({
+        model: "claude-haiku-4-5-20251001",
+        max_tokens: 120,
+        system: "Translate this French news headline into natural, plain English. Keep names of people and places. Write the country as " + country + " in English. Reply with only the English headline.",
+        messages: [{ role: "user", content: headline }],
+      }),
+    });
+    if (!res.ok) return null;
+    const data: any = await res.json();
+    recordClaude("news", data);
+    const t = String(data?.content?.[0]?.text || "").trim().replace(/^["“]|["”]$/g, "");
+    return t.length >= 15 && t.length <= 200 ? t : null;
+  } catch { return null; }
+}
 
 // Asks Claude Haiku to pick the single most delightful, genuinely quirky
 // story from the candidates (or none). Returns an index, or null.
@@ -166,7 +195,11 @@ async function pickQuirkiest(place: string, headlines: string[], strict: boolean
     recordClaude("news", data);
     const text = String(data?.content?.[0]?.text || "").trim();
     const n = parseInt(text, 10);
-    return Number.isFinite(n) && n >= 1 && n <= headlines.length ? n - 1 : null;
+    const ok = Number.isFinite(n) && n >= 1 && n <= headlines.length;
+    // Mark, Dec 13: log what the picker turned down, so an empty place can be
+    // explained from the logs instead of guessed at.
+    if (!ok) console.log("[localnews] picker said NONE for " + place + " (" + (strict === "any" ? "any" : strict ? "strict" : "light") + "): " + headlines.slice(0, 12).map((h) => JSON.stringify(h.slice(0, 90))).join(" | "));
+    return ok ? n - 1 : null;
   } catch { return null; }
 }
 
@@ -625,6 +658,36 @@ export async function topLocalStory(location: string): Promise<LocalStory> {
         if (access === "paywalled") { pool = pool.filter((_, i) => i !== pick); continue; }
         value = { ...cand, access, near: country, nearV: 2 };
         tierNo = 120 + ci;
+        break;
+      }
+    }
+  }
+  // French-speaking countries, after the English country search also came up
+  // empty (Mark, Dec 13: Ain Kercha, Algeria). Most of their press is in French,
+  // so the English search finds only heavy national news. Search the French
+  // edition of Google News, then show the pick translated into English, with
+  // "in French" after the outlet's name.
+  const frName = FR_COUNTRIES[country.toLowerCase()];
+  if (!value && !usSt && frName && Bun.env.ANTHROPIC_API_KEY) {
+    const frTiers: { query: string; strict: boolean | "any" }[] = [
+      { query: '"' + frName + '" (insolite OR étonnant OR drôle OR adorable OR record OR "première fois") ' + FR_EXCLUDE + " when:14d", strict: false },
+      { query: '"' + frName + '" (culture OR patrimoine OR cuisine OR musique OR musée OR tourisme OR festival OR animaux) ' + FR_EXCLUDE + " when:30d", strict: "any" },
+    ];
+    for (let fi = 0; fi < frTiers.length && !value; fi++) {
+      const raw = await fetchCandidates(frTiers[fi].query, "fr");
+      let pool = raw.filter((c) => !BAD_HEADLINE_FR.test(c.headline) && !PAYWALLED.test(c.source) && !PAYWALLED.test(c.url) && c.headline.length >= 25 && !alreadySeen(c.headline, seen) && namesPlace(c, frName, false));
+      console.log("[localnews] " + q + " French " + frName + " step " + (fi + 1) + ": " + raw.length + " found, " + pool.length + " usable");
+      for (let attempt = 0; attempt < 3 && pool.length; attempt++) {
+        const pick = await pickQuirkiest(country, pool.map((c) => c.headline + (c.source ? " [" + c.source + "]" : "")), frTiers[fi].strict);
+        if (pick === null) break;
+        const cand = pool[pick];
+        const en = await translateHeadline(cand.headline, country);
+        // The English headline must still name the country (the app checks that).
+        if (!en || !namesPlace({ headline: en, source: "" }, country, false)) { pool = pool.filter((_, i) => i !== pick); continue; }
+        const access = await checkArticleAccess(cand.url);
+        if (access === "paywalled") { pool = pool.filter((_, i) => i !== pick); continue; }
+        value = { headline: en, source: (cand.source ? cand.source + " · " : "") + "in French", url: cand.url, access, near: country, nearV: 2 };
+        tierNo = 130 + fi;
         break;
       }
     }

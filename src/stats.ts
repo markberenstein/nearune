@@ -103,7 +103,7 @@ export async function computeStats(full = true) {
   // (the closest single number to "active users").
   const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
   const voiceIds: { room: number; who: string; id: string }[] = [];
-  const roomList: { n: number; created: string | null; status: string; answeredDays: number; lastAnswer: string | null; furthest: string; funnel: Record<string, string>; people: { name: string; location: string; confirmed: boolean; notify?: boolean }[]; bothWeek?: boolean; remindedAt?: string | null; origin?: string; joinedByInvite?: boolean; fromFriendRoom?: string | null; friendAsked?: boolean; friendsAt?: string | null; bothDays?: number }[] = [];
+  const roomList: { n: number; created: string | null; status: string; answeredDays: number; lastAnswer: string | null; furthest: string; funnel: Record<string, string>; people: { name: string; location: string; confirmed: boolean; notify?: boolean }[]; bothWeek?: boolean; remindedAt?: string | null; origin?: string; joinedByInvite?: boolean; fromFriendRoom?: string | null; friendAsked?: boolean; friendsAt?: string | null; bothDays?: number; inviteOpenedAt?: string | null }[] = [];
   const locByCountry = new Map<string, string>();
   const newsLocs = new Set<string>();
   const byCity = new Map<string, { city: string; country: string; region?: string; tz?: string; lat: number; lon: number; n: number; people: { name: string; partner: string; partnerLoc: string }[]; wk?: { ok: boolean; ms: number | null } }>();
@@ -217,6 +217,9 @@ export async function computeStats(full = true) {
         remindedAt: st?.adminInviteRemindAt || null,
         origin: st?.origin === "friend" ? "friend" : "invite",
         joinedByInvite: !!st?.joinedByInvite,
+        // Friend opened the invite on the iPhone/Android link (recorded since
+        // Dec 12): pendingInvite.openedAt. The /j/ page sets funnel.invite_page_opened.
+        inviteOpenedAt: Object.values(st?.pendingInvite || {}).map((pi: any) => pi && pi.openedAt).filter((t: any) => typeof t === "string").sort().pop() || null,
         fromFriendRoom: st?.fromFriendRoom || null,
         friendAsked: !!(st?.friendRequest || st?.friendsAt),
         friendsAt: st?.friendsAt || null,

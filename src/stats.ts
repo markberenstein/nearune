@@ -131,7 +131,7 @@ export async function computeStats(full = true) {
   // One entry per counted room so each Rooms by stage line can open to its
   // rooms (Mark, Dec 13): stage key, room number, created, names and cities.
   const stageRooms: { k: string; n: number; c: string; p: string; la: string | null; j?: string; e?: string }[] = [];
-  const stages = { waitingInviteNotSent: 0, waitingForJoiner: 0, waitingForMatch: 0, bothFriendMatch: 0, bothInvite: { friend: 0, family: 0, significant_other: 0, its_complicated: 0, not_chosen: 0 } as Record<string, number> };
+  const stages = { waitingInviteNotSent: 0, waitingForJoiner: 0, inviteOpened: 0, waitingForMatch: 0, bothFriendMatch: 0, bothInvite: { friend: 0, family: 0, significant_other: 0, its_complicated: 0, not_chosen: 0 } as Record<string, number> };
   const dayAgo = Date.now() - 86400000;
   for (const id of ids) {
     let st: any;
@@ -181,7 +181,11 @@ export async function computeStats(full = true) {
           if (joins.length) stageRooms[stageRooms.length - 1].j = joins[joins.length - 1];
           setE(joins.length ? joins[joins.length - 1] : st?.createdAt);
         } else if (inCount === 1) {
-          if (f.invite_share_done || f.invite_shared || f.invite_emailed || f.invite_copied) {
+          // 1c (Mark, Dec 14): the friend opened the invite but hasn't joined.
+          // pendingInvite.openedAt is recorded since Dec 12.
+          const opened = Object.values(st?.pendingInvite || {}).map((pi: any) => pi && pi.openedAt).filter(okT).sort().pop();
+          if (opened) { stages.inviteOpened++; sr("c"); setE(opened); }
+          else if (f.invite_share_done || f.invite_shared || f.invite_emailed || f.invite_copied) {
             stages.waitingForJoiner++; sr("b");
             setE([f.invite_share_done, f.invite_shared, f.invite_emailed, f.invite_copied].filter(okT).sort()[0] || st?.createdAt);
           }

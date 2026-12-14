@@ -370,6 +370,7 @@ try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capaci
     for (var bi = 0; bi < bs.length; bi++) bs[bi].addEventListener("click", function () {
       tell("store");
       send("invite_to_store");
+      send(/play\.google/.test(this.getAttribute("href") || "") ? "invite_to_store_google" : "invite_to_store_apple");
       // Hold this invite so the app opens straight to it after install.
       var held = { dest: DEST };
       try { if (ans && ans.value.trim()) held.ans = { text: ans.value.trim().slice(0, 2000), qKey: ans.getAttribute("data-qkey") || "" }; } catch (e) {}
@@ -424,7 +425,7 @@ function old(){try{var x=document.createElement("textarea");x.value=copy;x.setAt
 function wire(el,url,which){el.addEventListener("click",function(ev){ev.preventDefault();var done=false;
 function leave(){if(done)return;done=true;location.href=url;}
 try{fetch("/api/invite-event",{method:"POST",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({room:room,step:"store_tap",store:which})}).catch(function(){});}catch(e){}
-jsend("invite_to_store");
+jsend("invite_to_store");jsend("invite_to_store_"+(which||(android?"google":"apple")));
 try{navigator.clipboard.writeText(copy).then(leave,function(){old();leave();});}catch(e){old();leave();}
 setTimeout(leave,800);});}
 wire(go,android?intent:store,"");wire(apple,apple.href,"apple");wire(play,play.href,"google");})();</script>

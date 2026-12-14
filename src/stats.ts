@@ -130,7 +130,7 @@ export async function computeStats(full = true) {
   // rooms (any name starting with "test") are left out.
   // One entry per counted room so each Rooms by stage line can open to its
   // rooms (Mark, Dec 13): stage key, room number, created, names and cities.
-  const stageRooms: { k: string; n: number; c: string; p: string; la: string | null; j?: string }[] = [];
+  const stageRooms: { k: string; n: number; c: string; p: string; la: string | null; j?: string; e?: string }[] = [];
   const stages = { waitingInviteNotSent: 0, waitingForJoiner: 0, waitingForMatch: 0, bothFriendMatch: 0, bothInvite: { friend: 0, family: 0, significant_other: 0, its_complicated: 0, not_chosen: 0 } as Record<string, number> };
   const dayAgo = Date.now() - 86400000;
   for (const id of ids) {
@@ -155,9 +155,17 @@ export async function computeStats(full = true) {
         const inCount = sp.filter((p) => p.confirmed).length;
         const f = (st && st.funnel) || {};
         const sr = (k: string) => stageRooms.push({ k, n: st?.roomNo || 0, c: st?.createdAt || "", p: sp.map((p) => String(p.name || "?").slice(0, 30) + (p.location ? " (" + String(p.location).slice(0, 40) + ")" : "")).join(" + "), la: Object.keys(st?.answers || {}).filter((d) => { const a = st.answers[d]; return a && (a.mark || a.nikita); }).sort().pop() || null });
+        // e = when the room entered its current stage, for the admin's "+n new
+        // today" (Mark, Dec 13): created for 1a and 2, first invite send for
+        // 1b, the second person's join for 3a and 3b.
+        const okT = (v: any) => typeof v === "string" && isFinite(Date.parse(v));
+        const setE = (t: any) => { if (okT(t)) stageRooms[stageRooms.length - 1].e = t; };
         if (st?.origin === "friend") {
-          if (inCount >= 2) { stages.bothFriendMatch++; sr("f"); }
-          else if (st.friendWaiting) { stages.waitingForMatch++; sr("m"); }
+          if (inCount >= 2) {
+            stages.bothFriendMatch++; sr("f");
+            setE(sp.filter((p) => p.confirmed && okT(p.joinedAt)).map((p) => p.joinedAt as string).sort().pop() || st?.createdAt);
+          }
+          else if (st.friendWaiting) { stages.waitingForMatch++; sr("m"); setE(st?.createdAt); }
         } else if (inCount >= 2) {
           const rel = ["friend", "family", "significant_other", "its_complicated"].includes(st?.relationship) ? st.relationship : "not_chosen";
           stages.bothInvite[rel]++; sr("i_" + rel);
@@ -171,9 +179,13 @@ export async function computeStats(full = true) {
             return used[0] || "";
           }).filter(Boolean).sort();
           if (joins.length) stageRooms[stageRooms.length - 1].j = joins[joins.length - 1];
+          setE(joins.length ? joins[joins.length - 1] : st?.createdAt);
         } else if (inCount === 1) {
-          if (f.invite_share_done || f.invite_shared || f.invite_emailed || f.invite_copied) { stages.waitingForJoiner++; sr("b"); }
-          else { stages.waitingInviteNotSent++; sr("a"); }
+          if (f.invite_share_done || f.invite_shared || f.invite_emailed || f.invite_copied) {
+            stages.waitingForJoiner++; sr("b");
+            setE([f.invite_share_done, f.invite_shared, f.invite_emailed, f.invite_copied].filter(okT).sort()[0] || st?.createdAt);
+          }
+          else { stages.waitingInviteNotSent++; sr("a"); setE(st?.createdAt); }
         }
       }
     } catch {}

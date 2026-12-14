@@ -28,7 +28,7 @@ export function buildAdminHome(statsJson: string | null, secret: string, notice 
     return head(qs) + '<div class="wrap"><div class="topbar"><span class="tbt">No snapshot yet</span>' + refresh + '</div><header class="hd"><div><h1>Nearune Admin</h1></div>' + tabs + "</header>" + ntc +
       '<section><p class="note">The first snapshot is saved a minute after the main app starts, then every hour. Tap Refresh now to make one.</p></section></div>' + ADMIN_PTR + '</body></html>';
   }
-  const stagesHtml = roomStages(statsJson);
+  const stagesHtml = latestActivity(statsJson) + roomStages(statsJson);
   return head(qs) + BODY_A.replace("@@REFRESH@@", () => refresh).replace("@@NAV@@", () => tabs).replace("@@NOTICE@@", () => ntc + stagesHtml) +
     "/*DATA*/const DATA = " + safe + ";/*END*/" + BODY_B + "/*HIST*/var HIST = " + safeHist + ";/*ENDHIST*/" + BODY_C + HOME_TABS + ADMIN_PTR + "</body></html>";
 }
@@ -45,6 +45,53 @@ function lastJoinLine(rooms: any): string {
   const when = new Date(best.j).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT";
   const esc = (t: string) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return '<li class="stg l2 stglast">Last joined ' + esc(when) + " &middot; Room " + (Number(best.n) || "?") + ": " + esc(best.p || "") + "</li>";
+}
+
+// "Latest activity" (Mark, Dec 13), between the Overview tabs and Rooms by
+// stage: the newest event (date and time, what happened, room), with "Show
+// last 10" and then "Show last 100". Events come from the snapshot's stage
+// rooms: each room's creation, plus its invite send or second person's join.
+function latestActivity(statsJson: string | null): string {
+  let rooms: any = null;
+  try { const d = statsJson ? JSON.parse(statsJson) : null; rooms = d && d.stageRooms; } catch {}
+  if (!Array.isArray(rooms)) return "";
+  const ok = (t: any) => typeof t === "string" && isFinite(Date.parse(t));
+  const joined: Record<string, string> = {
+    f: "Make a friend match joined",
+    i_friend: "Friend joined from an invite",
+    i_family: "Family joined from an invite",
+    i_significant_other: "Significant other joined from an invite",
+    i_its_complicated: "Joined from an invite (It\u2019s complicated)",
+    i_not_chosen: "Joined from an invite",
+  };
+  const ev: { t: number; w: string }[] = [];
+  for (const r of rooms) {
+    if (!r) continue;
+    const who = "Room " + (Number(r.n) || "?") + ": " + String(r.p || "");
+    if (ok(r.c)) ev.push({ t: Date.parse(r.c), w: (r.k === "m" || r.k === "f" ? "New Make a friend room" : "New room") + " \u00b7 " + who });
+    if (ok(r.e) && r.e !== r.c) {
+      if (r.k === "b") ev.push({ t: Date.parse(r.e), w: "Invite sent \u00b7 " + who });
+      else if (joined[r.k]) ev.push({ t: Date.parse(r.e), w: joined[r.k] + " \u00b7 " + who });
+    }
+  }
+  if (!ev.length) return "";
+  ev.sort((a, b) => b.t - a.t);
+  const fmt = (t: number) => {
+    const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t));
+    const g = (k: string) => p.find((x) => x.type === k)?.value || "";
+    return g("year") + "-" + g("month") + "-" + g("day") + " " + g("hour") + ":" + g("minute") + " PT";
+  };
+  const esc = (t: string) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const rows = ev.slice(0, 100).map((e, i) => '<tr class="' + (i === 0 ? "" : i < 10 ? "act10" : "act100") + '"><td class="actt">' + fmt(e.t) + "</td><td>" + esc(e.w) + "</td></tr>").join("");
+  const n10 = Math.min(10, ev.length), n100 = Math.min(100, ev.length);
+  return '\n  <section id="activity"><h2>Latest activity</h2><table class="actl"><thead><tr><th>Date and time</th><th>What happened</th></tr></thead><tbody>' + rows + "</tbody></table>" +
+    (ev.length > 1 ? '<button type="button" class="sbtn actmore" data-n="10">Show last ' + n10 + "</button>" : "") +
+    "</section>" +
+    "<style>#activity .actl{width:100%;border-collapse:collapse;font-size:.85rem}#activity th{text-align:left;color:var(--ink-soft);font-weight:600;padding:4px 6px 6px 0;border-bottom:1px solid var(--line)}#activity td{padding:7px 6px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}#activity .actt{font-family:var(--mono);font-size:.78rem;white-space:nowrap}#activity .act10,#activity .act100{display:none}#activity.s10 .act10,#activity.s100 .act10,#activity.s100 .act100{display:table-row}#activity .actmore{margin-top:10px}</style>" +
+    "<script>(function(){var s=document.getElementById(\"activity\"),b=s&&s.querySelector(\".actmore\");if(!b)return;b.addEventListener(\"click\",function(){" +
+    "if(s.classList.contains(\"s100\")||(s.classList.contains(\"s10\")&&" + n100 + "<=" + n10 + ")){s.classList.remove(\"s10\",\"s100\");b.textContent=\"Show last " + n10 + "\";s.scrollIntoView({block:\"nearest\"});return}" +
+    "if(s.classList.contains(\"s10\")){s.classList.add(\"s100\");b.textContent=\"\\u2191 Back to latest\";return}" +
+    "s.classList.add(\"s10\");b.textContent=" + (n100 > n10 ? "\"Show last " + n100 + "\"" : "\"\\u2191 Back to latest\"") + "})})();</script>";
 }
 
 function roomStages(statsJson: string | null): string {

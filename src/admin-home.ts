@@ -56,42 +56,76 @@ function latestActivity(statsJson: string | null): string {
   try { const d = statsJson ? JSON.parse(statsJson) : null; rooms = d && d.stageRooms; } catch {}
   if (!Array.isArray(rooms)) return "";
   const ok = (t: any) => typeof t === "string" && isFinite(Date.parse(t));
+  // Category = the room's current line in Rooms by stage (Mark, Dec 13).
+  const cat: Record<string, string> = {
+    a: "1a. Invite not sent yet",
+    b: "1b. Invite sent",
+    m: "2. Waiting for a match",
+    f: "3a. Make a friend match",
+    i_friend: "3b. Invite: Friends",
+    i_family: "3b. Invite: Family",
+    i_significant_other: "3b. Invite: Significant other",
+    i_its_complicated: "3b. Invite: It’s complicated",
+    i_not_chosen: "3b. Invite: Didn’t say",
+  };
   const joined: Record<string, string> = {
     f: "Make a friend match joined",
     i_friend: "Friend joined from an invite",
     i_family: "Family joined from an invite",
     i_significant_other: "Significant other joined from an invite",
-    i_its_complicated: "Joined from an invite (It\u2019s complicated)",
+    i_its_complicated: "Joined from an invite (It’s complicated)",
     i_not_chosen: "Joined from an invite",
   };
-  const ev: { t: number; w: string }[] = [];
-  for (const r of rooms) {
-    if (!r) continue;
-    const who = "Room " + (Number(r.n) || "?") + ": " + String(r.p || "");
-    if (ok(r.c)) ev.push({ t: Date.parse(r.c), w: (r.k === "m" || r.k === "f" ? "New Make a friend room" : "New room") + " \u00b7 " + who });
-    if (ok(r.e) && r.e !== r.c) {
-      if (r.k === "b") ev.push({ t: Date.parse(r.e), w: "Invite sent \u00b7 " + who });
-      else if (joined[r.k]) ev.push({ t: Date.parse(r.e), w: joined[r.k] + " \u00b7 " + who });
-    }
-  }
-  if (!ev.length) return "";
-  ev.sort((a, b) => b.t - a.t);
   const fmt = (t: number) => {
     const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t));
     const g = (k: string) => p.find((x) => x.type === k)?.value || "";
     return g("year") + "-" + g("month") + "-" + g("day") + " " + g("hour") + ":" + g("minute") + " PT";
   };
   const esc = (t: string) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const rows = ev.slice(0, 100).map((e, i) => '<tr class="' + (i === 0 ? "" : i < 10 ? "act10" : "act100") + '"><td class="actt">' + fmt(e.t) + "</td><td>" + esc(e.w) + "</td></tr>").join("");
+  // Each room's history, oldest first: created, invite sent or second person
+  // joined, and the last day anyone answered.
+  type Ev = { t: number; w: string; ri: number };
+  const ev: Ev[] = [];
+  const hist: string[] = [];
+  rooms.forEach((r: any, ri: number) => {
+    if (!r) return;
+    const h: { t: string; w: string; s: number }[] = [];
+    if (ok(r.c)) {
+      const w = r.k === "m" || r.k === "f" ? "New Make a friend room" : "New room";
+      ev.push({ t: Date.parse(r.c), w, ri });
+      h.push({ t: fmt(Date.parse(r.c)), w, s: Date.parse(r.c) });
+    }
+    if (ok(r.e) && r.e !== r.c) {
+      const w = r.k === "b" ? "Invite sent" : joined[r.k] || "";
+      if (w) { ev.push({ t: Date.parse(r.e), w, ri }); h.push({ t: fmt(Date.parse(r.e)), w, s: Date.parse(r.e) }); }
+    }
+    if (typeof r.la === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.la)) h.push({ t: r.la, w: "Last answer", s: Date.parse(r.la + "T23:59:00Z") });
+    h.sort((x, y) => x.s - y.s);
+    hist[ri] = '<div class="acth-who">Room ' + (Number(r.n) || "?") + ": " + esc(String(r.p || "")) + " &middot; now in " + esc(cat[r.k] || "unknown") + "</div>" +
+      (h.length ? '<ul class="acth-l">' + h.map((x) => '<li><span class="actt">' + esc(x.t) + "</span> " + esc(x.w) + "</li>").join("") + "</ul>" : "");
+  });
+  if (!ev.length) return "";
+  ev.sort((a, b) => b.t - a.t);
+  const rows = ev.slice(0, 100).map((e, i) => {
+    const r = rooms[e.ri];
+    const vis = i === 0 ? "" : i < 10 ? " act10" : " act100";
+    return '<tr class="actrow' + vis + '" data-i="' + i + '" tabindex="0" role="button" aria-expanded="false"><td class="actt">' + fmt(e.t) + '</td><td><span class="actc">' + esc(cat[r.k] || "") + "</span>" + esc(e.w) + " &middot; Room " + (Number(r.n) || "?") + ": " + esc(String(r.p || "")) + "</td></tr>" +
+      '<tr class="acthist" data-i="' + i + '" hidden><td colspan="2">' + hist[e.ri] + "</td></tr>";
+  }).join("");
   const n10 = Math.min(10, ev.length), n100 = Math.min(100, ev.length);
   return '\n  <section id="activity"><h2>Latest activity</h2><table class="actl"><thead><tr><th>Date and time</th><th>What happened</th></tr></thead><tbody>' + rows + "</tbody></table>" +
-    (ev.length > 1 ? '<button type="button" class="sbtn actmore" data-n="10">Show last ' + n10 + "</button>" : "") +
+    '<p class="note">Tap a row to see that room&rsquo;s history; tap again to close it. The blue label is the room&rsquo;s line in Rooms by stage now.</p>' +
+    (ev.length > 1 ? '<button type="button" class="sbtn actmore">Show last ' + n10 + "</button>" : "") +
     "</section>" +
-    "<style>#activity .actl{width:100%;border-collapse:collapse;font-size:.85rem}#activity th{text-align:left;color:var(--ink-soft);font-weight:600;padding:4px 6px 6px 0;border-bottom:1px solid var(--line)}#activity td{padding:7px 6px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}#activity .actt{font-family:var(--mono);font-size:.78rem;white-space:nowrap}#activity .act10,#activity .act100{display:none}#activity.s10 .act10,#activity.s100 .act10,#activity.s100 .act100{display:table-row}#activity .actmore{margin-top:10px}</style>" +
-    "<script>(function(){var s=document.getElementById(\"activity\"),b=s&&s.querySelector(\".actmore\");if(!b)return;b.addEventListener(\"click\",function(){" +
-    "if(s.classList.contains(\"s100\")||(s.classList.contains(\"s10\")&&" + n100 + "<=" + n10 + ")){s.classList.remove(\"s10\",\"s100\");b.textContent=\"Show last " + n10 + "\";s.scrollIntoView({block:\"nearest\"});return}" +
-    "if(s.classList.contains(\"s10\")){s.classList.add(\"s100\");b.textContent=\"\\u2191 Back to latest\";return}" +
-    "s.classList.add(\"s10\");b.textContent=" + (n100 > n10 ? "\"Show last " + n100 + "\"" : "\"\\u2191 Back to latest\"") + "})})();</script>";
+    "<style>#activity .actl{width:100%;border-collapse:collapse;font-size:.85rem}#activity th{text-align:left;color:var(--ink-soft);font-weight:600;padding:4px 6px 6px 0;border-bottom:1px solid var(--line)}#activity td{padding:7px 6px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}#activity .actt{font-family:var(--mono);font-size:.78rem;white-space:nowrap}#activity .actc{display:block;color:var(--accent);font-weight:600;font-size:.78rem;margin-bottom:2px}#activity .actrow{cursor:pointer}#activity .actrow[aria-expanded=true] td{border-bottom:0}#activity .acthist td{background:var(--track);padding:8px 10px;border-radius:8px}#activity .acth-who{font-weight:600;margin-bottom:4px}#activity .acth-l{margin:0;padding-left:16px}#activity .acth-l li{margin:3px 0}#activity .act10,#activity .act100{display:none}#activity.s10 .actrow.act10,#activity.s100 .actrow.act10,#activity.s100 .actrow.act100{display:table-row}#activity .actmore{margin-top:10px}</style>" +
+    "<script>(function(){var s=document.getElementById(\"activity\");if(!s)return;" +
+    "function tog(r){var h=s.querySelector('.acthist[data-i=\"'+r.getAttribute('data-i')+'\"]');if(!h)return;var o=h.hidden;h.hidden=!o;r.setAttribute('aria-expanded',o?'true':'false')}" +
+    "[].forEach.call(s.querySelectorAll('.actrow'),function(r){r.addEventListener('click',function(){tog(r)});r.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();tog(r)}})});" +
+    "function closeHidden(){[].forEach.call(s.querySelectorAll('.actrow'),function(r){if(getComputedStyle(r).display==='none'){var h=s.querySelector('.acthist[data-i=\"'+r.getAttribute('data-i')+'\"]');if(h)h.hidden=true;r.setAttribute('aria-expanded','false')}})}" +
+    "var b=s.querySelector('.actmore');if(!b)return;b.addEventListener('click',function(){" +
+    "if(s.classList.contains('s100')||(s.classList.contains('s10')&&" + n100 + "<=" + n10 + ")){s.classList.remove('s10','s100');closeHidden();b.textContent='Show last " + n10 + "';s.scrollIntoView({block:'nearest'});return}" +
+    "if(s.classList.contains('s10')){s.classList.add('s100');b.textContent='\\u2191 Back to latest';return}" +
+    "s.classList.add('s10');b.textContent=" + (n100 > n10 ? "'Show last " + n100 + "'" : "'\\u2191 Back to latest'") + "})})();</script>";
 }
 
 function roomStages(statsJson: string | null): string {

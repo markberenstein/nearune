@@ -56,8 +56,17 @@ function roomStages(statsJson: string | null): string {
   const inviteBoth = n(bi.friend) + n(bi.family) + n(bi.significant_other) + n(bi.its_complicated) + n(bi.not_chosen);
   // Each line is a button that opens the rooms in that stage (Mark, Dec 13).
   // keys: which stage keys of stageRooms the line covers.
-  const row = (label: string, v: number, lvl: number, keys: string) =>
-    '<li class="stg l' + lvl + '"><button type="button" class="stgbtn" data-k="' + keys + '" aria-expanded="false"' + (v ? "" : " disabled") + '><span class="sl">' + label + '</span><span class="sv">' + v + "</span></button></li>";
+  // "+n" = rooms that entered that stage since midnight Pacific today (Mark, Dec 13).
+  const ptDay = (t: number) => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+  const today = ptDay(Date.now());
+  const newIn = (keys: string) => {
+    const ks = keys.split(" ");
+    return (Array.isArray(rooms) ? rooms : []).filter((r: any) => r && ks.includes(r.k) && typeof r.e === "string" && isFinite(Date.parse(r.e)) && ptDay(Date.parse(r.e)) === today).length;
+  };
+  const row = (label: string, v: number, lvl: number, keys: string) => {
+    const nn = newIn(keys);
+    return '<li class="stg l' + lvl + '"><button type="button" class="stgbtn" data-k="' + keys + '" aria-expanded="false"' + (v ? "" : " disabled") + '><span class="sl">' + label + '</span><span class="sv">' + (nn ? '<span class="stgnew">+' + nn + "</span> " : "") + v + "</span></button></li>";
+  };
   const list = JSON.stringify(Array.isArray(rooms) ? rooms : []).replace(/</g, "\\u003c");
   return '\n  <section id="stages"><h2>Rooms by stage</h2><ul class="stgl">' +
     row("1. Waiting for their partner", n(st.waitingInviteNotSent) + n(st.waitingForJoiner), 0, "a b") +
@@ -73,8 +82,8 @@ function roomStages(statsJson: string | null): string {
     row("Significant other", n(bi.significant_other), 2, "i_significant_other") +
     row("It&rsquo;s complicated", n(bi.its_complicated), 2, "i_its_complicated") +
     (n(bi.not_chosen) ? row("Didn&rsquo;t say", n(bi.not_chosen), 2, "i_not_chosen") : "") +
-    '</ul><p class="note">Tap a line to see its rooms. Counts every signed-up room from the latest snapshot. Closed rooms and test rooms (names starting with &ldquo;Test&rdquo;) are left out.</p></section>' +
-    "<style>.stgl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.stg{border-bottom:1px solid var(--line)}.stgbtn{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;font:inherit;font-size:.92rem;color:inherit;background:none;border:0;padding:9px 6px;min-height:44px;text-align:left;cursor:pointer;border-radius:8px}.stgbtn:hover:not([disabled]){background:var(--bg)}.stgbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.stgbtn[disabled]{cursor:default}.stgbtn .sl{color:var(--accent)}.stgbtn[disabled] .sl{color:inherit}.stgbtn[aria-expanded=true]{background:var(--bg)}.stgbtn .sv{font-family:var(--mono);font-variant-numeric:tabular-nums}.stg.l0 .stgbtn{font-weight:600}.stg.l1 .stgbtn{padding-left:24px}.stg.l2 .stgbtn{padding-left:42px;font-size:.86rem}.stgrooms{list-style:none;margin:0 0 8px;padding:4px 10px;background:var(--bg);border-radius:8px;font-size:.86rem}.stgrooms li{padding:6px 0;border-bottom:1px solid var(--line)}.stgrooms li:last-child{border-bottom:0}.stgrooms .pt{color:var(--soft);font-family:var(--mono);font-size:.76rem;margin-top:2px}</style>" +
+    '</ul><p class="note">Tap a line to see its rooms. Green +n is how many entered that stage since midnight Pacific today. Counts every signed-up room from the latest snapshot. Closed rooms and test rooms (names starting with &ldquo;Test&rdquo;) are left out.</p></section>' +
+    "<style>.stgnew{color:var(--ok);font-weight:600;font-size:.8rem;margin-right:4px}.stgl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.stg{border-bottom:1px solid var(--line)}.stgbtn{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;font:inherit;font-size:.92rem;color:inherit;background:none;border:0;padding:9px 6px;min-height:44px;text-align:left;cursor:pointer;border-radius:8px}.stgbtn:hover:not([disabled]){background:var(--bg)}.stgbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.stgbtn[disabled]{cursor:default}.stgbtn .sl{color:var(--accent)}.stgbtn[disabled] .sl{color:inherit}.stgbtn[aria-expanded=true]{background:var(--bg)}.stgbtn .sv{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0}.stg.l0 .stgbtn{font-weight:600}.stg.l1 .stgbtn{padding-left:24px}.stg.l2 .stgbtn{padding-left:42px;font-size:.86rem}.stgrooms{list-style:none;margin:0 0 8px;padding:4px 10px;background:var(--bg);border-radius:8px;font-size:.86rem}.stgrooms li{padding:6px 0;border-bottom:1px solid var(--line)}.stgrooms li:last-child{border-bottom:0}.stgrooms .pt{color:var(--soft);font-family:var(--mono);font-size:.76rem;margin-top:2px}</style>" +
     "<script>(function(){var R=" + list + ";" +
     "function age(c){var h=(Date.now()-Date.parse(c))/36e5;if(!isFinite(h))return \"\";return h<1?\"under 1 hour\":h<48?Math.round(h)+\" hours\":Math.round(h/24)+\" days\"}" +
     "[].forEach.call(document.querySelectorAll(\"#stages .stgbtn\"),function(b){b.addEventListener(\"click\",function(){" +

@@ -177,13 +177,36 @@ function featuresHtml(rooms: AdminRoomSummary[], rep: FunnelReport | null): stri
   <div class="tblwrap"><table><thead><tr><th>Room</th><th>Answers</th><th>Voice plays</th><th>Voices set up</th><th>Puzzle uploads</th><th>NHIE votes</th><th>Last used</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="muted">No rooms yet.</td></tr>'}</tbody></table></div>`;
 }
 
+// Store taps from invite links before the funnel counted them (Dec 10-13),
+// taken from the server log's [invite-event] step=store_tap lines (Mark,
+// Dec 13). Test rooms left out (merrycomet27). The Get Nearune button with no
+// badge counts as the phone's store (App Store on iPhone and computers).
+const LOGGED_STORE_TAPS: { at: string; store: "apple" | "google" }[] = [
+  { at: "2026-12-10T08:29:10Z", store: "apple" }, // happypanda52, Windows (before computers skipped the store page)
+  { at: "2026-12-10T08:40:49Z", store: "apple" }, // velvetwren23
+  { at: "2026-12-10T13:11:11Z", store: "apple" }, // speedyacorn51
+  { at: "2026-12-11T07:21:41Z", store: "apple" }, // gentlebadger52
+  { at: "2026-12-11T07:25:02Z", store: "apple" }, // brightmaple19
+  { at: "2026-12-11T15:02:11Z", store: "apple" }, // dandytulip51
+  { at: "2026-12-11T15:05:33Z", store: "apple" }, // fuzzyplum26
+  { at: "2026-12-11T15:08:03Z", store: "apple" }, // luckydaisy43
+  { at: "2026-12-12T19:00:57Z", store: "google" }, // peachymaple53
+  { at: "2026-12-12T20:30:40Z", store: "apple" }, // fuzzyharbor50
+];
+
 export function buildAnalyticsPage(rooms: AdminRoomSummary[], rep: FunnelReport | null, secret: string): string {
   const qs = "secret=" + encodeURIComponent(secret);
   const d = rep ? rep.days : 7;
   const toggle = [7, 30, 90]
     .map((n) => `<a class="${n === d ? "on" : ""}" href="/analytics?${qs}&fdays=${n}">${n}d</a>`)
     .join("");
-  const c = (k: string) => (rep ? rep.steps.find((x) => x.key === k)?.count || 0 : 0);
+  const logged = LOGGED_STORE_TAPS.filter((t) => Date.parse(t.at) >= Date.now() - d * 86400000);
+  const fromLog: Record<string, number> = {
+    invite_to_store: logged.length,
+    invite_to_store_apple: logged.filter((t) => t.store === "apple").length,
+    invite_to_store_google: logged.filter((t) => t.store === "google").length,
+  };
+  const c = (k: string) => (rep ? rep.steps.find((x) => x.key === k)?.count || 0 : 0) + (rep ? fromLog[k] || 0 : 0);
   const startedCount = rep
     ? Math.max(c("room_created") + c("friend_matched"), c("signed_up"))
     : 0;
@@ -343,7 +366,7 @@ ${ADMIN_THEME_CSS}
       <div class="card">
         <h2>Invites</h2>
         ${flow([["shared", c("invite_sent")], ["opened", c("invite_opened")], ["to a store", c("invite_to_store"), 1], ["joined", c("invite_joined"), 1]])}
-        <p class="muted">To a store: App Store ${c("invite_to_store_apple")} · Google Play ${c("invite_to_store_google")}</p>
+        <p class="muted">To a store: App Store ${c("invite_to_store_apple")} · Google Play ${c("invite_to_store_google")}${logged.length ? ` (includes ${logged.length} from the server log, Dec 10&ndash;12)` : ""}</p>
       </div>
       <div class="card">
         <h2>Notifications</h2>

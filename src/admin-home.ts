@@ -60,6 +60,7 @@ function latestActivity(statsJson: string | null): string {
   const cat: Record<string, string> = {
     a: "1a. Invite not sent yet",
     b: "1b. Invite sent",
+    c: "1c. Invite opened",
     m: "2. Waiting for a match",
     f: "3a. Make a friend match",
     i_friend: "3b. Invite: Friends",
@@ -96,7 +97,7 @@ function latestActivity(statsJson: string | null): string {
       h.push({ t: fmt(Date.parse(r.c)), w, s: Date.parse(r.c) });
     }
     if (ok(r.e) && r.e !== r.c) {
-      const w = r.k === "b" ? "Invite sent" : joined[r.k] || "";
+      const w = r.k === "b" ? "Invite sent" : r.k === "c" ? "Invite opened" : joined[r.k] || "";
       if (w) { ev.push({ t: Date.parse(r.e), w, ri }); h.push({ t: fmt(Date.parse(r.e)), w, s: Date.parse(r.e) }); }
     }
     if (typeof r.la === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.la)) h.push({ t: r.la, w: "Last answer", s: Date.parse(r.la + "T23:59:00Z") });
@@ -150,9 +151,10 @@ function roomStages(statsJson: string | null): string {
   };
   const list = JSON.stringify(Array.isArray(rooms) ? rooms : []).replace(/</g, "\\u003c");
   return '\n  <section id="stages"><h2>Rooms by stage</h2><ul class="stgl">' +
-    row("1. Waiting for their partner", n(st.waitingInviteNotSent) + n(st.waitingForJoiner), 0, "a b") +
+    row("1. Waiting for their partner", n(st.waitingInviteNotSent) + n(st.waitingForJoiner) + n(st.inviteOpened), 0, "a b c") +
     row("1a. Invite not sent yet", n(st.waitingInviteNotSent), 1, "a") +
-    row("1b. Invite sent, waiting for them to join", n(st.waitingForJoiner), 1, "b") +
+    row("1b. Invite sent, not opened yet", n(st.waitingForJoiner), 1, "b") +
+    row("1c. Invite opened, not joined yet", n(st.inviteOpened), 1, "c") +
     row("2. Waiting for a Make a friend match", n(st.waitingForMatch), 0, "m") +
     row("3. Both in and answering", n(st.bothFriendMatch) + inviteBoth, 0, "f i_friend i_family i_significant_other i_its_complicated i_not_chosen") +
     row("3a. Make a friend match", n(st.bothFriendMatch), 1, "f") +

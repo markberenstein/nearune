@@ -47,6 +47,29 @@ function lastJoinLine(rooms: any): string {
   return '<li class="stg l2 stglast">Last joined ' + esc(when) + " &middot; Room " + (Number(best.n) || "?") + ": " + esc(best.p || "") + "</li>";
 }
 
+// The latest stage change across every room, shown at the top of Rooms by
+// stage (Mark, Dec 13): when, which room, what happened, who.
+function lastChangeLine(rooms: any): string {
+  if (!Array.isArray(rooms)) return "";
+  let best: any = null;
+  for (const r of rooms) if (r && typeof r.e === "string" && isFinite(Date.parse(r.e)) && (!best || Date.parse(r.e) > Date.parse(best.e))) best = r;
+  if (!best) return "";
+  const what: Record<string, string> = {
+    a: "New room, invite not sent yet",
+    b: "Invite sent",
+    m: "Waiting for a Make a friend match",
+    f: "Make a friend match joined",
+    i_friend: "Friend joined from an invite",
+    i_family: "Family joined from an invite",
+    i_significant_other: "Significant other joined from an invite",
+    i_its_complicated: "Joined from an invite (It\u2019s complicated)",
+    i_not_chosen: "Joined from an invite",
+  };
+  const when = new Date(best.e).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT";
+  const esc = (t: string) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return '<p class="stgchg"><b>Last change:</b> ' + esc(when) + " &middot; " + esc(what[best.k] || "Stage change") + " &middot; Room " + (Number(best.n) || "?") + ": " + esc(best.p || "") + "</p>";
+}
+
 function roomStages(statsJson: string | null): string {
   let st: any = null, rooms: any = null;
   try { const d = statsJson ? JSON.parse(statsJson) : null; st = d && d.stages; rooms = d && d.stageRooms; } catch {}
@@ -68,7 +91,7 @@ function roomStages(statsJson: string | null): string {
     return '<li class="stg l' + lvl + '"><button type="button" class="stgbtn" data-k="' + keys + '" aria-expanded="false"' + (v ? "" : " disabled") + '><span class="sl">' + label + '</span><span class="sv">' + (nn ? '<span class="stgnew">+' + nn + "</span> " : "") + v + "</span></button></li>";
   };
   const list = JSON.stringify(Array.isArray(rooms) ? rooms : []).replace(/</g, "\\u003c");
-  return '\n  <section id="stages"><h2>Rooms by stage</h2><ul class="stgl">' +
+  return '\n  <section id="stages"><h2>Rooms by stage</h2>' + lastChangeLine(rooms) + '<ul class="stgl">' +
     row("1. Waiting for their partner", n(st.waitingInviteNotSent) + n(st.waitingForJoiner), 0, "a b") +
     row("1a. Invite not sent yet", n(st.waitingInviteNotSent), 1, "a") +
     row("1b. Invite sent, waiting for them to join", n(st.waitingForJoiner), 1, "b") +
@@ -83,7 +106,7 @@ function roomStages(statsJson: string | null): string {
     row("It&rsquo;s complicated", n(bi.its_complicated), 2, "i_its_complicated") +
     (n(bi.not_chosen) ? row("Didn&rsquo;t say", n(bi.not_chosen), 2, "i_not_chosen") : "") +
     '</ul><p class="note">Tap a line to see its rooms. Green +n is how many entered that stage since midnight Pacific today. Counts every signed-up room from the latest snapshot. Closed rooms and test rooms (names starting with &ldquo;Test&rdquo;) are left out.</p></section>' +
-    "<style>.stgnew{color:var(--ok);font-weight:600;font-size:.8rem;margin-right:4px}.stgl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.stg{border-bottom:1px solid var(--line)}.stgbtn{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;font:inherit;font-size:.92rem;color:inherit;background:none;border:0;padding:9px 6px;min-height:44px;text-align:left;cursor:pointer;border-radius:8px}.stgbtn:hover:not([disabled]){background:var(--bg)}.stgbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.stgbtn[disabled]{cursor:default}.stgbtn .sl{color:var(--accent)}.stgbtn[disabled] .sl{color:inherit}.stgbtn[aria-expanded=true]{background:var(--bg)}.stgbtn .sv{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0}.stg.l0 .stgbtn{font-weight:600}.stg.l1 .stgbtn{padding-left:24px}.stg.l2 .stgbtn{padding-left:42px;font-size:.86rem}.stgrooms{list-style:none;margin:0 0 8px;padding:4px 10px;background:var(--bg);border-radius:8px;font-size:.86rem}.stgrooms li{padding:6px 0;border-bottom:1px solid var(--line)}.stgrooms li:last-child{border-bottom:0}.stgrooms .pt{color:var(--soft);font-family:var(--mono);font-size:.76rem;margin-top:2px}</style>" +
+    "<style>.stgchg{margin:-4px 0 10px;font-size:.85rem;color:var(--ink-soft);line-height:1.4}.stgchg b{color:var(--ink)}.stgnew{color:var(--ok);font-weight:600;font-size:.8rem;margin-right:4px}.stgl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.stg{border-bottom:1px solid var(--line)}.stgbtn{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;font:inherit;font-size:.92rem;color:inherit;background:none;border:0;padding:9px 6px;min-height:44px;text-align:left;cursor:pointer;border-radius:8px}.stgbtn:hover:not([disabled]){background:var(--bg)}.stgbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.stgbtn[disabled]{cursor:default}.stgbtn .sl{color:var(--accent)}.stgbtn[disabled] .sl{color:inherit}.stgbtn[aria-expanded=true]{background:var(--bg)}.stgbtn .sv{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0}.stg.l0 .stgbtn{font-weight:600}.stg.l1 .stgbtn{padding-left:24px}.stg.l2 .stgbtn{padding-left:42px;font-size:.86rem}.stgrooms{list-style:none;margin:0 0 8px;padding:4px 10px;background:var(--bg);border-radius:8px;font-size:.86rem}.stgrooms li{padding:6px 0;border-bottom:1px solid var(--line)}.stgrooms li:last-child{border-bottom:0}.stgrooms .pt{color:var(--soft);font-family:var(--mono);font-size:.76rem;margin-top:2px}</style>" +
     "<script>(function(){var R=" + list + ";" +
     "function age(c){var h=(Date.now()-Date.parse(c))/36e5;if(!isFinite(h))return \"\";return h<1?\"under 1 hour\":h<48?Math.round(h)+\" hours\":Math.round(h/24)+\" days\"}" +
     "[].forEach.call(document.querySelectorAll(\"#stages .stgbtn\"),function(b){b.addEventListener(\"click\",function(){" +

@@ -408,6 +408,12 @@ export function buildStoreTapPage(opts: { inviter: string; roomId: string; dest:
 <script>(function(){var dest=${J(opts.dest)},store=${J(opts.store)},intent=${J(opts.intent)},copy=${J(opts.copyText)},room=${J(opts.roomId)};
 try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()){location.replace(dest);return;}}catch(e){}
 try{if(/Macintosh/i.test(navigator.userAgent||"")&&!(navigator.maxTouchPoints>1)){location.replace(${J(opts.web || "")});return;}}catch(e){}
+// Analytics invite funnel (Mark, Dec 13): since Dec 8 most friends open the
+// iPhone/Android link, which lands here, not on the /j/ page, so "opened" and
+// "to App Store" were missing them. Same anonymous device ID as the /j/ page.
+var jd="";try{jd=localStorage.getItem("nearuneDevice")||"";if(!/^[A-Za-z0-9]{16,64}$/.test(jd)){var jc="abcdefghijklmnopqrstuvwxyz0123456789";jd="";for(var ji=0;ji<24;ji++)jd+=jc.charAt(Math.floor(Math.random()*jc.length));localStorage.setItem("nearuneDevice",jd);}}catch(e){}
+function jsend(step){if(!jd)return;try{fetch("/api/journey",{method:"POST",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({device:jd,step:step,platform:"web"})}).catch(function(){});}catch(e){}}
+jsend("open");jsend("invite_opened");
 try{if(!localStorage.getItem("sameSkyViewer:"+room))fetch("/api/invite-event",{method:"POST",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({room:room,step:"seen"})}).catch(function(){});}catch(e){}
 var go=document.getElementById("go"),apple=document.getElementById("apple"),play=document.getElementById("play"),android=/Android/i.test(navigator.userAgent||"");
 if(android){go.setAttribute("href",intent);play.parentNode.insertBefore(play,apple);}
@@ -418,6 +424,7 @@ function old(){try{var x=document.createElement("textarea");x.value=copy;x.setAt
 function wire(el,url,which){el.addEventListener("click",function(ev){ev.preventDefault();var done=false;
 function leave(){if(done)return;done=true;location.href=url;}
 try{fetch("/api/invite-event",{method:"POST",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({room:room,step:"store_tap",store:which})}).catch(function(){});}catch(e){}
+jsend("invite_to_store");
 try{navigator.clipboard.writeText(copy).then(leave,function(){old();leave();});}catch(e){old();leave();}
 setTimeout(leave,800);});}
 wire(go,android?intent:store,"");wire(apple,apple.href,"apple");wire(play,play.href,"google");})();</script>

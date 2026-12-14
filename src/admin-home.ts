@@ -28,7 +28,7 @@ export function buildAdminHome(statsJson: string | null, secret: string, notice 
     return head(qs) + '<div class="wrap"><div class="topbar"><span class="tbt">No snapshot yet</span>' + refresh + '</div><header class="hd"><div><h1>Nearune Admin</h1></div>' + tabs + "</header>" + ntc +
       '<section><p class="note">The first snapshot is saved a minute after the main app starts, then every hour. Tap Refresh now to make one.</p></section></div>' + ADMIN_PTR + '</body></html>';
   }
-  const stagesHtml = roomStages(statsJson);
+  const stagesHtml = latestActivity(statsJson) + roomStages(statsJson);
   return head(qs) + BODY_A.replace("@@REFRESH@@", () => refresh).replace("@@NAV@@", () => tabs).replace("@@NOTICE@@", () => ntc + stagesHtml) +
     "/*DATA*/const DATA = " + safe + ";/*END*/" + BODY_B + "/*HIST*/var HIST = " + safeHist + ";/*ENDHIST*/" + BODY_C + HOME_TABS + ADMIN_PTR + "</body></html>";
 }
@@ -47,17 +47,16 @@ function lastJoinLine(rooms: any): string {
   return '<li class="stg l2 stglast">Last joined ' + esc(when) + " &middot; Room " + (Number(best.n) || "?") + ": " + esc(best.p || "") + "</li>";
 }
 
-// The latest stage change across every room, shown at the top of Rooms by
-// stage (Mark, Dec 13): when, which room, what happened, who.
-function lastChangeLine(rooms: any): string {
+// "Latest activity" (Mark, Dec 13), between the Overview tabs and Rooms by
+// stage: the newest event (date and time, what happened, room), with "Show
+// last 10" and then "Show last 100". Events come from the snapshot's stage
+// rooms: each room's creation, plus its invite send or second person's join.
+function latestActivity(statsJson: string | null): string {
+  let rooms: any = null;
+  try { const d = statsJson ? JSON.parse(statsJson) : null; rooms = d && d.stageRooms; } catch {}
   if (!Array.isArray(rooms)) return "";
-  let best: any = null;
-  for (const r of rooms) if (r && typeof r.e === "string" && isFinite(Date.parse(r.e)) && (!best || Date.parse(r.e) > Date.parse(best.e))) best = r;
-  if (!best) return "";
-  const what: Record<string, string> = {
-    a: "New room, invite not sent yet",
-    b: "Invite sent",
-    m: "Waiting for a Make a friend match",
+  const ok = (t: any) => typeof t === "string" && isFinite(Date.parse(t));
+  const joined: Record<string, string> = {
     f: "Make a friend match joined",
     i_friend: "Friend joined from an invite",
     i_family: "Family joined from an invite",
@@ -65,9 +64,34 @@ function lastChangeLine(rooms: any): string {
     i_its_complicated: "Joined from an invite (It\u2019s complicated)",
     i_not_chosen: "Joined from an invite",
   };
-  const when = new Date(best.e).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT";
+  const ev: { t: number; w: string }[] = [];
+  for (const r of rooms) {
+    if (!r) continue;
+    const who = "Room " + (Number(r.n) || "?") + ": " + String(r.p || "");
+    if (ok(r.c)) ev.push({ t: Date.parse(r.c), w: (r.k === "m" || r.k === "f" ? "New Make a friend room" : "New room") + " \u00b7 " + who });
+    if (ok(r.e) && r.e !== r.c) {
+      if (r.k === "b") ev.push({ t: Date.parse(r.e), w: "Invite sent \u00b7 " + who });
+      else if (joined[r.k]) ev.push({ t: Date.parse(r.e), w: joined[r.k] + " \u00b7 " + who });
+    }
+  }
+  if (!ev.length) return "";
+  ev.sort((a, b) => b.t - a.t);
+  const fmt = (t: number) => {
+    const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t));
+    const g = (k: string) => p.find((x) => x.type === k)?.value || "";
+    return g("year") + "-" + g("month") + "-" + g("day") + " " + g("hour") + ":" + g("minute") + " PT";
+  };
   const esc = (t: string) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return '<p class="stgchg"><b>Last change:</b> ' + esc(when) + " &middot; " + esc(what[best.k] || "Stage change") + " &middot; Room " + (Number(best.n) || "?") + ": " + esc(best.p || "") + "</p>";
+  const rows = ev.slice(0, 100).map((e, i) => '<tr class="' + (i === 0 ? "" : i < 10 ? "act10" : "act100") + '"><td class="actt">' + fmt(e.t) + "</td><td>" + esc(e.w) + "</td></tr>").join("");
+  const n10 = Math.min(10, ev.length), n100 = Math.min(100, ev.length);
+  return '\n  <section id="activity"><h2>Latest activity</h2><table class="actl"><thead><tr><th>Date and time</th><th>What happened</th></tr></thead><tbody>' + rows + "</tbody></table>" +
+    (ev.length > 1 ? '<button type="button" class="sbtn actmore" data-n="10">Show last ' + n10 + "</button>" : "") +
+    "</section>" +
+    "<style>#activity .actl{width:100%;border-collapse:collapse;font-size:.85rem}#activity th{text-align:left;color:var(--ink-soft);font-weight:600;padding:4px 6px 6px 0;border-bottom:1px solid var(--line)}#activity td{padding:7px 6px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}#activity .actt{font-family:var(--mono);font-size:.78rem;white-space:nowrap}#activity .act10,#activity .act100{display:none}#activity.s10 .act10,#activity.s100 .act10,#activity.s100 .act100{display:table-row}#activity .actmore{margin-top:10px}</style>" +
+    "<script>(function(){var s=document.getElementById(\"activity\"),b=s&&s.querySelector(\".actmore\");if(!b)return;b.addEventListener(\"click\",function(){" +
+    "if(s.classList.contains(\"s100\")||(s.classList.contains(\"s10\")&&" + n100 + "<=" + n10 + ")){s.classList.remove(\"s10\",\"s100\");b.textContent=\"Show last " + n10 + "\";s.scrollIntoView({block:\"nearest\"});return}" +
+    "if(s.classList.contains(\"s10\")){s.classList.add(\"s100\");b.textContent=\"\\u2191 Back to latest\";return}" +
+    "s.classList.add(\"s10\");b.textContent=" + (n100 > n10 ? "\"Show last " + n100 + "\"" : "\"\\u2191 Back to latest\"") + "})})();</script>";
 }
 
 function roomStages(statsJson: string | null): string {
@@ -91,7 +115,7 @@ function roomStages(statsJson: string | null): string {
     return '<li class="stg l' + lvl + '"><button type="button" class="stgbtn" data-k="' + keys + '" aria-expanded="false"' + (v ? "" : " disabled") + '><span class="sl">' + label + '</span><span class="sv">' + (nn ? '<span class="stgnew">+' + nn + "</span> " : "") + v + "</span></button></li>";
   };
   const list = JSON.stringify(Array.isArray(rooms) ? rooms : []).replace(/</g, "\\u003c");
-  return '\n  <section id="stages"><h2>Rooms by stage</h2>' + lastChangeLine(rooms) + '<ul class="stgl">' +
+  return '\n  <section id="stages"><h2>Rooms by stage</h2><ul class="stgl">' +
     row("1. Waiting for their partner", n(st.waitingInviteNotSent) + n(st.waitingForJoiner), 0, "a b") +
     row("1a. Invite not sent yet", n(st.waitingInviteNotSent), 1, "a") +
     row("1b. Invite sent, waiting for them to join", n(st.waitingForJoiner), 1, "b") +
@@ -106,7 +130,7 @@ function roomStages(statsJson: string | null): string {
     row("It&rsquo;s complicated", n(bi.its_complicated), 2, "i_its_complicated") +
     (n(bi.not_chosen) ? row("Didn&rsquo;t say", n(bi.not_chosen), 2, "i_not_chosen") : "") +
     '</ul><p class="note">Tap a line to see its rooms. Green +n is how many entered that stage since midnight Pacific today. Counts every signed-up room from the latest snapshot. Closed rooms and test rooms (names starting with &ldquo;Test&rdquo;) are left out.</p></section>' +
-    "<style>.stgchg{margin:-4px 0 10px;font-size:.85rem;color:var(--ink-soft);line-height:1.4}.stgchg b{color:var(--ink)}.stgnew{color:var(--ok);font-weight:600;font-size:.8rem;margin-right:4px}.stgl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.stg{border-bottom:1px solid var(--line)}.stgbtn{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;font:inherit;font-size:.92rem;color:inherit;background:none;border:0;padding:9px 6px;min-height:44px;text-align:left;cursor:pointer;border-radius:8px}.stgbtn:hover:not([disabled]){background:var(--bg)}.stgbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.stgbtn[disabled]{cursor:default}.stgbtn .sl{color:var(--accent)}.stgbtn[disabled] .sl{color:inherit}.stgbtn[aria-expanded=true]{background:var(--bg)}.stgbtn .sv{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0}.stg.l0 .stgbtn{font-weight:600}.stg.l1 .stgbtn{padding-left:24px}.stg.l2 .stgbtn{padding-left:42px;font-size:.86rem}.stgrooms{list-style:none;margin:0 0 8px;padding:4px 10px;background:var(--bg);border-radius:8px;font-size:.86rem}.stgrooms li{padding:6px 0;border-bottom:1px solid var(--line)}.stgrooms li:last-child{border-bottom:0}.stgrooms .pt{color:var(--soft);font-family:var(--mono);font-size:.76rem;margin-top:2px}</style>" +
+    "<style>.stgnew{color:var(--ok);font-weight:600;font-size:.8rem;margin-right:4px}.stgl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.stg{border-bottom:1px solid var(--line)}.stgbtn{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;font:inherit;font-size:.92rem;color:inherit;background:none;border:0;padding:9px 6px;min-height:44px;text-align:left;cursor:pointer;border-radius:8px}.stgbtn:hover:not([disabled]){background:var(--bg)}.stgbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.stgbtn[disabled]{cursor:default}.stgbtn .sl{color:var(--accent)}.stgbtn[disabled] .sl{color:inherit}.stgbtn[aria-expanded=true]{background:var(--bg)}.stgbtn .sv{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0}.stg.l0 .stgbtn{font-weight:600}.stg.l1 .stgbtn{padding-left:24px}.stg.l2 .stgbtn{padding-left:42px;font-size:.86rem}.stgrooms{list-style:none;margin:0 0 8px;padding:4px 10px;background:var(--bg);border-radius:8px;font-size:.86rem}.stgrooms li{padding:6px 0;border-bottom:1px solid var(--line)}.stgrooms li:last-child{border-bottom:0}.stgrooms .pt{color:var(--soft);font-family:var(--mono);font-size:.76rem;margin-top:2px}</style>" +
     "<script>(function(){var R=" + list + ";" +
     "function age(c){var h=(Date.now()-Date.parse(c))/36e5;if(!isFinite(h))return \"\";return h<1?\"under 1 hour\":h<48?Math.round(h)+\" hours\":Math.round(h/24)+\" days\"}" +
     "[].forEach.call(document.querySelectorAll(\"#stages .stgbtn\"),function(b){b.addEventListener(\"click\",function(){" +

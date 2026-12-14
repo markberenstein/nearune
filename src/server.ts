@@ -2178,7 +2178,7 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
     if (req.method === "POST" && restPath === "/api/invite-share") {
       if (!rateLimit("invite-share:" + clientIp(req, server), 60, HOUR)) return json({ ok: false }, { status: 429 });
       const body = await readJson(req);
-      const result = typeof body?.result === "string" && /^(completed|cancelled|opened|copied|failed)$/.test(body.result) ? body.result : "";
+      const result = typeof body?.result === "string" && /^(tapped|completed|cancelled|opened|copied|failed)$/.test(body.result) ? body.result : "";
       const via = typeof body?.via === "string" && /^[a-z]{1,20}$/.test(body.via) ? body.via : "other";
       if (!result) return json({ ok: false }, { status: 400 });
       const cur = await loadState(roomId);

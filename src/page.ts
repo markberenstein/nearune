@@ -5118,6 +5118,7 @@ const RAW = String.raw`<!doctype html>
       var copyText = url === lastInviteUrl ? inviteMessage(url) : url;
       nrTrack("invite_sent"); markInviteShared();
       var mine = url === lastInviteUrl;
+      if (mine) shareLog("tapped", "copy");
       if (mine) { funnelPing("invite_copied"); funnelPing("invite_via_copy"); }
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(copyText).then(function () { if (mine) shareLog("copied", "copy"); done(); }, function () { if (mine) shareLog("failed", "copy"); window.prompt(t("Copy this link:"), url); });
       else { window.prompt(t("Copy this link:"), url); done(); }
@@ -5240,15 +5241,25 @@ const RAW = String.raw`<!doctype html>
     // so no invite screen had one clear Send button.)
     var btn = h("button", { class: cls || "switch-link", text: labelText });
     btn.addEventListener("click", function () {
-      nrTrack("invite_sent"); markInviteShared();
       var mine = url === lastInviteUrl;
+      // Every tap is logged before anything else (Mark, Dec 14), so a tap that
+      // goes nowhere shows up as "tapped" with no "completed"/"cancelled" after it,
+      // instead of looking like nobody tapped at all.
+      if (mine) shareLog("tapped", navigator.share ? "sheet" : (navigator.clipboard && navigator.clipboard.writeText ? "copy" : "none"));
+      try {
+      nrTrack("invite_sent"); markInviteShared();
       if (navigator.share) {
         // The browser's share screen. Anything but a finished share brings up
         // the "Didn't send it?" card, so a failure never looks like a send.
         var webShare = function () {
           // The invite always goes out as the message with its two store links,
           // never as a bare page link (Mark, Dec 8).
-          navigator.share(mine ? { text: inviteMessage(url) } : { url: url }).then(function () {
+          var p;
+          // Some Android web views have navigator.share but throw right away
+          // instead of returning a promise: treat that as a failed share.
+          try { p = navigator.share(mine ? { text: inviteMessage(url) } : { url: url }); }
+          catch (e0) { if (mine) shareLog("failed", "sheet"); shareCancelled(url); return; }
+          p.then(function () {
             funnelPing("invite_share_done"); metaInviteSent(); funnelPing("invite_via_sheet");
             if (mine) { shareLog("completed", "sheet"); headsUpLater(); }
           }, function (e) {
@@ -5270,7 +5281,9 @@ const RAW = String.raw`<!doctype html>
         // message (see NearuneSharePlugin in SceneDelegate.swift).
         var NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NearuneShare;
         if (iosApp && url === lastInviteUrl && NS && NS.share) {
-          NS.share({ text: inviteMessage(url) }).then(function (r) {
+          var np;
+          try { np = NS.share({ text: inviteMessage(url) }); } catch (e1) { webShare(); return; }
+          np.then(function (r) {
             if (r && r.completed) { var via = shareActivityName(r.activity); funnelPing("invite_share_done"); headsUpLater(); metaInviteSent(); funnelPing("invite_via_" + via); shareLog("completed", via); }
             else { funnelPing("invite_share_cancel"); shareLog("cancelled", "sheet"); shareCancelled(url); }
           }, webShare);
@@ -5280,7 +5293,13 @@ const RAW = String.raw`<!doctype html>
       } else if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(url === lastInviteUrl ? inviteMessage(url) : url).then(function () { funnelPing("invite_copied"); funnelPing("invite_via_copy"); if (mine) { shareLog("copied", "copy"); headsUpLater(); } btn.textContent = t("Copied! Now paste it in a chat"); setTimeout(function () { btn.textContent = labelText; }, 1500); }, function () { if (mine) shareLog("failed", "copy"); });
       } else {
+        if (mine) shareLog("failed", "none");
         window.prompt(t("Copy this link:"), url === lastInviteUrl ? inviteMessage(url) : url);
+      }
+      } catch (e2) {
+        // Anything unexpected: log it and offer the "Didn't send it?" card.
+        if (mine) shareLog("failed", "error");
+        try { shareCancelled(url); } catch (e3) {}
       }
     });
     return btn;

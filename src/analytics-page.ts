@@ -342,7 +342,8 @@ ${ADMIN_THEME_CSS}
     <div>
       <div class="card">
         <h2>Invites</h2>
-        ${flow([["shared", c("invite_sent")], ["opened", c("invite_opened")], ["to App Store", c("invite_to_store"), 1], ["joined", c("invite_joined"), 1]])}
+        ${flow([["shared", c("invite_sent")], ["opened", c("invite_opened")], ["to a store", c("invite_to_store"), 1], ["joined", c("invite_joined"), 1]])}
+        <p class="muted">To a store: App Store ${c("invite_to_store_apple")} · Google Play ${c("invite_to_store_google")}</p>
       </div>
       <div class="card">
         <h2>Notifications</h2>

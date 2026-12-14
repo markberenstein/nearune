@@ -3974,6 +3974,67 @@ async function inviteStuckSweep(): Promise<void> {
 setTimeout(inviteStuckSweep, 90 * 1000);
 setInterval(inviteStuckSweep, 15 * 60 * 1000);
 
+// One-time thank-you push (Mark, Dec 13) to an inviter who has waited a long
+// time on a stuck invite, with a one-line status report and the exact time
+// (in their own clock) their link stays open. Rooms are named one by one:
+//   INVITE_THANKS_ROOMS=mellowtide80
+//   INVITE_THANKS=dry  -> logs who would get it and the exact text
+//   INVITE_THANKS=send -> sends once per room, 9 AM-9 PM their time, only while
+//                         the link is still open and the person hasn't joined
+const INVITE_THANKS_UNTIL = Date.parse("2026-12-16T08:00:00Z");
+async function inviteThanksSweep(): Promise<void> {
+  const mode = (Bun.env.INVITE_THANKS || "").trim().toLowerCase();
+  if ((mode !== "dry" && mode !== "send") || Date.now() > INVITE_THANKS_UNTIL) return;
+  const ids = String(Bun.env.INVITE_THANKS_ROOMS || "").split(",").map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z0-9]{1,40}$/.test(x));
+  const lines: string[] = [];
+  let sent = 0, failed = 0;
+  try {
+    for (const id of ids) {
+      let st: any;
+      try { if (!(await roomExists(id))) { lines.push(id + " (no such room)"); continue; } st = await loadState(id); } catch { continue; }
+      if (st.inviteThanksSent) { lines.push(id + " (already sent)"); continue; }
+      for (const other of ["mark", "nikita"] as PersonKey[]) {
+        const inv = st.pendingInvite && st.pendingInvite[other];
+        if (!inv || !inv.token) continue;
+        if (st.people && st.people[other] && st.people[other].confirmed) { lines.push(id + " (partner joined, skipped)"); continue; }
+        if (!inviteLive(inv)) { lines.push(id + " (link expired, skipped)"); continue; }
+        const inviterKey: PersonKey = other === "mark" ? "nikita" : "mark";
+        const inviter = st.people && st.people[inviterKey];
+        const sub = st.pushSubs && st.pushSubs[inviterKey];
+        if (!inviter || !inviter.confirmed) continue;
+        if (!sub) { lines.push(id + " (" + String(inviter.name || "?").split(" ")[0] + ": notifications off)"); continue; }
+        const tz = inviter.tz || "UTC";
+        const until = new Date(Date.parse(inv.at) + INVITE_TTL_MS);
+        let untilText = "";
+        try { untilText = until.toLocaleString("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch { untilText = until.toISOString().slice(0, 16).replace("T", " ") + " UTC"; }
+        const hr = localHour(inviter.tz);
+        const inWindow = hr >= 9 && hr < 21;
+        let pLang = inviter.language ? langCodeForName(String(inviter.language)) : null;
+        if (pLang === "pt" && /Portugal$/i.test(String(inviter.location || ""))) pLang = "pt-PT";
+        if (pLang && /^(gib|tlh)$/.test(pLang)) pLang = null;
+        const first = String(inviter.name || "").split(" ")[0];
+        const w = invitedLabel(st.relationship);
+        const sTitle = "Thank you for your patience" + (first ? ", " + first : "");
+        const sBody = "We're deeply grateful. Your invite works. Status: link active ✅ · App Store reached ✅ · " + w + " can join until " + untilText + ".";
+        let preview = "";
+        if (mode === "dry" && pLang && pLang !== "en") {
+          const tr = await Promise.race([uiTranslateBatch([sTitle, sBody], pLang).catch(() => [] as string[]), new Promise<string[]>((r) => setTimeout(() => r([]), 15000))]);
+          preview = tr[0] ? " → " + tr[0] + " / " + (tr[1] || "") : " (translation not ready)";
+        }
+        lines.push(id + " (" + (first || "?") + ", " + tz + " " + hr + "h" + (inWindow ? "" : ", later") + ", " + (pLang || "en") + " | " + sTitle + " / " + sBody + preview + ")");
+        if (mode !== "send" || !inWindow) continue;
+        const res = await sendPush(sub, { title: sTitle, body: sBody, tag: "invite-thanks", url: "/r/" + id + "/", ...(pLang && pLang !== "en" ? { lang: pLang } : {}) } as any);
+        if (res.ok || res.gone) await saveState(id, (s2: any) => { s2.inviteThanksSent = new Date().toISOString(); if (res.gone && s2.pushSubs) delete s2.pushSubs[inviterKey]; });
+        if (res.ok) sent++; else failed++;
+        console.log("[invite-thanks] room=" + id + " " + (res.ok ? "sent" : res.gone ? "gone (app removed)" : "failed"));
+      }
+    }
+    console.log("[invite-thanks] " + mode + ": " + lines.join(" | ") + (mode === "send" ? "; sent " + sent + ", failed " + failed : ""));
+  } catch (err) { console.error("[invite-thanks] failed", err); }
+}
+setTimeout(inviteThanksSweep, 80 * 1000);
+setInterval(inviteThanksSweep, 15 * 60 * 1000);
+
 // Rooms nobody ever signed up in (someone tapped "Invite your first Nearune
 // partner" and left the form) are removed 24 hours after the last sign-up
 // activity in them. Nothing was entered, so nothing is lost; if the person

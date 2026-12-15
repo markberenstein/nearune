@@ -4309,7 +4309,7 @@ const RAW = String.raw`<!doctype html>
     btn.disabled = regBusy;
     btn.addEventListener("click", function () {
       inviteEventLog("join_tap");
-      if (!acceptDraft.name.trim()) { regError = "Type the name your friend calls you, so they know it's you."; renderApp(); return; }
+      if (!acceptDraft.name.trim()) { regError = "Almost there! What should your friend call you? Add your name and you're in."; renderApp(); return; }
       if (!acceptDraft.location.trim()) { acceptDraft.cityEditing = true; regError = t("Enter the city where you're based."); renderApp(); return; }
       if (locCityBlocks) { acceptDraft.cityEditing = true; regError = locCityError; renderApp(); return; }
       regBusy = true; regError = ""; renderApp();
@@ -4480,7 +4480,7 @@ const RAW = String.raw`<!doctype html>
   }
   function fillerName(n) {
     var x = String(n || "").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[.!?,]+$/, "").trim();
-    return /^(i|i'm|im|i am|i don't|i dont|the|a|an|hi|hello|hey|yes|no|ok|okay|me|you|name|my name|test|it|is|and|so|we|what|who)$/.test(x);
+    return x === "test";
   }
   function submitRegister() {
     var name = cleanName(registerDraft.name), email = registerDraft.email.trim();
@@ -4489,10 +4489,10 @@ const RAW = String.raw`<!doctype html>
     // gets a red outline and focus, and the button says what's missing, so a
     // tap on Continue never looks like nothing happened.
     regErrField = "";
-    if (!name) { funnelPing("reg_err_name"); regErrField = "name"; regError = t("Type the name your friend calls you, so they know it's you."); renderApp(); return; }
-    // Filler words the phone keyboard suggests in an empty box ("I", "I'm",
-    // "The"...). Several people tapped one to get past the name box, and their
-    // invite then read "I'm invited you to Nearune". Ask for a real name.
+    if (!name) { funnelPing("reg_err_name"); regErrField = "name"; regError = t("Almost there! What should your friend call you? Add your name and you're in."); renderApp(); return; }
+    // Only the literal name "test" is turned away. Other filler words the phone
+    // keyboard suggests ("I", "I'm", "The"...) were once blocked too, but that
+    // stopped real people at the form, so they are accepted now.
     if (fillerName(name)) { funnelPing("reg_err_filler"); regErrField = "name"; regError = t("Please enter the name your friend knows you by. It's what your invite will show."); renderApp(); return; }
     // Empty city: fill it quietly from the connection, then the phone's time
     // zone, and carry on. Only complain if both come up empty.

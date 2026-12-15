@@ -199,7 +199,7 @@ export function buildCirclePageHtml(): string {
       '<button class="type" data-t="thruple" aria-pressed="false"><b>Thruple</b><span>3 partners</span></button></div>' +
       '<label for="gName">Group name</label><input type="text" id="gName" maxlength="40" placeholder="e.g. The Sunday crew">' +
       placeAndNameFields("c") +
-      '<div style="margin-top:16px"><button class="btn wide" id="createBtn">Start group</button></div><div class="err" id="createErr"></div><p class="muted">Free for 30 days. Then $4.99 a month for the whole group, paid by one of you.</p></div>';
+      '<div style="margin-top:16px"><button class="btn wide" id="createBtn">Start 30 days free</button></div><div class="err" id="createErr"></div><p class="sub" style="margin-top:14px"><strong>30 days free.</strong> No payment details needed. You won’t be asked to pay until after the 30th day.</p><p class="muted">After that, it’s $4.99 a month for the whole group, paid by one of you. Nothing renews by itself.</p></div>';
     Array.prototype.forEach.call(app.querySelectorAll(".type"), function (b) {
       b.onclick = function () {
         type = b.getAttribute("data-t");
@@ -220,6 +220,22 @@ export function buildCirclePageHtml(): string {
     navLinks();
   }
   function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; }
+
+  // From "Open" in a Nearune room: you're already a member, so no form.
+  function openView(id, code) {
+    if (store.groups[id]) { history.replaceState({}, "", "/c/" + id); return groupView(id); }
+    app.innerHTML = '<p class="muted" style="padding-top:40px">Opening your group…</p>';
+    api("POST", "/circle/api/g/" + id + "/open", { code: code }).then(function (r) {
+      if (!r.ok) {
+        app.innerHTML = '<header class="top"><a class="back" href="/vicini" data-nav>‹ Vicini</a></header><h1>This link can’t be used</h1><p class="sub">' + esc(r.data.error || "Try again.") + '</p>';
+        return navLinks();
+      }
+      store.groups[id] = { mid: r.data.mid, secret: r.data.secret, name: r.data.name, groupType: r.data.groupType };
+      saveStore(store);
+      history.replaceState({}, "", "/c/" + id);
+      groupView(id);
+    });
+  }
 
   function joinView(id, token) {
     if (store.groups[id]) { history.replaceState({}, "", "/c/" + id); return groupView(id); }
@@ -284,7 +300,7 @@ export function buildCirclePageHtml(): string {
     var p = s.pass;
     if (!p) return "";
     if (!p.paused) {
-      return '<p class="muted">' + (p.trial ? "Free until " + passDay(p.until) + ". Then one of you pays $4.99 a month for the whole group."
+      return '<p class="muted">' + (p.trial ? "Free until " + passDay(p.until) + ". Nobody is asked to pay before then. After that, it’s $4.99 a month for the whole group, paid by one of you."
         : "Paid until " + passDay(p.until) + (p.lastPaid ? ", thanks to " + esc(p.lastPaid.name) : "") + ".") + '</p>';
     }
     var people = p.among.map(function (mid) { return s.members.filter(function (m) { return m.id === mid; })[0]; }).filter(Boolean);
@@ -481,6 +497,7 @@ export function buildCirclePageHtml(): string {
     setPageSky(null);
     var p = location.pathname, q = new URLSearchParams(location.search);
     var m;
+    if ((m = p.match(/^\/c\/([a-z0-9]{10})\/k\/([a-z0-9]{16})\/?$/))) return openView(m[1], m[2]);
     if ((m = p.match(/^\/c\/([a-z0-9]{10})\/j\/([a-z0-9]{16})\/?$/))) return joinView(m[1], m[2]);
     if ((m = p.match(/^\/c\/([a-z0-9]{10})\/?$/))) return groupView(m[1], q.get("new") === "1");
     if (q.get("new") === "1") return createForm();

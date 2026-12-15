@@ -66,6 +66,8 @@ import { startQaSchedule, lastQaReport, runQa, roomQaOnce } from "./qa";
 const tzBackfillAt = new Map<string, number>();
 import { sendPush, pushConfigured, vapidPublicKey, anyPushConfigured, setBadgeResolver, rememberPushLang } from "./push";
 import { handleCircle } from "./circle";
+import { handleViciniRoom } from "./vicini-link";
+import { buildStartPage } from "./vicini-start";
 // Deferred invites: network -> invite destination for 48 hours (see
 // /api/deferred-invite). Saved so an app update doesn't drop them; the
 // network address itself is never stored, only a one-way hash of it.
@@ -364,7 +366,7 @@ const FUNNEL_STEPS = new Set([
   "invite_shared", "invite_emailed",
   // What happened in the share screen after Send: finished (picked an app or
   // person), closed without sending, or copied the link instead.
-  "invite_share_done", "invite_share_cancel", "invite_copied", "share_catch_shown", "share_catch_sent", "share_catch_remind", "share_catch_later","invite_page_opened", "invite_answer_step", "invite_answered_first", "invite_answer_skipped", "friend_answered_first", "alba_pill_shown", "alba_pill_tap", "friend_streak_invite_shown", "friend_streak_invite_tap", "friend_ask_shown", "friend_ask_sent", "friend_ask_yes",
+  "invite_share_done", "invite_share_cancel", "invite_copied", "share_catch_shown", "share_catch_sent", "share_catch_remind", "share_catch_later","invite_page_opened", "invite_answer_step", "invite_answered_first", "invite_answer_skipped", "friend_answered_first", "alba_pill_shown", "alba_pill_tap", "vicini_offer_shown", "vicini_offer_tap", "vicini_started", "vicini_join_shown", "vicini_joined", "vicini_opened", "vicini_shared", "friend_streak_invite_shown", "friend_streak_invite_tap", "friend_ask_shown", "friend_ask_sent", "friend_ask_yes",
   "invite_via_messages", "invite_via_whatsapp", "invite_via_mail", "invite_via_messenger", "invite_via_instagram", "invite_via_telegram", "invite_via_otherchat", "invite_via_sms", "invite_via_copy", "invite_via_sheet", "invite_via_other", "invite_via_email", "invite_email_open",
   "reach_yes", "reach_unsure", "reach_notsent",
   // Changed the "Invitation language" picker on the invite card.
@@ -1211,6 +1213,11 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" },
       });
     }
+    // Vicini's "Want something just for two?" (src/vicini-start.ts).
+    if (req.method === "GET" && url.pathname === "/start") {
+      return new Response(buildStartPage(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+    }
+
     if (req.method === "GET" && (url.pathname === "/get" || url.pathname === "/get/")) {
       return new Response(buildGetPage(), {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" },
@@ -2057,6 +2064,19 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
     }
 
     // The person's code to connect their Alba app, and disconnecting from the room side.
+    // "Bring in more people", Powered by Vicini (src/vicini-link.ts).
+    if (req.method === "POST" && restPath === "/api/vicini") {
+      const body = await readJson(req);
+      if ((body?.action === "start" || body?.action === "join") && !rateLimit("vicini:" + clientIp(req, server), 20, HOUR)) return json({ error: "rate_limited" }, { status: 429 });
+      try {
+        const out = await handleViciniRoom(roomId, body, publicOrigin);
+        return json(out.body, { status: out.status });
+      } catch (e: any) {
+        console.log("[vicini-link] failed room=" + (roomId || "main") + " " + (e && e.message));
+        return json({ error: "try_again" }, { status: 503 });
+      }
+    }
+
     if (req.method === "POST" && (restPath === "/api/alba-code" || restPath === "/api/alba-unlink")) {
       const body = await readJson(req);
       if (!isPerson(body?.who)) return json({ error: "invalid" }, { status: 400 });

@@ -175,6 +175,14 @@ something here changes, update this file in the same commit.
   `VICINI_DUE_GROUPS` (group ids for testing and store review: already due, anyone can pay after the
   spin, a pass lasts 1 hour). Vicini's support, privacy and terms pages: `src/circle-legal.ts`.
 
+- `VICINI_IN_ROOMS`: "Bring in more people", Powered by Vicini, in two-person rooms
+  (`src/vicini-link.ts`, cards in `src/page.ts` next to `loadThemeSong`). On Today, "+ Add more people" under the
+  two "world right now" buttons opens the card on Local Feel; the partner's Join card is on Today. Unset/off by default; `on`
+  for all, or a comma list of room ids to test. Never in Make a friend rooms or before both joined.
+  It makes a separate Vicini group; the room stays two people. Turn on once Vicini is live in both stores.
+- `/start` (`src/vicini-start.ts`): where Vicini's "Want something just for two?" lands. Name and city
+  travel after the `#`, so they never reach the server.
+
 ## Open items (update as they close)
 
 - **Google Play:** appeal accepted Dec 8. Submit a new Android build (Codemagic, then

@@ -536,6 +536,35 @@ const RAW = String.raw`<!doctype html>
   .start-text { display: flex; flex-direction: column; gap: 4px; }
   .start-text strong { font-size: 1.05rem; }
   .start-text span { font-size: 0.88rem; opacity: 0.75; line-height: 1.35; }
+  .vicini-card { background: #1B2450; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.22); border-radius: 20px; padding: 18px; margin: 18px 0; text-align: left; }
+  .vicini-card h3 { margin: 0 0 4px; font-size: 1.1rem; color: #FFFFFF; overflow-wrap: anywhere; }
+  .vicini-card p { margin: 0 0 12px; font-size: 0.92rem; line-height: 1.45; color: #E4E7F7; }
+  .vicini-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .vicini-row .picker-btn { flex: 1; min-height: 46px; text-align: center; text-decoration: none; }
+  .vicini-card .picker-btn { background: transparent; color: #FFFFFF; border-color: #AEB6DD; }
+  .vicini-card .picker-btn.vicini-go, .vicini-form .picker-btn.vicini-go { background: #FFCF66; color: #1B1F3B; border-color: #FFCF66; }
+  .vicini-card .vicini-by { margin: 12px 0 0; font-size: 0.78rem; color: #C8CDEB; }
+  .vicini-card .vicini-err { margin: 10px 0 0; color: #FFD2C9; }
+  .picker-card.vicini-form { background: #FFFFFF; color: #1B1F3B; }
+  .picker-card.vicini-form h2 { color: #1B1F3B; }
+  .picker-card.vicini-form p { color: #4A4F6B; margin-bottom: 14px; }
+  .picker-card.vicini-form .vicini-note { font-size: 0.82rem; margin: 8px 0 12px; }
+  .picker-card.vicini-form .vicini-err { color: #A3261B; font-weight: 700; }
+  .picker-card.vicini-form .vicini-by { margin: 14px 0 0; font-size: 0.78rem; }
+  .vicini-card p.vicini-free { font-weight: 800; color: #FFCF66; }
+  .vicini-trial { margin: 14px 0 12px; padding: 14px; border-radius: 14px; background: #FFF1CC; color: #1B1F3B; text-align: center; }
+  .vicini-trial strong { display: block; font-size: 1.35rem; margin-bottom: 4px; color: #1B1F3B; }
+  .vicini-trial span { display: block; font-size: 0.9rem; line-height: 1.4; color: #1B1F3B; }
+  .vicini-trial .vicini-after { margin-top: 8px; font-size: 0.8rem; color: #4A4F6B; }
+  .vicini-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 46px; margin: 10px 0 4px; padding: 10px 16px; border-radius: 999px; border: 1px solid #AEB6DD; background: #1B2450; color: #FFFFFF; font: inherit; cursor: pointer; text-align: left; }
+  .vicini-link-main { font-weight: 800; font-size: 0.95rem; color: #FFFFFF; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vicini-link-sub { font-weight: 700; font-size: 0.82rem; color: #FFCF66; flex-shrink: 0; }
+  .vicini-types { display: flex; gap: 6px; }
+  .vicini-types .picker-btn { flex: 1; padding: 12px 4px; font-size: 0.88rem; }
+  .vicini-form .picker-btn { background: #FFFFFF; color: #1B1F3B; border-color: #8A8FA8; }
+  .vicini-types .picker-btn.on { background: #1B2450; color: #FFFFFF; border-color: #1B2450; }
+  .vicini-name { width: 100%; font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid #8A8FA8; background: #FFFFFF; color: #1B1F3B; }
+  .vicini-name::placeholder { color: #5F6480; opacity: 1; }
   .picker-card { background: var(--surface); border-radius: var(--radius); padding: 30px 26px; max-width: 360px; width: 100%; text-align: center; box-shadow: 0 8px 30px var(--shadow); }
   .picker-card h2 { font-family: 'Manrope', sans-serif; font-weight: 700; font-size: 1.3rem; margin: 0 0 6px; }
   .picker-card p { color: var(--ink-soft); font-size: 0.88rem; margin: 0 0 20px; }
@@ -6618,6 +6647,7 @@ const RAW = String.raw`<!doctype html>
 
     if (showDeleteConfirm) { app.appendChild(deleteConfirmScreen()); return; }
     if (settingsOpen) { app.appendChild(settingsSheet()); return; }
+    if (viciniForm) { app.appendChild(viciniFormCard()); return; }
 
     addPart(app, "header", header);
     addPart(app, "matchWelcome", matchWelcomeCard);
@@ -6630,6 +6660,7 @@ const RAW = String.raw`<!doctype html>
     // voice-recording box, per feedback (see its new call site below).
     addPart(app, "travel", travelBlock);
     addPart(app, "status", statusRow);
+    if (activeTab === "today") addPart(app, "viciniLink", viciniLink);
     // SANDBOX EXPERIMENT: the weather badge + blurb now sit here (where the
     // "next question" countdown used to be), right under the status row.
     addPart(app, "weather", weatherWidgetBlock);
@@ -6641,6 +6672,7 @@ const RAW = String.raw`<!doctype html>
     // itself, respectively.
     if (activeTab === "puzzle" && friendLimited()) activeTab = "today";
     if (activeTab === "local") {
+      addPart(app, "vicini", viciniCard);
       addPart(app, "themesong", themeSongBlock);
       addPart(app, "news", newsLineBlock);
       addPart(app, "music", musicLineBlock);
@@ -6663,6 +6695,7 @@ const RAW = String.raw`<!doctype html>
         addPart(app, "friendAsk", friendAskCard);
         addPart(app, "question", questionCard);
         addPart(app, "depthToday", depthTodayRow);
+        addPart(app, "viciniJoin", viciniJoinCard);
         addPart(app, "friendStreakInvite", friendStreakInviteCard);
         // Streak right under today's answers (the reward for answering),
         // then tomorrow's vote as the next step (Mark, Nov 28).
@@ -9719,7 +9752,129 @@ const RAW = String.raw`<!doctype html>
   }
   // Song for today (see themesong.ts) — the server saves one per person per
   // day, so this only asks Alba on the first visit of their morning.
+  // ---- "Bring in more people", Powered by Vicini (src/vicini-link.ts) ----
+  // A separate group for up to 6. This room never changes.
+  var vicini = null, viciniForm = null, viciniBusy = false, viciniErr = "", viciniAt = 0;
+  function viciniHideKey(k) { return "nearuneVicini" + k + ":" + (ROOM || "main") + ":" + viewerKey; }
+  function viciniHidden(k) { try { return !!localStorage.getItem(viciniHideKey(k)); } catch (e) { return false; } }
+  async function viciniCall(body) {
+    var r = await fetch(RP + "/api/vicini", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({ who: viewerKey }, body || {})) });
+    var d = await r.json();
+    if (!r.ok) { var e = new Error("vicini"); e.code = d && d.error; throw e; }
+    return d;
+  }
+  async function loadVicini() {
+    if (!viewerKey || !state || state.origin === "friend" || Date.now() - viciniAt < 60000) return;
+    viciniAt = Date.now();
+    try { vicini = await viciniCall(); } catch (e) { return; }
+    if (vicini && vicini.on) backgroundRender();
+  }
+  function viciniBy() { return h("p", { class: "vicini-by", text: t("Powered by Vicini") }); }
+  function viciniBtn(label, main, fn) {
+    var b = h("button", { type: "button", class: "picker-btn" + (main ? " vicini-go" : ""), text: label });
+    if (viciniBusy) b.disabled = true;
+    b.addEventListener("click", fn); return b;
+  }
+  function viciniAct(body, step) {
+    viciniBusy = true; viciniErr = ""; renderApp();
+    return viciniCall(body).then(function (d) { vicini = d; viciniForm = null; funnelPing(step); }, function (e) {
+      viciniErr = e.code === "name" ? t("Give your group a name.") : e.code === "full" ? t("This group is full.") : t("That didn't work. Try again in a minute.");
+    }).then(function () { viciniBusy = false; renderApp(); });
+  }
+  // Their partner started a group: join with one tap, or not.
+  function viciniJoinCard() {
+    var g = vicini && vicini.on && vicini.group;
+    if (!g || g.mine || g.full || viciniHidden("NoJoin")) return null;
+    funnelPing("vicini_join_shown");
+    var c = h("div", { class: "vicini-card" });
+    c.appendChild(h("h3", { text: tTemplate("{name} started {group}", { name: personName(g.by), group: g.name }) }));
+    c.appendChild(h("p", { text: t("One question a day for the whole group. Your name and city are shared with the group. This room stays just the two of you.") }));
+    c.appendChild(h("div", { class: "vicini-row" }, [
+      viciniBtn(t("Join"), true, function () { viciniAct({ action: "join" }, "vicini_joined"); }),
+      viciniBtn(t("Not now"), false, function () { try { localStorage.setItem(viciniHideKey("NoJoin"), "1"); } catch (e) {} renderApp(); }),
+    ]));
+    if (viciniErr) c.appendChild(h("p", { class: "vicini-err", text: viciniErr }));
+    c.appendChild(viciniBy());
+    return c;
+  }
+  // Under the two "world right now" buttons on Today: opens Local Feel, where
+  // the group card is (Mark, Dec 15).
+  function viciniLink() {
+    if (!vicini || !vicini.on || (vicini.group && !vicini.group.mine)) return null;
+    var g = vicini.group;
+    if (!g) funnelPing("vicini_offer_shown");
+    var b = h("button", { type: "button", class: "vicini-link" }, [
+      h("span", { class: "vicini-link-main", text: g ? g.name + " \u00B7 " + tTemplate("{count} of {max}", { count: g.count, max: g.max }) : "+ " + t("Add more people") }),
+      h("span", { class: "vicini-link-sub", text: g ? t("Open your group") : t("30 days free") }),
+    ]);
+    b.addEventListener("click", function () {
+      setActiveTab("local");
+      setTimeout(function () { var c = document.getElementById("viciniCard"); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60);
+    });
+    return b;
+  }
+  function viciniCard() {
+    if (!vicini || !vicini.on) return null;
+    var g = vicini.group, c = h("div", { class: "vicini-card", id: "viciniCard" });
+    if (g && !g.mine) return null;
+    if (!g) {
+      c.appendChild(h("h3", { text: t("Bring in more people") }));
+      c.appendChild(h("p", { text: t("Start a group for up to 6. Your room stays just the two of you.") }));
+      c.appendChild(h("p", { class: "vicini-free", text: t("30 days free. No payment details needed.") }));
+      c.appendChild(h("div", { class: "vicini-row" }, [
+        viciniBtn(t("Start a group"), true, function () { funnelPing("vicini_offer_tap"); viciniErr = ""; viciniForm = { type: "friends", name: "" }; renderApp(); window.scrollTo(0, 0); }),
+      ]));
+    } else {
+      c.appendChild(h("h3", { text: g.name }));
+      c.appendChild(h("p", { text: tTemplate("{count} of {max} people", { count: g.count, max: g.max }) }));
+      // A real link: in the app, it opens the Vicini app, or the browser.
+      var open = h("a", { class: "picker-btn vicini-go", href: g.open, target: "_blank", rel: "noopener", text: t("Open") });
+      open.addEventListener("click", function () { funnelPing("vicini_opened"); viciniAt = 0; });
+      var row = h("div", { class: "vicini-row" }, [open]);
+      if (g.invite) row.appendChild(viciniBtn(t("Invite people"), false, function () {
+        var b = this, text = tTemplate("Join {group}: one question a day for all of us.", { group: g.name }) + " " + g.invite;
+        funnelPing("vicini_shared");
+        if (navigator.share) { navigator.share({ text: text }).then(function () {}, function () {}); return; }
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { b.textContent = t("Copied"); }, function () { window.prompt("", g.invite); });
+        else window.prompt("", g.invite);
+      }));
+      c.appendChild(row);
+    }
+    c.appendChild(viciniBy());
+    return c;
+  }
+  function viciniFormCard() {
+    var f = viciniForm, wrap = h("div", { class: "picker-overlay" }), c = h("div", { class: "picker-card vicini-form" });
+    c.appendChild(h("h2", { text: t("Start a group") }));
+    c.appendChild(h("p", { text: t("It's separate from this room. New people never see your answers, photos or voice here.") }));
+    var types = h("div", { class: "vicini-types" });
+    [["friends", "Friends"], ["family", "Family"], ["thruple", "Thruple"]].forEach(function (o) {
+      var b = h("button", { type: "button", class: "picker-btn" + (f.type === o[0] ? " on" : ""), "aria-pressed": f.type === o[0] ? "true" : "false", text: t(o[1]) });
+      b.addEventListener("click", function () { f.type = o[0]; renderApp(); }); types.appendChild(b);
+    });
+    c.appendChild(types);
+    c.appendChild(h("p", { class: "vicini-note", text: f.type === "thruple" ? t("Up to 3 people") : t("Up to 6 people") }));
+    var inp = h("input", { type: "text", class: "vicini-name", maxlength: "40", placeholder: t("Name your group"), "aria-label": t("Name your group") });
+    inp.value = f.name; inp.addEventListener("input", function () { f.name = inp.value; });
+    c.appendChild(inp);
+    c.appendChild(h("div", { class: "vicini-trial" }, [
+      h("strong", { text: t("30 days free") }),
+      h("span", { text: t("No payment details needed. You won't be asked to pay until after the 30th day.") }),
+      h("span", { class: "vicini-after", text: t("After that, it's $4.99 a month for the whole group, paid by one of you. Nothing renews by itself.") }),
+    ]));
+    c.appendChild(h("p", { class: "vicini-note", text: t("Your name and city are shared with the group.") }));
+    if (viciniErr) c.appendChild(h("p", { class: "vicini-err", text: viciniErr }));
+    c.appendChild(h("div", { class: "vicini-row" }, [
+      viciniBtn(viciniBusy ? t("Working…") : t("Start 30 days free"), true, function () { f.name = inp.value; if (!f.name.trim()) { viciniErr = t("Give your group a name."); renderApp(); return; } viciniAct({ action: "start", groupType: f.type, groupName: f.name }, "vicini_started"); }),
+      viciniBtn(t("Cancel"), false, function () { viciniForm = null; viciniErr = ""; renderApp(); }),
+    ]));
+    c.appendChild(viciniBy());
+    wrap.appendChild(c);
+    return wrap;
+  }
+
   async function loadThemeSong() {
+    loadVicini();
     if (!viewerKey) return;
     try {
       var res = await fetch(RP + "/api/theme-song");
@@ -10201,6 +10356,7 @@ export function buildPrivacyPage() {
       <li><strong>Weather (Apple WeatherKit):</strong> your registered or travel city is used to look up local weather.</li>
       <li><strong>Local stories (Google News):</strong> your city name is used to find a light local news story.</li>
       <li><strong>Popular songs and movies (Deezer and Apple charts):</strong> only the country is used.</li>
+      <li><strong>Groups (Vicini, our sister app):</strong> if you start or join a Vicini group from your room, your name and city are added to that group when you tap. Nothing else from your room is shared, and people in the group can't see the room. See <a href="/vicini/privacy">Vicini's privacy policy</a>.</li>
       <li><strong>Song for today (Alba, our sister app at alba.nearune.ai):</strong> your city's approximate location (rounded to about 1 km) and its name, your language, your date and time zone, any public holiday there that day, whether you're traveling, who you share the room with (for example "their partner" or "a friend"), and the titles of your last few songs are sent to Alba's song engine to pick your daily song and write a line about why it fits your day. No names, answers or photos are sent. Alba uses Anthropic's API and Apple's music catalog to pick and check the song, and does not keep this information.</li>
       <li><strong>If you connect your own Alba app:</strong> Alba picks your song on your phone and sends Nearune only the song, its links and one short line about how your day feels, written for the other person in your room. Your health, sleep, stress, calendar and music details stay on your phone. Nearune keeps a code to connect (single-use, expires after 7 days) and a scrambled copy of the connection key, never the key itself. You can disconnect in your room or in Alba's Settings at any time.</li>
       <li><strong>Safety screening and place recognition (Anthropic, maker of Claude):</strong> photos and comments you share, and puzzle pictures with their questions and answers, are sent to Anthropic's API to be checked automatically for inappropriate content before they are saved. A puzzle picture with no location may also be sent to suggest where it was taken. Anthropic processes this to return a result; we don't use it for advertising.</li>

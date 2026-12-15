@@ -162,6 +162,7 @@ export type State = {
   // (server only) so Alba doesn't repeat itself.
   themeSongs?: Partial<Record<PersonKey, ThemeSong>>;
   /** Each person's link to their own Alba app (see albalink.ts). Server only. */
+  vicini?: { gid: string; by: PersonKey; at: string; mids: Partial<Record<PersonKey, string>> }; // group started from this room (src/vicini-link.ts)
   albaLinks?: Partial<Record<PersonKey, { code?: string; codeAt?: string; secretHash?: string; linkedAt?: string; lastSongDay?: string }>>;
   // email is kept ONLY while the sign-up is unconfirmed (so the admin can send
   // a reminder); it is deleted with the whole entry when they confirm, and

@@ -50,6 +50,8 @@ const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
 <li><strong>Apple WeatherKit</strong> receives the city's location, to show its weather and sky.</li>
 <li><strong>Apple or Google</strong> takes the payment for a group pass, and <strong>RevenueCat</strong> confirms it to us. RevenueCat receives a random code for you and your group, not your name or your answers.</li>
 </ul>
+<h2>Vicini and Nearune</h2>
+<p>Nearune is our separate app for two people, and you never need it to use Vicini. If you start or join a group from your Nearune room, your name and city are added to the group when you tap. Nothing else from that room is shared. If you choose to start a Nearune room from Vicini, your name and city are filled in on your own phone.</p>
 <h2>Deleting your data</h2>
 <p>Tap "Leave group" in the app. Your name, city and answers are deleted from that group right away. When the last person leaves, the whole group is deleted. We keep the store's transaction number of a past purchase so it can't be used twice. You can also ask us by email to delete anything.</p>
 <h2>Reporting</h2>

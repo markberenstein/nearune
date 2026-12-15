@@ -31,6 +31,8 @@ type Member = {
   location: string;
   tz: string | null;
   keyHash: string;
+  moreKeys?: string[];                  // other devices this member opened the group on
+  open?: { code: string; at: string };  // lets a Nearune room open the group as this member
   joinedAt: string;
 };
 
@@ -197,7 +199,7 @@ async function auth(req: Request, g: Group): Promise<Member> {
   const h = req.headers.get("x-circle-key") || "";
   const [mid, secret] = h.split(":");
   const m = mid && g.members[mid];
-  if (!m || !secret || (await sha(secret)) !== m.keyHash) throw new HttpErr(403, "You're not in this group any more.", { gone: true });
+  if (!m || !secret || ![m.keyHash, ...(m.moreKeys || [])].includes(await sha(secret))) throw new HttpErr(403, "You're not in this group any more.", { gone: true });
   return m;
 }
 
@@ -307,6 +309,57 @@ function dropMember(g: Group, mid: string) {
   for (const p of g.billing?.payments || []) if (p.mid === mid) p.name = "a past member";
 }
 
+// ---- started from a Nearune room (src/vicini-link.ts) ------------------
+
+const OPEN_DAYS = 7;
+
+export async function startGroup(b: { groupType: GroupType; groupName: string; name: string; location: string }): Promise<{ gid: string; mid: string }> {
+  const place = await checkPlace(clean(b.location, 80));
+  const mid = randId(8), now = new Date().toISOString();
+  const g: Group = {
+    id: randId(10), kind: "group", name: clean(b.groupName, 40), groupType: b.groupType, maxPeople: MAX_BY_TYPE[b.groupType],
+    createdAt: now, createdBy: mid, tz: place.tz,
+    invite: { token: randId(16), at: now },
+    // No key yet: it's made when they open the group from their room.
+    members: { [mid]: { id: mid, name: clean(b.name, 40), location: place.location, tz: place.tz, keyHash: "", joinedAt: now } },
+    order: [mid], answers: {},
+  };
+  await createGroup(g);
+  console.log("[circle] created id=" + g.id + " type=" + g.groupType + " from=nearune");
+  return { gid: g.id, mid };
+}
+
+export async function addMember(gid: string, b: { name: string; location: string }): Promise<string | null> {
+  const place = await checkPlace(clean(b.location, 80));
+  return mutate(gid, (g) => {
+    if (g.order.length >= g.maxPeople) return null;
+    const mid = randId(8);
+    g.members[mid] = { id: mid, name: clean(b.name, 40), location: place.location, tz: place.tz, keyHash: "", joinedAt: new Date().toISOString() };
+    g.order.push(mid);
+    return mid;
+  });
+}
+
+export async function groupSummary(gid: string) {
+  const g = await loadGroup(gid);
+  if (!g || g.deleted) return null;
+  return { name: g.name, groupType: g.groupType, count: g.order.length, max: g.maxPeople, mids: [...g.order], invitePath: "/c/" + g.id + "/j/" + g.invite.token };
+}
+
+/** A link that opens the group as this member, good for a week. */
+export async function openPath(gid: string, mid: string): Promise<string> {
+  const ok = (m?: Member) => !!m?.open && Date.now() - Date.parse(m.open.at) < (OPEN_DAYS - 1) * 86400000;
+  const g = await loadGroup(gid);
+  let code = g && ok(g.members[mid]) ? g.members[mid].open!.code : "";
+  if (!code) code = await mutate(gid, (g) => {
+    const m = g.members[mid];
+    if (!m) throw new HttpErr(404, "Not in this group.");
+    if (!ok(m)) m.open = { code: randId(16), at: new Date().toISOString() };
+    return m.open!.code;
+  });
+  return "/c/" + gid + "/k/" + code;
+}
+
 const json = (body: any, status = 200, extraHeaders: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extraHeaders } });
 
@@ -316,7 +369,7 @@ async function body(req: Request): Promise<any> {
 
 // ---- requests ----------------------------------------------------------
 
-const PAGE_RE = /^\/(circle\/?|vicini\/?|c\/[a-z0-9]{10}(\/j\/[a-z0-9]{16})?\/?)$/;
+const PAGE_RE = /^\/(circle\/?|vicini\/?|c\/[a-z0-9]{10}(\/[jk]\/[a-z0-9]{16})?\/?)$/;
 
 export async function handleCircle(req: Request, url: URL): Promise<Response | null> {
   const p = url.pathname;
@@ -377,7 +430,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
     }
 
     // Everything else: /circle/api/g/<id>/<action>
-    const m = p.match(/^\/circle\/api\/g\/([a-z0-9]{10})\/(state|preview|join|answer|leave|remove|newlink|spin|paid)$/);
+    const m = p.match(/^\/circle\/api\/g\/([a-z0-9]{10})\/(state|preview|join|answer|leave|remove|newlink|spin|paid|open)$/);
     if (!m) throw new HttpErr(404, "Not found");
     const [, id, action] = m;
 
@@ -388,6 +441,19 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       if (tok !== g.invite.token) throw new HttpErr(410, "This invite link was replaced. Ask for a new one.", { expired: true });
       const creator = g.members[g.createdBy];
       return json({ name: g.name, groupType: g.groupType, count: g.order.length, max: g.maxPeople, full: g.order.length >= g.maxPeople, from: creator ? creator.name : "", members: g.order.map((x) => g.members[x].name) });
+    }
+
+    // Opened from a Nearune room: this device gets its own key as that member.
+    if (action === "open" && req.method === "POST") {
+      const code = String((await body(req)).code || "");
+      const secret = randId(24), hash = await sha(secret);
+      const out = await mutate(id, (g) => {
+        const m = code.length === 16 ? Object.values(g.members).find((x) => x.open?.code === code && Date.now() - Date.parse(x.open.at) < OPEN_DAYS * 86400000) : undefined;
+        if (!m) throw new HttpErr(410, "This link has expired. Open the group from your Nearune room again.", { expired: true });
+        m.moreKeys = [...(m.moreKeys || []), hash].slice(-6);
+        return { mid: m.id, name: g.name, groupType: g.groupType };
+      });
+      return json({ id, secret, ...out }, 200, cookieHeaders);
     }
 
     if (action === "join" && req.method === "POST") {

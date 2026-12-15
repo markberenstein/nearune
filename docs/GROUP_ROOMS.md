@@ -76,7 +76,7 @@ home-page.ts 10, util.ts 9, qa.ts 3.
 | Join | Joiner takes next free slot. If full (6, or 3 for a Thruple): friendly "This group is full" page. |
 | Answer and reveal | You see everyone's answers after you answer. Unanswered members show "hasn't answered yet". |
 | Day complete and streak | Everyone answered. |
-| Member cards | One compact card per member: name, city, local time, weather, local story, song for today. Scrollable row on phones. |
+| Member cards | **Carousel** (Mark, Dec 14): each member has their own full Nearune card (the same "X's world right now" card two-person rooms have: live sky, local time, weather, local story, song for today, their photo/link). Members **swipe left and right** through everyone's cards, with dots underneath (one per member) and a row of names/initials across the top to jump straight to someone. It opens on the next member who hasn't been seen today; your own card is last. Each card shows whether that member has answered today. Works with swipe on phones, arrows and keyboard on computers. |
 | Notifications | Summary nudge and "Everyone's in" as above; daily reminders same as now per member; icon badge counts unanswered members. |
 | Puzzle | Any member can load the pictures; pieces unlock on complete days (everyone answered); guess open to all except the uploader. |
 | Never Have I Ever | Everyone answers; reveal after you answer; group tally. |

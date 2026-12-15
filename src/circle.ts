@@ -192,7 +192,12 @@ async function weatherOf(location: string) {
   try {
     const w = await Promise.race([currentWeather(location), new Promise<null>((r) => setTimeout(() => r(null), 2500))]);
     if (!w) return null;
-    return { temp: w.temp, unit: w.unit, code: w.code, isDay: w.isDay, phase: w.phase };
+    // The live sky where that member is, the same colors Nearune paints:
+    // two-stop gradient, glow, and the navy scrim that keeps white text
+    // readable on bright skies (see weather.ts).
+    const t = w.theme;
+    const sky = t ? { top: t.sky[0], bottom: t.sky[1], glow: t.glow, scrim: t.scrim || 0, phase: w.phase } : null;
+    return { temp: w.temp, unit: w.unit, code: w.code, isDay: w.isDay, phase: w.phase, sky };
   } catch { return null; }
 }
 

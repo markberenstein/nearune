@@ -25,7 +25,7 @@ export function buildCirclePageHtml(): string {
   h1 { font-size: 26px; line-height: 1.2; margin: 6px 0 4px; text-wrap: balance; }
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-soft); margin: 26px 0 10px; font-weight: 800; }
   p.sub { color: var(--ink-soft); margin: 0 0 12px; }
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+  .card { background: rgba(20,28,70,0.72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
   .q { font-size: 20px; font-weight: 700; line-height: 1.35; margin: 4px 0 12px; text-wrap: balance; }
   label { display: block; font-weight: 700; font-size: 14px; margin: 14px 0 6px; }
   input[type=text], textarea { width: 100%; font: inherit; color: var(--ink); background: var(--surface2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
@@ -57,7 +57,12 @@ export function buildCirclePageHtml(): string {
   .carousel { display: grid; grid-auto-flow: column; grid-auto-columns: 82%; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; -webkit-overflow-scrolling: touch; }
   .carousel::-webkit-scrollbar { height: 6px; }
   .carousel::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
-  .mcard { scroll-snap-align: start; min-width: 0; }
+  .mcard { scroll-snap-align: start; min-width: 0; position: relative; overflow: hidden; background-color: var(--surface); }
+  .mcard .btn.danger { background: rgba(10,16,42,0.55); }
+  .mcard .pill { background: rgba(10,16,42,0.35); }
+  .mcard .pill.ok { background: var(--friend); }
+  /* Your own live sky behind the whole group page, like Nearune and Alba. */
+  #skyBg { position: fixed; inset: 0; z-index: -1; background: var(--bg); transition: background 0.6s; }
   .mcard .nm { font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
   .mcard .city { color: var(--ink-soft); font-size: 14px; margin-bottom: 12px; overflow-wrap: anywhere; }
   .mcard .big { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
@@ -79,6 +84,7 @@ export function buildCirclePageHtml(): string {
 </style>
 </head>
 <body>
+<div id="skyBg" aria-hidden="true"></div>
 <div class="wrap" id="app"><p class="muted" style="padding-top:40px">Loading…</p></div>
 <script>
 (function () {
@@ -115,6 +121,25 @@ export function buildCirclePageHtml(): string {
     if (c >= 85 && c <= 86) return "🌨️";
     if (c >= 95) return "⛈️";
     return "🌡️";
+  }
+  // Sky gradient for a member, the way Nearune paints it: dawn and dusk run
+  // top -> bottom -> glow; day and night add a soft glow at the top. The
+  // scrim (navy) keeps white text readable on bright skies.
+  function skyCss(sky) {
+    if (!sky) return "";
+    var layers = [];
+    if (sky.scrim) layers.push("linear-gradient(rgba(10,16,42," + sky.scrim + "), rgba(10,16,42," + sky.scrim + "))");
+    if (sky.phase === "dawn" || sky.phase === "dusk") {
+      layers.push("linear-gradient(180deg, " + sky.top + " 0%, " + sky.bottom + " 60%, " + sky.glow + " 100%)");
+    } else {
+      layers.push("radial-gradient(circle at 50% 0%, " + sky.glow + "55 0%, transparent 65%)");
+      layers.push("linear-gradient(180deg, " + sky.top + " 0%, " + sky.bottom + " 100%)");
+    }
+    return layers.join(", ");
+  }
+  function setPageSky(sky) {
+    var el = document.getElementById("skyBg");
+    if (el) el.style.background = sky ? skyCss(sky) : "";
   }
   function localTime(tz) {
     try { return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: tz || undefined }).format(new Date()); }
@@ -255,7 +280,8 @@ export function buildCirclePageHtml(): string {
     var cards = s.members.map(function (m) {
       var w = m.weather;
       var isMe = m.id === s.me;
-      return '<div class="card mcard">' +
+      var bg = w && w.sky ? ' style="background:' + esc(skyCss(w.sky)) + '"' : '';
+      return '<div class="card mcard"' + bg + '>' +
         '<div class="nm">' + esc(m.name) + (isMe ? ' <span class="pill">You</span>' : '') + (m.isCreator ? ' <span class="pill">Started it</span>' : '') + '</div>' +
         '<div class="city">' + esc(m.location) + '</div>' +
         '<div class="big"><span class="time">' + esc(localTime(m.tz)) + '</span><span class="wx">' + (w ? wxIcon(w) + " " + Math.round(w.temp) + "°" + esc(w.unit) : "") + '</span></div>' +
@@ -263,6 +289,8 @@ export function buildCirclePageHtml(): string {
         (s.isCreator && !isMe ? '<button class="btn danger" data-remove="' + esc(m.id) + '" data-name="' + esc(m.name) + '" style="padding:6px 12px;font-size:13px">Remove</button>' : '') +
         '</div></div>';
     }).join("");
+    var mine = s.members.filter(function (m) { return m.id === s.me; })[0];
+    setPageSky(mine && mine.weather ? mine.weather.sky : null);
     var spots = s.max - s.count;
     var inviteBlock = s.invite
       ? '<div class="invite"><div class="callout"><b>' + spots + ' spot' + (spots === 1 ? "" : "s") + ' left.</b> Anyone with this link can join until the group is full.</div>' +
@@ -371,6 +399,7 @@ export function buildCirclePageHtml(): string {
 
   function route() {
     clearTimeout(refreshTimer);
+    setPageSky(null);
     var p = location.pathname, q = new URLSearchParams(location.search);
     var m;
     if ((m = p.match(/^\/c\/([a-z0-9]{10})\/j\/([a-z0-9]{16})\/?$/))) return joinView(m[1], m[2]);

@@ -17,6 +17,11 @@ import { currentWeather } from "./weather";
 import { resolveLocationInfo, isCityLevelLocation, isBlockedLocation } from "./geo";
 import { buildPageHtml } from "./page";
 import { buildCirclePageHtml } from "./circle-page";
+import { circleLegalPage } from "./circle-legal";
+import {
+  applyPayment, backupOpensAt, billingOn, canPay, confirmedPasses, coveredUntil, currentSpin, customerId, eligible, isDueGroup,
+  isPaused, parseCustomer, spin, PASS_PRODUCT, type Billing,
+} from "./circle-billing";
 
 export type GroupType = "friends" | "family" | "thruple";
 
@@ -43,6 +48,7 @@ type Group = {
   order: string[];
   answers: Record<string, Record<string, { text: string; at: string }>>;
   deleted?: boolean;
+  billing?: Billing;
 };
 
 const MAX_BY_TYPE: Record<GroupType, number> = { friends: 6, family: 6, thruple: 3 };
@@ -81,10 +87,17 @@ async function loadGroup(id: string): Promise<Group | null> {
   if (!ID_RE.test(id)) return null;
   if (cache.has(id)) return cache.get(id) || null;
   let g: Group | null = null;
+  // A storage hiccup must not look like "this group doesn't exist": phones
+  // forget a group on that answer. Say "try again" and don't remember it.
   try {
     const raw = await readSideFile(sideKey(id));
     if (raw) g = JSON.parse(raw);
-  } catch (e) { g = null; }
+  } catch (e: any) {
+    console.log("[circle] read failed id=" + id + " " + (e && e.message));
+    throw new HttpErr(503, "Couldn't open the group just now. Try again in a minute.");
+  }
+  // Two requests can read at once: keep the copy that got there first.
+  if (cache.has(id)) return cache.get(id) || null;
   cache.set(id, g);
   return g;
 }
@@ -201,8 +214,69 @@ async function weatherOf(location: string) {
   } catch { return null; }
 }
 
+// ---- group pass ---------------------------------------------------------
+
+// While a group is paused its day stays on the last covered day, so the
+// last question and its answers stay on screen.
+function activeDay(g: Group): string {
+  return isPaused(g) ? dayKeyIn(g.tz, new Date(Math.max(Date.parse(g.createdAt), coveredUntil(g) - 1))) : dayKeyIn(g.tz);
+}
+
+function passView(g: Group, me: Member) {
+  if (!billingOn(g)) return null;
+  const paused = isPaused(g);
+  const s = paused ? currentSpin(g) : null;
+  const owes = g.billing?.owes && g.members[g.billing.owes] ? g.billing.owes : null;
+  const last = g.billing?.payments[g.billing.payments.length - 1];
+  return {
+    paused, until: new Date(coveredUntil(g)).toISOString(), trial: !g.billing?.paidUntil,
+    product: PASS_PRODUCT, customer: customerId(g.id, me.id),
+    among: s ? s.among.filter((m) => g.members[m]) : owes ? [owes] : eligible(g),
+    spin: s ? { mid: s.mid, name: g.members[s.mid].name, at: s.at, carried: s.carried, backupAt: new Date(backupOpensAt(s, g.id)).toISOString() } : null,
+    canPay: canPay(g, me.id),
+    demo: isDueGroup(g.id),
+    lastPaid: last ? { name: last.name, at: last.at } : null,
+  };
+}
+
+// Each store purchase counts once, for one group. RevenueCat can move a
+// purchase to another customer on the same phone, so this is checked across
+// all groups, not only inside one.
+const LEDGER = "circle/pass-ledger.json";
+let ledgerChain: Promise<unknown> = Promise.resolve();
+function claim(txn: string, gid: string): Promise<boolean> {
+  const next = ledgerChain.catch(() => {}).then(async () => {
+    const raw = await readSideFile(LEDGER);
+    const all: Record<string, string> = raw ? JSON.parse(raw) : {};
+    if (all[txn]) return all[txn] === gid;
+    all[txn] = gid;
+    await writeSideFile(LEDGER, JSON.stringify(all));
+    return true;
+  });
+  ledgerChain = next;
+  return next;
+}
+
+/** Asks RevenueCat what this member bought for this group and adds anything new. */
+async function syncPasses(gid: string, mid: string): Promise<number> {
+  const passes = await confirmedPasses(gid, mid);
+  const g = await loadGroup(gid);
+  if (!g || g.deleted) return 0;
+  const fresh = passes.filter((p) => !g.billing?.payments.some((x) => x.txn === p.txn));
+  if (!fresh.length) return 0;
+  return mutate(gid, async (g) => {
+    let added = 0;
+    for (const p of fresh) {
+      if (!(await claim(p.txn, gid))) continue;
+      if (applyPayment(g, { ...p, mid, name: g.members[mid]?.name || "Someone" })) added++;
+    }
+    if (added) console.log("[circle] paid id=" + gid + " passes=" + added + " until=" + g.billing?.paidUntil);
+    return added;
+  });
+}
+
 async function viewOf(req: Request, url: URL, g: Group, me: Member) {
-  const key = dayKeyIn(g.tz);
+  const key = activeDay(g);
   const today = g.answers[key] || {};
   const iAnswered = !!today[me.id];
   const weathers = await Promise.all(g.order.map((mid) => weatherOf(g.members[mid].location)));
@@ -217,11 +291,20 @@ async function viewOf(req: Request, url: URL, g: Group, me: Member) {
     invite: full ? null : inviteUrl(req, url, g),
     dayKey: key, question: questionFor(g, key),
     members,
+    pass: passView(g, me),
     answeredCount: Object.keys(today).filter((mid) => g.members[mid]).length,
     myAnswer: iAnswered ? today[me.id].text : null,
     // Everyone's answers only once you've answered yourself.
     answers: iAnswered ? g.order.filter((mid) => today[mid]).map((mid) => ({ mid, name: g.members[mid].name, text: today[mid].text, at: today[mid].at })) : null,
   };
+}
+
+// Leaving or being removed deletes the person's name, city and answers.
+function dropMember(g: Group, mid: string) {
+  delete g.members[mid];
+  g.order = g.order.filter((x) => x !== mid);
+  for (const day of Object.keys(g.answers)) delete g.answers[day][mid];
+  for (const p of g.billing?.payments || []) if (p.mid === mid) p.name = "a past member";
 }
 
 const json = (body: any, status = 200, extraHeaders: Record<string, string> = {}) =>
@@ -237,6 +320,9 @@ const PAGE_RE = /^\/(circle\/?|vicini\/?|c\/[a-z0-9]{10}(\/j\/[a-z0-9]{16})?\/?)
 
 export async function handleCircle(req: Request, url: URL): Promise<Response | null> {
   const p = url.pathname;
+  // Support, privacy and terms are always open: the stores check these links.
+  const legal = req.method === "GET" || req.method === "HEAD" ? circleLegalPage(p) : null;
+  if (legal) return new Response(legal, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
   const isPage = PAGE_RE.test(p);
   const isApi = p.startsWith("/circle/api/");
   if (!isPage && !isApi) return null;
@@ -278,8 +364,20 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       return json({ id: g.id, mid, secret, name: g.name }, 200, cookieHeaders);
     }
 
+    // RevenueCat's webhook, for a purchase whose phone went offline before it
+    // could tell us. It's only a nudge: the purchase is looked up again.
+    if (p === "/circle/api/pass-webhook" && req.method === "POST") {
+      const want = (process.env.VICINI_REVENUECAT_WEBHOOK || "").trim();
+      if (!want || (await sha(req.headers.get("authorization") || "")) !== (await sha(want))) throw new HttpErr(401, "Not allowed");
+      const ev = (await body(req)).event || {};
+      const who = parseCustomer(ev.app_user_id);
+      if (who && ev.type === "NON_RENEWING_PURCHASE") await syncPasses(who.gid, who.mid);
+      else if (who && ev.type === "CANCELLATION") console.log("[circle] pass refunded id=" + who.gid);
+      return json({ ok: true });
+    }
+
     // Everything else: /circle/api/g/<id>/<action>
-    const m = p.match(/^\/circle\/api\/g\/([a-z0-9]{10})\/(state|preview|join|answer|leave|remove|newlink)$/);
+    const m = p.match(/^\/circle\/api\/g\/([a-z0-9]{10})\/(state|preview|join|answer|leave|remove|newlink|spin|paid)$/);
     if (!m) throw new HttpErr(404, "Not found");
     const [, id, action] = m;
 
@@ -325,6 +423,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       if (!text) throw new HttpErr(400, "Write your answer first.");
       await mutate(id, async (g) => {
         const me = await auth(req, g);
+        if (isPaused(g)) throw new HttpErr(402, "The group is paused until this month's pass is paid.", { paused: true });
         const key = dayKeyIn(g.tz);
         g.answers[key] = g.answers[key] || {};
         g.answers[key][me.id] = { text, at: new Date().toISOString() };
@@ -339,12 +438,35 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       return json(v);
     }
 
+    // The sky spin: the first tap decides, everyone else gets the same result.
+    if (action === "spin" && req.method === "POST") {
+      const out = await mutate(id, async (g) => {
+        await auth(req, g);
+        if (!isPaused(g)) return null;
+        return spin(g);
+      });
+      if (out) console.log("[circle] spin id=" + id + (out.carried ? " carried" : ""));
+      const g = (await loadGroup(id)) as Group;
+      return json(await viewOf(req, url, g, await auth(req, g)));
+    }
+
+    // The app calls this after a purchase; nothing is taken on its word.
+    if (action === "paid" && req.method === "POST") {
+      const me = await auth(req, g0);
+      let added = 0;
+      try { added = await syncPasses(id, me.id); } catch (e: any) {
+        console.log("[circle] pass check failed id=" + id + " " + (e && e.message));
+        throw new HttpErr(503, "Couldn't check the payment just now. You won't be charged twice. Try again in a minute.");
+      }
+      const g = (await loadGroup(id)) as Group;
+      return json({ ...(await viewOf(req, url, g, await auth(req, g))), added });
+    }
+
     if (action === "leave" && req.method === "POST") {
       await mutate(id, async (g) => {
         const me = await auth(req, g);
-        delete g.members[me.id];
-        g.order = g.order.filter((x) => x !== me.id);
-        if (!g.order.length) g.deleted = true;
+        dropMember(g, me.id);
+        if (!g.order.length) { g.deleted = true; g.name = ""; g.answers = {}; }
         else if (g.createdBy === me.id) g.createdBy = g.order[0];
       });
       console.log("[circle] left id=" + id);
@@ -358,8 +480,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
         if (me.id !== g.createdBy) throw new HttpErr(403, "Only the person who started the group can remove someone.");
         const who = String(b.mid || "");
         if (!g.members[who] || who === me.id) throw new HttpErr(400, "That person isn't in the group.");
-        delete g.members[who];
-        g.order = g.order.filter((x) => x !== who);
+        dropMember(g, who);
       });
       console.log("[circle] removed id=" + id);
       const g = (await loadGroup(id)) as Group;

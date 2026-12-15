@@ -10119,7 +10119,7 @@ document.getElementById("go").addEventListener("click", function () {
 </html>`;
 }
 
-function legalPageShell(title, bodyHtml) {
+export function legalPageShell(title, bodyHtml) {
   return `<!doctype html>
 <html>
 <head>

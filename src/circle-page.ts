@@ -80,6 +80,15 @@ export function buildCirclePageHtml(): string {
   .btn.add { flex: 1 1 200px; font-size: 18px; padding: 16px 22px; }
   .confirm { margin-top: 10px; padding: 12px; border-radius: 12px; border: 1px solid var(--danger); }
   .center { text-align: center; }
+  .paused { margin-top: 16px; border-color: var(--friend); }
+  .wheelbox { display: flex; flex-direction: column; align-items: center; margin: 14px 0; }
+  .ptr { width: 0; height: 0; border: 10px solid transparent; border-top: 14px solid var(--friend); border-bottom: 0; margin-bottom: 6px; }
+  .wheel { position: relative; width: 264px; height: 264px; transform: rotate(var(--turn, 0deg)); }
+  .wheel::before { content: ""; position: absolute; inset: 38px; border: 1px solid var(--line); border-radius: 50%; }
+  .disc { position: absolute; width: 76px; height: 76px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; overflow: hidden; transform: rotate(calc(-1 * var(--turn, 0deg))); }
+  .disc span { padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .disc.on { border: 3px solid var(--friend); }
+  .wheel.go, .wheel.go .disc { transition: transform 4.2s cubic-bezier(0.22, 0.7, 0.2, 1); }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -162,7 +171,7 @@ export function buildCirclePageHtml(): string {
       '<button class="btn wide" id="startBtn">Start a group</button>' +
       '<h2>Got an invite?</h2>' +
       '<div class="card"><label for="pasteIn">Paste your invite link</label><input type="text" id="pasteIn" placeholder="nearune.ai/c/…" autocomplete="off">' +
-      '<div class="row" style="margin-top:10px"><button class="btn ghost" id="pasteGo">Open invite</button></div><div class="err" id="pasteErr"></div></div>';
+      '<div class="row" style="margin-top:10px"><button class="btn ghost" id="pasteGo">Open invite</button></div><div class="err" id="pasteErr"></div></div>' + legalLinks();
     document.getElementById("startBtn").onclick = function () { go("/vicini?new=1"); };
     document.getElementById("pasteGo").onclick = function () {
       var v = document.getElementById("pasteIn").value.trim();
@@ -190,7 +199,7 @@ export function buildCirclePageHtml(): string {
       '<button class="type" data-t="thruple" aria-pressed="false"><b>Thruple</b><span>3 partners</span></button></div>' +
       '<label for="gName">Group name</label><input type="text" id="gName" maxlength="40" placeholder="e.g. The Sunday crew">' +
       placeAndNameFields("c") +
-      '<div style="margin-top:16px"><button class="btn wide" id="createBtn">Start group</button></div><div class="err" id="createErr"></div></div>';
+      '<div style="margin-top:16px"><button class="btn wide" id="createBtn">Start group</button></div><div class="err" id="createErr"></div><p class="muted">Free for 30 days. Then $4.99 a month for the whole group, paid by one of you.</p></div>';
     Array.prototype.forEach.call(app.querySelectorAll(".type"), function (b) {
       b.onclick = function () {
         type = b.getAttribute("data-t");
@@ -263,19 +272,87 @@ export function buildCirclePageHtml(): string {
     });
   }
 
+  function legalLinks(id) {
+    return '<p class="muted" style="margin-top:24px">' + (id ? '<a style="color:inherit" href="mailto:support@nearune.ai?subject=' + encodeURIComponent("Vicini: report a concern (group " + id + ")") + '">Report a concern</a> · <a style="color:inherit" href="https://weatherkit.apple.com/legal-attribution.html">Weather: Apple Weather</a> · ' : '') +
+      '<a style="color:inherit" href="/vicini/support">Support</a> · <a style="color:inherit" href="/vicini/privacy">Privacy</a> · <a style="color:inherit" href="/vicini/terms">Terms</a></p>';
+  }
+
+  // ---- group pass (rules in src/circle-billing.ts) ----
+  var seenSpin = {};
+  function passDay(iso) { return new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric" }).format(new Date(iso)); }
+  function passBlock(s) {
+    var p = s.pass;
+    if (!p) return "";
+    if (!p.paused) {
+      return '<p class="muted">' + (p.trial ? "Free until " + passDay(p.until) + ". Then one of you pays $4.99 a month for the whole group."
+        : "Paid until " + passDay(p.until) + (p.lastPaid ? ", thanks to " + esc(p.lastPaid.name) : "") + ".") + '</p>';
+    }
+    var people = p.among.map(function (mid) { return s.members.filter(function (m) { return m.id === mid; })[0]; }).filter(Boolean);
+    var discs = people.map(function (m, i) {
+      var a = (i * 360 / people.length - 90) * Math.PI / 180;
+      var sky = m.weather && m.weather.sky ? "background:" + skyCss(m.weather.sky) + ";" : "";
+      return '<div class="disc" data-mid="' + esc(m.id) + '" style="' + esc(sky) + 'left:' + (94 + 94 * Math.cos(a)).toFixed(1) + 'px;top:' + (94 + 94 * Math.sin(a)).toFixed(1) + 'px"><span>' + esc(m.name) + '</span></div>';
+    }).join("");
+    return '<div class="card paused"><div class="q">' + esc(s.name) + ' is paused</div><p class="sub">' + (p.trial ? "Your 30 free days are over. " : "This month’s pass has ended. ") +
+      'One of you pays $4.99 for the whole group for a month. Nothing renews by itself.</p>' +
+      '<div class="wheelbox"><div class="ptr"></div><div class="wheel" id="wheel">' + discs + '</div></div>' +
+      '<div class="center" id="passMsg" aria-live="polite"></div><div class="err center" id="passErr"></div></div>';
+  }
+  function wirePass(id, s) {
+    var p = s.pass, wheel = document.getElementById("wheel"), msg = document.getElementById("passMsg");
+    if (!wheel) return;
+    if (!p.spin) {
+      seenSpin[id] = seenSpin[id] || "none";
+      var many = p.among.length > 1;
+      msg.innerHTML = '<p class="muted">' + (many ? "Where the sky stops pays this month. Whoever pays sits out until everyone has had a turn." : "There’s only one person whose turn it can be this month.") + '</p>' +
+        '<button class="btn wide" id="spinBtn">' + (many ? "Spin the sky" : "See whose turn it is") + '</button>';
+      document.getElementById("spinBtn").onclick = function () {
+        var btn = this; btn.disabled = true;
+        api("POST", "/circle/api/g/" + id + "/spin", {}, id).then(function (r) {
+          if (r.ok) return renderGroup(id, r.data);
+          btn.disabled = false; document.getElementById("passErr").textContent = r.data.error || "Couldn’t spin.";
+        });
+      };
+      return;
+    }
+    var at = Math.max(0, p.among.indexOf(p.spin.mid)), stop = -(at * 360 / p.among.length);
+    function done() {
+      wheel.className = "wheel";
+      wheel.style.setProperty("--turn", stop + "deg");
+      Array.prototype.forEach.call(wheel.children, function (d) { if (d.getAttribute("data-mid") === p.spin.mid) d.className = "disc on"; });
+      var mine = p.spin.mid === s.me, who = esc(p.spin.name);
+      msg.innerHTML = '<div class="q">' + (mine ? "It’s your turn this month" : who + " has this month") + '</div>' +
+        (p.spin.carried ? '<p class="muted">Carried over from last month, so no spin this time.</p>' : '') +
+        '<p class="muted">' + (p.canPay ? (mine ? "Open this group in the Vicini app on your phone to pay." : "Anyone can step in now from the Vicini app. " + who + " will have next month instead.")
+          : "If it isn’t paid by " + passDay(p.spin.backupAt) + ", anyone can pay and " + who + " has next month instead.") + '</p>';
+    }
+    // Turn the wheel only for a result that arrives while the page is open.
+    var fresh = seenSpin[id] === "none" && !p.spin.carried && p.among.length > 1;
+    seenSpin[id] = p.spin.at;
+    if (!fresh || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return done();
+    msg.textContent = "Spinning…";
+    wheel.getBoundingClientRect();
+    wheel.className = "wheel go";
+    wheel.style.setProperty("--turn", (stop - 1800) + "deg");
+    setTimeout(done, 4300);
+  }
+
   function renderGroup(id, s, isNew) {
+    var paused = !!(s.pass && s.pass.paused);
     var local = store.groups[id];
     if (local && (local.name !== s.name || local.groupType !== s.groupType)) { local.name = s.name; local.groupType = s.groupType; saveStore(store); }
     var waiting = s.members.filter(function (m) { return !m.answered; }).map(function (m) { return m.id === s.me ? "you" : m.name; });
     var qBlock;
-    if (s.myAnswer == null) {
+    if (s.myAnswer == null && paused) {
+      qBlock = '<p class="muted">You didn’t answer this one. New questions start again when the group is back on.</p>';
+    } else if (s.myAnswer == null) {
       qBlock = '<textarea id="ansIn" maxlength="1000" placeholder="Your answer…"></textarea>' +
         '<div class="row" style="margin-top:10px;justify-content:space-between"><span class="muted">' + s.answeredCount + ' of ' + s.count + ' answered. Answer to see theirs.</span><button class="btn" id="ansBtn">Answer</button></div><div class="err" id="ansErr"></div>';
     } else {
       qBlock = '<div class="answers">' + s.answers.map(function (a) {
         return '<div class="ans"><div class="who">' + esc(a.mid === s.me ? "You" : a.name) + '</div><div class="txt">' + esc(a.text) + '</div></div>';
       }).join("") + '</div>' +
-        '<p class="muted" style="margin:10px 0 0">' + (waiting.length ? "Waiting for " + esc(waiting.join(", ")) + "." : "Everyone answered today. ✨") + '</p>';
+        '<p class="muted" style="margin:10px 0 0">' + (paused ? "New questions start again when the group is back on." : waiting.length ? "Waiting for " + esc(waiting.join(", ")) + "." : "Everyone answered today. ✨") + '</p>';
     }
     var cards = s.members.map(function (m) {
       var w = m.weather;
@@ -285,7 +362,7 @@ export function buildCirclePageHtml(): string {
         '<div class="nm">' + esc(m.name) + (isMe ? ' <span class="pill">You</span>' : '') + (m.isCreator ? ' <span class="pill">Started it</span>' : '') + '</div>' +
         '<div class="city">' + esc(m.location) + '</div>' +
         '<div class="big"><span class="time">' + esc(localTime(m.tz)) + '</span><span class="wx">' + (w ? wxIcon(w) + " " + Math.round(w.temp) + "°" + esc(w.unit) : "") + '</span></div>' +
-        '<div class="foot"><span class="pill' + (m.answered ? " ok" : "") + '">' + (m.answered ? "Answered today" : "Not yet today") + '</span>' +
+        '<div class="foot"><span class="pill' + (m.answered && !paused ? " ok" : "") + '">' + (paused ? "Paused" : m.answered ? "Answered today" : "Not yet today") + '</span>' +
         (s.isCreator && !isMe ? '<button class="btn danger" data-remove="' + esc(m.id) + '" data-name="' + esc(m.name) + '" style="padding:6px 12px;font-size:13px">Remove</button>' : '') +
         '</div></div>';
     }).join("");
@@ -303,13 +380,15 @@ export function buildCirclePageHtml(): string {
     app.innerHTML =
       '<header class="top"><a class="back" href="/vicini" data-nav>‹ Vicini</a></header>' +
       '<h1>' + esc(s.name) + '</h1><p class="sub">' + esc(TYPE_LABEL[s.groupType] || "Group") + ' · ' + s.count + ' of ' + s.max + '</p>' +
+      passBlock(s) +
       inviteBlock +
-      '<h2>Today’s question</h2><div class="card"><div class="q">' + esc(s.question) + '</div>' + qBlock + '</div>' +
+      '<h2>' + (paused ? 'Last question' : 'Today’s question') + '</h2><div class="card"><div class="q">' + esc(s.question) + '</div>' + qBlock + '</div>' +
       '<h2>Your circle</h2><div class="carousel" id="car">' + cards + '</div>' +
       (s.members.length > 1 ? '<div class="dots" id="dots">' + s.members.map(function (m, i) { return '<i' + (i === 0 ? ' class="on"' : '') + '></i>'; }).join("") + '</div>' : '') +
       '<div id="removeConfirm"></div>' +
-      '<h2>Group</h2><button class="btn danger" id="leaveBtn">Leave group</button><div id="leaveConfirm"></div>';
+      '<h2>Group</h2><button class="btn danger" id="leaveBtn">Leave group</button><div id="leaveConfirm"></div>' + legalLinks(id);
 
+    wirePass(id, s);
     var ansBtn = document.getElementById("ansBtn");
     if (ansBtn) ansBtn.onclick = function () {
       var t = val("ansIn");
@@ -318,7 +397,7 @@ export function buildCirclePageHtml(): string {
       ansBtn.disabled = true;
       api("POST", "/circle/api/g/" + id + "/answer", { text: t }, id).then(function (r) {
         ansBtn.disabled = false;
-        if (!r.ok) { err.textContent = r.data.error || "Couldn’t save your answer."; return; }
+        if (!r.ok) { err.textContent = r.data.error || "Couldn’t save your answer."; if (r.status === 402) groupView(id); return; }
         renderGroup(id, r.data);
       });
     };
@@ -365,7 +444,7 @@ export function buildCirclePageHtml(): string {
     });
     document.getElementById("leaveBtn").onclick = function () {
       var box = document.getElementById("leaveConfirm");
-      box.innerHTML = '<div class="confirm"><div>Leave ' + esc(s.name) + '? You’ll need a new invite to come back.</div><div class="row" style="margin-top:10px"><button class="btn danger" id="lvYes">Leave</button><button class="btn ghost" id="lvNo">Cancel</button></div></div>';
+      box.innerHTML = '<div class="confirm"><div>Leave ' + esc(s.name) + '? Your name, city and answers are deleted from the group. You’ll need a new invite to come back.</div><div class="row" style="margin-top:10px"><button class="btn danger" id="lvYes">Leave</button><button class="btn ghost" id="lvNo">Cancel</button></div></div>';
       document.getElementById("lvNo").onclick = function () { box.innerHTML = ""; };
       document.getElementById("lvYes").onclick = function () {
         api("POST", "/circle/api/g/" + id + "/leave", {}, id).then(function (r) { if (r.ok) { forget(id); go("/vicini"); } });

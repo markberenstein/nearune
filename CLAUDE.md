@@ -169,6 +169,12 @@ something here changes, update this file in the same commit.
 - `REGISTRATIONS_PAUSED`: manual switch that stops new rooms. There is no daily room
   cap (removed Dec 9); `REGISTRATION_DAILY_CAP` is no longer read.
 
+- **Vicini (group app) pass**, all unset by default, so nothing changes until set. Rules in
+  `src/circle-billing.ts`, tests with `bun test tests/circle-pass`. `VICINI_BILLING=on` (only works
+  with `VICINI_REVENUECAT_SECRET` set), `VICINI_REVENUECAT_WEBHOOK` (Authorization value),
+  `VICINI_DUE_GROUPS` (group ids for testing and store review: already due, anyone can pay after the
+  spin, a pass lasts 1 hour). Vicini's support, privacy and terms pages: `src/circle-legal.ts`.
+
 ## Open items (update as they close)
 
 - **Google Play:** appeal accepted Dec 8. Submit a new Android build (Codemagic, then

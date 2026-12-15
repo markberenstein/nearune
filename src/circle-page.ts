@@ -1,4 +1,4 @@
-// Nearune Circle — the web page (Stage 1). One page for /circle, /c/<id>
+// Vicini (Nearune's group app) — the web page (Stage 1). One page for /circle, /c/<id>
 // and /c/<id>/j/<token>; the script below picks the view from the address.
 // API lives in src/circle.ts.
 
@@ -8,7 +8,7 @@ export function buildCirclePageHtml(): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Nearune Circle</title>
+<title>Vicini</title>
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
@@ -129,7 +129,7 @@ export function buildCirclePageHtml(): string {
       return '<a class="card tile" href="/c/' + id + '" data-nav><span class="nm">' + esc(g.name) + '</span><span class="pill">' + esc(TYPE_LABEL[g.groupType] || "Group") + '</span></a>';
     }).join("");
     app.innerHTML =
-      '<header class="top"><span class="brand">NEARUNE CIRCLE</span></header>' +
+      '<header class="top"><span class="brand">VICINI</span></header>' +
       '<h1>One question a day, for your whole circle</h1>' +
       '<p class="sub">Up to 6 people answer the same question, then see everyone’s answers, local time and weather.</p>' +
       (ids.length ? '<h2>Your groups</h2><div class="tiles">' + tiles + '</div>' : '') +
@@ -138,11 +138,11 @@ export function buildCirclePageHtml(): string {
       '<h2>Got an invite?</h2>' +
       '<div class="card"><label for="pasteIn">Paste your invite link</label><input type="text" id="pasteIn" placeholder="nearune.ai/c/…" autocomplete="off">' +
       '<div class="row" style="margin-top:10px"><button class="btn ghost" id="pasteGo">Open invite</button></div><div class="err" id="pasteErr"></div></div>';
-    document.getElementById("startBtn").onclick = function () { go("/circle?new=1"); };
+    document.getElementById("startBtn").onclick = function () { go("/vicini?new=1"); };
     document.getElementById("pasteGo").onclick = function () {
       var v = document.getElementById("pasteIn").value.trim();
       var m = v.match(/\/c\/([a-z0-9]{10})\/j\/([a-z0-9]{16})/);
-      if (!m) { document.getElementById("pasteErr").textContent = "That doesn’t look like a Circle invite link."; return; }
+      if (!m) { document.getElementById("pasteErr").textContent = "That doesn’t look like a Vicini invite link."; return; }
       go("/c/" + m[1] + "/j/" + m[2]);
     };
     navLinks();
@@ -156,7 +156,7 @@ export function buildCirclePageHtml(): string {
   function createForm() {
     var type = "friends";
     app.innerHTML =
-      '<header class="top"><a class="back" href="/circle" data-nav>‹ Circle</a></header>' +
+      '<header class="top"><a class="back" href="/vicini" data-nav>‹ Vicini</a></header>' +
       '<h1>Start a group</h1><p class="sub">You can invite the others next.</p>' +
       '<div class="card">' +
       '<label>Who is it for?</label><div class="types">' +
@@ -191,7 +191,7 @@ export function buildCirclePageHtml(): string {
     if (store.groups[id]) { history.replaceState({}, "", "/c/" + id); return groupView(id); }
     app.innerHTML = '<p class="muted" style="padding-top:40px">Opening invite…</p>';
     api("GET", "/circle/api/g/" + id + "/preview?token=" + token).then(function (r) {
-      var head = '<header class="top"><a class="back" href="/circle" data-nav>‹ Circle</a></header>';
+      var head = '<header class="top"><a class="back" href="/vicini" data-nav>‹ Vicini</a></header>';
       if (!r.ok) {
         app.innerHTML = head + '<h1>This invite can’t be used</h1><p class="sub">' + esc(r.data.error || "Ask for a new link.") + '</p>';
         return navLinks();
@@ -225,13 +225,13 @@ export function buildCirclePageHtml(): string {
 
   function groupView(id, isNew) {
     if (!store.groups[id]) {
-      app.innerHTML = '<header class="top"><a class="back" href="/circle" data-nav>‹ Circle</a></header><h1>You’re not in this group here</h1><p class="sub">Open the invite link you were sent on this phone or browser to join.</p>';
+      app.innerHTML = '<header class="top"><a class="back" href="/vicini" data-nav>‹ Vicini</a></header><h1>You’re not in this group here</h1><p class="sub">Open the invite link you were sent on this phone or browser to join.</p>';
       return navLinks();
     }
     api("GET", "/circle/api/g/" + id + "/state", null, id).then(function (r) {
       if (!r.ok) {
         if (r.data && r.data.gone) forget(id);
-        app.innerHTML = '<header class="top"><a class="back" href="/circle" data-nav>‹ Circle</a></header><h1>' + (r.status === 403 ? "You’re no longer in this group" : "Couldn’t open the group") + '</h1><p class="sub">' + esc(r.data.error || "") + '</p>';
+        app.innerHTML = '<header class="top"><a class="back" href="/vicini" data-nav>‹ Vicini</a></header><h1>' + (r.status === 403 ? "You’re no longer in this group" : "Couldn’t open the group") + '</h1><p class="sub">' + esc(r.data.error || "") + '</p>';
         return navLinks();
       }
       renderGroup(id, r.data, isNew);
@@ -273,7 +273,7 @@ export function buildCirclePageHtml(): string {
       : '<p class="muted">The group is full (' + s.max + ' of ' + s.max + ').</p>';
 
     app.innerHTML =
-      '<header class="top"><a class="back" href="/circle" data-nav>‹ Circle</a></header>' +
+      '<header class="top"><a class="back" href="/vicini" data-nav>‹ Vicini</a></header>' +
       '<h1>' + esc(s.name) + '</h1><p class="sub">' + esc(TYPE_LABEL[s.groupType] || "Group") + ' · ' + s.count + ' of ' + s.max + '</p>' +
       inviteBlock +
       '<h2>Today’s question</h2><div class="card"><div class="q">' + esc(s.question) + '</div>' + qBlock + '</div>' +
@@ -305,7 +305,7 @@ export function buildCirclePageHtml(): string {
     if (addBtn) addBtn.onclick = function () {
       // Phones open the share menu; where there isn't one, copy the link.
       if (navigator.share) {
-        try { navigator.share({ title: s.name, text: "Join " + s.name + " on Nearune Circle: one question a day for our group.", url: s.invite }).catch(function () {}); return; } catch (e) {}
+        try { navigator.share({ title: s.name, text: "Join " + s.name + " on Vicini: one question a day for our group.", url: s.invite }).catch(function () {}); return; } catch (e) {}
       }
       copyBtn.onclick();
     };
@@ -340,7 +340,7 @@ export function buildCirclePageHtml(): string {
       box.innerHTML = '<div class="confirm"><div>Leave ' + esc(s.name) + '? You’ll need a new invite to come back.</div><div class="row" style="margin-top:10px"><button class="btn danger" id="lvYes">Leave</button><button class="btn ghost" id="lvNo">Cancel</button></div></div>';
       document.getElementById("lvNo").onclick = function () { box.innerHTML = ""; };
       document.getElementById("lvYes").onclick = function () {
-        api("POST", "/circle/api/g/" + id + "/leave", {}, id).then(function (r) { if (r.ok) { forget(id); go("/circle"); } });
+        api("POST", "/circle/api/g/" + id + "/leave", {}, id).then(function (r) { if (r.ok) { forget(id); go("/vicini"); } });
       };
     };
     var car = document.getElementById("car"), dots = document.getElementById("dots");

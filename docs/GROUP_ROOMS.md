@@ -1,19 +1,22 @@
-# Nearune Circle — group rooms (3–6 people) — build spec
+# Vicini (working name "Nearune Circle") — group rooms (3–6 people) — build spec
 
 **Standalone app** (Mark, Dec 14): group rooms ship as their own app,
-**Nearune Circle**, built on Nearune's engine (same server, same code for
+**Vicini**, built on Nearune's engine (same server, same code for
 questions, translation, weather, local stories, notifications, puzzle, voice).
 Nearune itself stays one-to-one and unchanged.
 
 - App: own name, icon, App Store / Google Play listings, screenshots and
-  privacy details. Suggested IDs: iOS bundle and Android package
-  `com.nearune.circle` (Mark to confirm when creating the listings).
-- Shell: a Capacitor app like Nearune's, loading `https://nearune.ai/circle`
-  (group home). All group features are server-side, so after the first build
-  changes need no new builds.
-- Web: `nearune.ai/circle` works in a browser too; group invite links open
-  the Circle app (store links if not installed), like Nearune's invites.
-- Two-person Nearune rooms are never shown in Circle, and group rooms never
+  privacy details. iOS bundle and Android package `ai.nearune.vicini`
+  (same family as Alba's `ai.nearune.alba`).
+- Native app like Alba (Mark, Dec 14): Expo / React Native, its own repo
+  (`C:\Users\markb\vicini`), its own EAS project and builds. It talks to
+  Nearune's server through `/circle/api/*` (src/circle.ts); screen changes
+  ship as free over-the-air `eas update`s, native changes need a build.
+- Linking to Nearune, the Alba way: a 6-letter code connects a person's
+  Nearune room so their full Nearune card shows in the group carousel.
+- Web: `nearune.ai/vicini` (also `/circle`) works in a browser too; group invite links open
+  the Vicini app (store links if not installed), like Nearune's invites.
+- Two-person Nearune rooms are never shown in Vicini, and group rooms never
   in Nearune. One person can use both apps.
 - Paid builds and store reviews happen once, at the end of Stage 1
   (pre-flight list first, per CLAUDE.md).
@@ -70,7 +73,7 @@ home-page.ts 10, util.ts 9, qa.ts 3.
 
 | Area | Group behavior |
 |---|---|
-| Home | Circle app home (`/circle`): your groups (tiles) and "Start a group". Nearune's own Home doesn't change. |
+| Home | Vicini app home (`/circle`): your groups (tiles) and "Start a group". Nearune's own Home doesn't change. |
 | Sign-up | Same as now; group name optional. Creator picks the group type (Friends, Family, Thruple) before inviting. |
 | Invite | One group link (store links on phones, /j/ in browser). Joins fill free slots until 6. Invite screen shows "2 of 6 joined" and the same send buttons (WhatsApp, Email, Text, More). |
 | Join | Joiner takes next free slot. If full (6, or 3 for a Thruple): friendly "This group is full" page. |

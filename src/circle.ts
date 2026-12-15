@@ -1,4 +1,5 @@
-// Nearune Circle — Stage 1 (docs/GROUP_ROOMS.md).
+// Vicini, Nearune's group app (working name "Nearune Circle") — Stage 1
+// (docs/GROUP_ROOMS.md).
 //
 // Group rooms of up to 6 people (3 for a Thruple), web-first at /circle,
 // behind the GROUP_ROOMS switch:
@@ -172,7 +173,7 @@ function inviteUrl(req: Request, url: URL, g: Group) {
 async function checkPlace(location: string): Promise<{ location: string; tz: string | null }> {
   if (!location) throw new HttpErr(400, "Add your city, so the group sees your time and weather.", { field: "location" });
   const blocked = await isBlockedLocation(location).catch(() => "");
-  if (blocked) throw new HttpErr(400, "Nearune Circle isn't available there yet.", { field: "location" });
+  if (blocked) throw new HttpErr(400, "Vicini isn't available there yet.", { field: "location" });
   const cityOk = await isCityLevelLocation(location).catch(() => true);
   if (!cityOk) throw new HttpErr(400, "Please add your city, not just the country or region.", { field: "location" });
   const info = await resolveLocationInfo(location).catch(() => ({ tz: null, language: null, corrected: null } as any));
@@ -227,7 +228,7 @@ async function body(req: Request): Promise<any> {
 
 // ---- requests ----------------------------------------------------------
 
-const PAGE_RE = /^\/(circle\/?|c\/[a-z0-9]{10}(\/j\/[a-z0-9]{16})?\/?)$/;
+const PAGE_RE = /^\/(circle\/?|vicini\/?|c\/[a-z0-9]{10}(\/j\/[a-z0-9]{16})?\/?)$/;
 
 export async function handleCircle(req: Request, url: URL): Promise<Response | null> {
   const p = url.pathname;

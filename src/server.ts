@@ -484,7 +484,7 @@ function roomRelationship(s: any): any {
   return s.relationship;
 }
 
-const NOINDEX_PATH = /^\/(r|j|c)\/|^\/circle|^\/(home|new|recover)\/?$|^\/api\/|^\/admin/;
+const NOINDEX_PATH = /^\/(r|j|c)\/|^\/circle|^\/vicini|^\/(home|new|recover)\/?$|^\/api\/|^\/admin/;
 // Public pages listed for search engines.
 const CANONICAL_ORIGIN = "https://nearune.ai";
 const ANALYTICS_PATHS = ["/get", "/military"];
@@ -3453,6 +3453,8 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         applinks: {
           details: [
             { appIDs: [teamId + ".com.nearune.app"], components: [{ "/": "/j/*" }, { "/": "/a/*" }, { "/": "/g/*" }, { "/": "/r/*/api/confirm" }] },
+            // Vicini (the group app, src/circle.ts): group invite links and group pages open in it.
+            { appIDs: [teamId + ".ai.nearune.vicini"], components: [{ "/": "/c/*" }] },
           ],
         },
       };
@@ -3464,9 +3466,15 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
     // from ANDROID_SHA256_FINGERPRINTS (comma-separated, from Play Console →
     // App integrity → App signing, plus the upload key if testing locally).
     if (req.method === "GET" && url.pathname === "/.well-known/assetlinks.json") {
-      const fps = (Bun.env.ANDROID_SHA256_FINGERPRINTS || "").split(",").map((x) => x.trim()).filter(Boolean);
-      if (!fps.length) return new Response("Not found", { status: 404 });
-      const body = [{ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", package_name: "com.nearune.app", sha256_cert_fingerprints: fps } }];
+      const list = (v: string | undefined) => (v || "").split(",").map((x) => x.trim()).filter(Boolean);
+      const fps = list(Bun.env.ANDROID_SHA256_FINGERPRINTS);
+      // Vicini's Android app (ai.nearune.vicini): its own signing key from
+      // Play Console, in VICINI_ANDROID_SHA256_FINGERPRINTS.
+      const circleFps = list(Bun.env.VICINI_ANDROID_SHA256_FINGERPRINTS);
+      if (!fps.length && !circleFps.length) return new Response("Not found", { status: 404 });
+      const body: any[] = [];
+      if (fps.length) body.push({ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", package_name: "com.nearune.app", sha256_cert_fingerprints: fps } });
+      if (circleFps.length) body.push({ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", package_name: "ai.nearune.vicini", sha256_cert_fingerprints: circleFps } });
       return new Response(JSON.stringify(body), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });
     }
 

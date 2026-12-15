@@ -1,0 +1,379 @@
+// Nearune Circle — the web page (Stage 1). One page for /circle, /c/<id>
+// and /c/<id>/j/<token>; the script below picks the view from the address.
+// API lives in src/circle.ts.
+
+export function buildCirclePageHtml(): string {
+  return String.raw`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nearune Circle</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+  :root { color-scheme: dark; --bg:#0B1230; --surface:#1A2252; --surface2:#232C63; --ink:#FFFFFF; --ink-soft:#C3C9E6; --line:rgba(255,255,255,0.22); --accent:#FFFFFF; --on-accent:#151A33; --friend:#FFD25A; --on-friend:#2A1B05; --danger:#FF9A88; --ok:#8FE3B0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: Manrope, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; line-height: 1.45; min-height: 100vh;
+    padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) calc(32px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+  .wrap { max-width: 560px; margin: 0 auto; }
+  header.top { display: flex; align-items: center; gap: 10px; padding: 18px 0 8px; }
+  header.top a.back { color: var(--ink-soft); text-decoration: none; font-weight: 700; font-size: 15px; }
+  .brand { font-weight: 800; letter-spacing: 0.02em; font-size: 15px; color: var(--ink-soft); }
+  h1 { font-size: 26px; line-height: 1.2; margin: 6px 0 4px; text-wrap: balance; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-soft); margin: 26px 0 10px; font-weight: 800; }
+  p.sub { color: var(--ink-soft); margin: 0 0 12px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+  .q { font-size: 20px; font-weight: 700; line-height: 1.35; margin: 4px 0 12px; text-wrap: balance; }
+  label { display: block; font-weight: 700; font-size: 14px; margin: 14px 0 6px; }
+  input[type=text], textarea { width: 100%; font: inherit; color: var(--ink); background: var(--surface2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  textarea { min-height: 96px; resize: vertical; }
+  input::placeholder, textarea::placeholder { color: #9AA3CF; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-weight: 800; border-radius: 999px; padding: 12px 20px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; text-decoration: none; }
+  .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+  .btn.danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+  .btn.wide { width: 100%; }
+  .btn[disabled] { opacity: 0.55; cursor: default; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .err { color: var(--danger); font-weight: 700; margin-top: 10px; min-height: 1em; }
+  .types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .type { text-align: center; padding: 12px 6px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface2); color: var(--ink); font: inherit; cursor: pointer; }
+  .type b { display: block; font-size: 15px; }
+  .type span { display: block; font-size: 12px; color: var(--ink-soft); }
+  .type[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .type[aria-pressed=true] span { color: var(--on-accent); }
+  .tiles { display: grid; gap: 10px; }
+  a.tile { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+  a.tile .nm { font-weight: 800; font-size: 17px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: var(--surface2); color: var(--ink-soft); border: 1px solid var(--line); white-space: nowrap; }
+  .pill.ok { color: var(--on-friend); background: var(--friend); border-color: var(--friend); }
+  .answers { display: grid; gap: 10px; }
+  .ans { background: var(--surface2); border-radius: 14px; padding: 12px; }
+  .ans .who { font-weight: 800; font-size: 14px; color: var(--friend); margin-bottom: 2px; }
+  .ans .txt { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .muted { color: var(--ink-soft); font-size: 14px; }
+  .carousel { display: grid; grid-auto-flow: column; grid-auto-columns: 82%; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; -webkit-overflow-scrolling: touch; }
+  .carousel::-webkit-scrollbar { height: 6px; }
+  .carousel::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+  .mcard { scroll-snap-align: start; min-width: 0; }
+  .mcard .nm { font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
+  .mcard .city { color: var(--ink-soft); font-size: 14px; margin-bottom: 12px; overflow-wrap: anywhere; }
+  .mcard .big { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .mcard .time { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .mcard .wx { font-size: 22px; font-weight: 700; white-space: nowrap; }
+  .mcard .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .dots { display: flex; justify-content: center; gap: 6px; margin-top: 6px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+  .dots i.on { background: var(--ink); }
+  .linkbox { font-size: 14px; color: var(--ink-soft); background: var(--surface2); border-radius: 10px; padding: 10px; overflow-wrap: anywhere; margin: 10px 0; user-select: all; }
+  .invite { margin-top: 14px; }
+  .callout { background: var(--friend); color: var(--on-friend); border-radius: 14px; padding: 12px 14px; font-weight: 700; }
+  .callout b { font-weight: 800; }
+  .invite .row { margin-top: 12px; }
+  .btn.add { flex: 1 1 200px; font-size: 18px; padding: 16px 22px; }
+  .confirm { margin-top: 10px; padding: 12px; border-radius: 12px; border: 1px solid var(--danger); }
+  .center { text-align: center; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><p class="muted" style="padding-top:40px">Loading…</p></div>
+<script>
+(function () {
+  var LS = "nearuneCircle.v1";
+  function loadStore() { try { var s = JSON.parse(localStorage.getItem(LS) || "{}"); if (!s.groups) s.groups = {}; return s; } catch (e) { return { groups: {} }; } }
+  function saveStore(s) { try { localStorage.setItem(LS, JSON.stringify(s)); } catch (e) {} }
+  var store = loadStore();
+  var app = document.getElementById("app");
+  var refreshTimer = null;
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  var TYPE_LABEL = { friends: "Friends", family: "Family", thruple: "Thruple" };
+  function keyFor(id) { var g = store.groups[id]; return g ? g.mid + ":" + g.secret : ""; }
+  function api(method, path, data, id) {
+    var h = { "content-type": "application/json" };
+    if (id && keyFor(id)) h["x-circle-key"] = keyFor(id);
+    return fetch(path, { method: method, headers: h, body: data ? JSON.stringify(data) : undefined, credentials: "same-origin" })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
+      .catch(function () { return { ok: false, status: 0, data: { error: "No connection. Try again." } }; });
+  }
+  function go(path) { history.pushState({}, "", path); route(); }
+  window.addEventListener("popstate", route);
+  function forget(id) { delete store.groups[id]; saveStore(store); }
+
+  function wxIcon(w) {
+    if (!w) return "";
+    var c = w.code, night = w.isDay === false;
+    if (c === 0) return night ? "🌙" : "☀️";
+    if (c <= 3) return night ? "☁️" : "⛅";
+    if (c === 45 || c === 48) return "🌫️";
+    if (c >= 51 && c <= 67) return "🌧️";
+    if (c >= 71 && c <= 77) return "❄️";
+    if (c >= 80 && c <= 82) return "🌦️";
+    if (c >= 85 && c <= 86) return "🌨️";
+    if (c >= 95) return "⛈️";
+    return "🌡️";
+  }
+  function localTime(tz) {
+    try { return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: tz || undefined }).format(new Date()); }
+    catch (e) { return ""; }
+  }
+
+  // ---- views ----
+  function home() {
+    var ids = Object.keys(store.groups);
+    var tiles = ids.map(function (id) {
+      var g = store.groups[id];
+      return '<a class="card tile" href="/c/' + id + '" data-nav><span class="nm">' + esc(g.name) + '</span><span class="pill">' + esc(TYPE_LABEL[g.groupType] || "Group") + '</span></a>';
+    }).join("");
+    app.innerHTML =
+      '<header class="top"><span class="brand">NEARUNE CIRCLE</span></header>' +
+      '<h1>One question a day, for your whole circle</h1>' +
+      '<p class="sub">Up to 6 people answer the same question, then see everyone’s answers, local time and weather.</p>' +
+      (ids.length ? '<h2>Your groups</h2><div class="tiles">' + tiles + '</div>' : '') +
+      '<h2>Start</h2>' +
+      '<button class="btn wide" id="startBtn">Start a group</button>' +
+      '<h2>Got an invite?</h2>' +
+      '<div class="card"><label for="pasteIn">Paste your invite link</label><input type="text" id="pasteIn" placeholder="nearune.ai/c/…" autocomplete="off">' +
+      '<div class="row" style="margin-top:10px"><button class="btn ghost" id="pasteGo">Open invite</button></div><div class="err" id="pasteErr"></div></div>';
+    document.getElementById("startBtn").onclick = function () { go("/circle?new=1"); };
+    document.getElementById("pasteGo").onclick = function () {
+      var v = document.getElementById("pasteIn").value.trim();
+      var m = v.match(/\/c\/([a-z0-9]{10})\/j\/([a-z0-9]{16})/);
+      if (!m) { document.getElementById("pasteErr").textContent = "That doesn’t look like a Circle invite link."; return; }
+      go("/c/" + m[1] + "/j/" + m[2]);
+    };
+    navLinks();
+  }
+
+  function placeAndNameFields(prefix) {
+    return '<label for="' + prefix + 'Name">Your name</label><input type="text" id="' + prefix + 'Name" maxlength="40" placeholder="What your group calls you" autocomplete="given-name">' +
+      '<label for="' + prefix + 'City">Your city</label><input type="text" id="' + prefix + 'City" maxlength="80" placeholder="City, country" autocomplete="address-level2">';
+  }
+
+  function createForm() {
+    var type = "friends";
+    app.innerHTML =
+      '<header class="top"><a class="back" href="/circle" data-nav>‹ Circle</a></header>' +
+      '<h1>Start a group</h1><p class="sub">You can invite the others next.</p>' +
+      '<div class="card">' +
+      '<label>Who is it for?</label><div class="types">' +
+      '<button class="type" data-t="friends" aria-pressed="true"><b>Friends</b><span>up to 6</span></button>' +
+      '<button class="type" data-t="family" aria-pressed="false"><b>Family</b><span>up to 6</span></button>' +
+      '<button class="type" data-t="thruple" aria-pressed="false"><b>Thruple</b><span>3 partners</span></button></div>' +
+      '<label for="gName">Group name</label><input type="text" id="gName" maxlength="40" placeholder="e.g. The Sunday crew">' +
+      placeAndNameFields("c") +
+      '<div style="margin-top:16px"><button class="btn wide" id="createBtn">Start group</button></div><div class="err" id="createErr"></div></div>';
+    Array.prototype.forEach.call(app.querySelectorAll(".type"), function (b) {
+      b.onclick = function () {
+        type = b.getAttribute("data-t");
+        Array.prototype.forEach.call(app.querySelectorAll(".type"), function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      };
+    });
+    document.getElementById("createBtn").onclick = function () {
+      var btn = this; btn.disabled = true;
+      var err = document.getElementById("createErr"); err.textContent = "";
+      api("POST", "/circle/api/create", { groupType: type, groupName: val("gName"), memberName: val("cName"), location: val("cCity") }).then(function (r) {
+        btn.disabled = false;
+        if (!r.ok) { err.textContent = r.data.error || "Couldn’t start the group."; return; }
+        store.groups[r.data.id] = { mid: r.data.mid, secret: r.data.secret, name: r.data.name, groupType: type };
+        saveStore(store);
+        go("/c/" + r.data.id + "?new=1");
+      });
+    };
+    navLinks();
+  }
+  function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; }
+
+  function joinView(id, token) {
+    if (store.groups[id]) { history.replaceState({}, "", "/c/" + id); return groupView(id); }
+    app.innerHTML = '<p class="muted" style="padding-top:40px">Opening invite…</p>';
+    api("GET", "/circle/api/g/" + id + "/preview?token=" + token).then(function (r) {
+      var head = '<header class="top"><a class="back" href="/circle" data-nav>‹ Circle</a></header>';
+      if (!r.ok) {
+        app.innerHTML = head + '<h1>This invite can’t be used</h1><p class="sub">' + esc(r.data.error || "Ask for a new link.") + '</p>';
+        return navLinks();
+      }
+      var p = r.data;
+      var label = TYPE_LABEL[p.groupType] || "Group";
+      if (p.full) {
+        app.innerHTML = head + '<h1>' + esc(p.name) + ' is full</h1><p class="sub">' + esc(label) + ' groups hold ' + p.max + ' people, and all ' + p.max + ' spots are taken.</p>';
+        return navLinks();
+      }
+      app.innerHTML = head +
+        '<h1>Join ' + esc(p.name) + '</h1>' +
+        '<p class="sub">' + esc(p.from) + ' invited you · ' + esc(label) + ' · ' + p.count + ' of ' + p.max + '</p>' +
+        '<p class="muted">Already in: ' + p.members.map(esc).join(", ") + '</p>' +
+        '<div class="card">' + placeAndNameFields("j") +
+        '<div style="margin-top:16px"><button class="btn wide" id="joinBtn">Join group</button></div><div class="err" id="joinErr"></div></div>';
+      document.getElementById("joinBtn").onclick = function () {
+        var btn = this; btn.disabled = true;
+        var err = document.getElementById("joinErr"); err.textContent = "";
+        api("POST", "/circle/api/g/" + id + "/join", { token: token, memberName: val("jName"), location: val("jCity") }).then(function (r2) {
+          btn.disabled = false;
+          if (!r2.ok) { err.textContent = r2.data.error || "Couldn’t join."; return; }
+          store.groups[id] = { mid: r2.data.mid, secret: r2.data.secret, name: r2.data.name, groupType: p.groupType };
+          saveStore(store);
+          go("/c/" + id);
+        });
+      };
+      navLinks();
+    });
+  }
+
+  function groupView(id, isNew) {
+    if (!store.groups[id]) {
+      app.innerHTML = '<header class="top"><a class="back" href="/circle" data-nav>‹ Circle</a></header><h1>You’re not in this group here</h1><p class="sub">Open the invite link you were sent on this phone or browser to join.</p>';
+      return navLinks();
+    }
+    api("GET", "/circle/api/g/" + id + "/state", null, id).then(function (r) {
+      if (!r.ok) {
+        if (r.data && r.data.gone) forget(id);
+        app.innerHTML = '<header class="top"><a class="back" href="/circle" data-nav>‹ Circle</a></header><h1>' + (r.status === 403 ? "You’re no longer in this group" : "Couldn’t open the group") + '</h1><p class="sub">' + esc(r.data.error || "") + '</p>';
+        return navLinks();
+      }
+      renderGroup(id, r.data, isNew);
+    });
+  }
+
+  function renderGroup(id, s, isNew) {
+    var local = store.groups[id];
+    if (local && (local.name !== s.name || local.groupType !== s.groupType)) { local.name = s.name; local.groupType = s.groupType; saveStore(store); }
+    var waiting = s.members.filter(function (m) { return !m.answered; }).map(function (m) { return m.id === s.me ? "you" : m.name; });
+    var qBlock;
+    if (s.myAnswer == null) {
+      qBlock = '<textarea id="ansIn" maxlength="1000" placeholder="Your answer…"></textarea>' +
+        '<div class="row" style="margin-top:10px;justify-content:space-between"><span class="muted">' + s.answeredCount + ' of ' + s.count + ' answered. Answer to see theirs.</span><button class="btn" id="ansBtn">Answer</button></div><div class="err" id="ansErr"></div>';
+    } else {
+      qBlock = '<div class="answers">' + s.answers.map(function (a) {
+        return '<div class="ans"><div class="who">' + esc(a.mid === s.me ? "You" : a.name) + '</div><div class="txt">' + esc(a.text) + '</div></div>';
+      }).join("") + '</div>' +
+        '<p class="muted" style="margin:10px 0 0">' + (waiting.length ? "Waiting for " + esc(waiting.join(", ")) + "." : "Everyone answered today. ✨") + '</p>';
+    }
+    var cards = s.members.map(function (m) {
+      var w = m.weather;
+      var isMe = m.id === s.me;
+      return '<div class="card mcard">' +
+        '<div class="nm">' + esc(m.name) + (isMe ? ' <span class="pill">You</span>' : '') + (m.isCreator ? ' <span class="pill">Started it</span>' : '') + '</div>' +
+        '<div class="city">' + esc(m.location) + '</div>' +
+        '<div class="big"><span class="time">' + esc(localTime(m.tz)) + '</span><span class="wx">' + (w ? wxIcon(w) + " " + Math.round(w.temp) + "°" + esc(w.unit) : "") + '</span></div>' +
+        '<div class="foot"><span class="pill' + (m.answered ? " ok" : "") + '">' + (m.answered ? "Answered today" : "Not yet today") + '</span>' +
+        (s.isCreator && !isMe ? '<button class="btn danger" data-remove="' + esc(m.id) + '" data-name="' + esc(m.name) + '" style="padding:6px 12px;font-size:13px">Remove</button>' : '') +
+        '</div></div>';
+    }).join("");
+    var spots = s.max - s.count;
+    var inviteBlock = s.invite
+      ? '<div class="invite"><div class="callout"><b>' + spots + ' spot' + (spots === 1 ? "" : "s") + ' left.</b> Anyone with this link can join until the group is full.</div>' +
+        '<div class="row"><button class="btn add" id="addBtn">+ Add someone</button><button class="btn ghost" id="copyBtn">Copy link</button></div>' +
+        '<div class="linkbox" id="linkBox">' + esc(s.invite) + '</div>' +
+        '<div class="row" style="margin-top:0;justify-content:space-between"><span class="muted" id="copyMsg"></span>' +
+        (s.isCreator ? '<button class="btn ghost" id="newLinkBtn" style="padding:6px 12px;font-size:13px">New link</button>' : '') + '</div></div>'
+      : '<p class="muted">The group is full (' + s.max + ' of ' + s.max + ').</p>';
+
+    app.innerHTML =
+      '<header class="top"><a class="back" href="/circle" data-nav>‹ Circle</a></header>' +
+      '<h1>' + esc(s.name) + '</h1><p class="sub">' + esc(TYPE_LABEL[s.groupType] || "Group") + ' · ' + s.count + ' of ' + s.max + '</p>' +
+      inviteBlock +
+      '<h2>Today’s question</h2><div class="card"><div class="q">' + esc(s.question) + '</div>' + qBlock + '</div>' +
+      '<h2>Your circle</h2><div class="carousel" id="car">' + cards + '</div>' +
+      (s.members.length > 1 ? '<div class="dots" id="dots">' + s.members.map(function (m, i) { return '<i' + (i === 0 ? ' class="on"' : '') + '></i>'; }).join("") + '</div>' : '') +
+      '<div id="removeConfirm"></div>' +
+      '<h2>Group</h2><button class="btn danger" id="leaveBtn">Leave group</button><div id="leaveConfirm"></div>';
+
+    var ansBtn = document.getElementById("ansBtn");
+    if (ansBtn) ansBtn.onclick = function () {
+      var t = val("ansIn");
+      var err = document.getElementById("ansErr");
+      if (!t) { err.textContent = "Write your answer first."; return; }
+      ansBtn.disabled = true;
+      api("POST", "/circle/api/g/" + id + "/answer", { text: t }, id).then(function (r) {
+        ansBtn.disabled = false;
+        if (!r.ok) { err.textContent = r.data.error || "Couldn’t save your answer."; return; }
+        renderGroup(id, r.data);
+      });
+    };
+    var copyBtn = document.getElementById("copyBtn");
+    if (copyBtn) copyBtn.onclick = function () {
+      var msg = document.getElementById("copyMsg");
+      try {
+        navigator.clipboard.writeText(s.invite).then(function () { msg.textContent = "Link copied."; }, function () { selectLink(); msg.textContent = "Select the link below and copy it."; });
+      } catch (e) { selectLink(); msg.textContent = "Select the link below and copy it."; }
+    };
+    var addBtn = document.getElementById("addBtn");
+    if (addBtn) addBtn.onclick = function () {
+      // Phones open the share menu; where there isn't one, copy the link.
+      if (navigator.share) {
+        try { navigator.share({ title: s.name, text: "Join " + s.name + " on Nearune Circle: one question a day for our group.", url: s.invite }).catch(function () {}); return; } catch (e) {}
+      }
+      copyBtn.onclick();
+    };
+    var newLinkBtn = document.getElementById("newLinkBtn");
+    if (newLinkBtn) newLinkBtn.onclick = function () {
+      newLinkBtn.disabled = true;
+      api("POST", "/circle/api/g/" + id + "/newlink", {}, id).then(function (r) {
+        if (r.ok) { renderGroup(id, r.data, isNew); document.getElementById("copyMsg").textContent = "New link made. The old one no longer works."; }
+        else newLinkBtn.disabled = false;
+      });
+    };
+    Array.prototype.forEach.call(app.querySelectorAll("[data-remove]"), function (b) {
+      b.onclick = function () {
+        var box = document.getElementById("removeConfirm");
+        box.innerHTML = '<div class="confirm"><div>Remove ' + esc(b.getAttribute("data-name")) + ' from the group?</div><div class="row" style="margin-top:10px"><button class="btn danger" id="rmYes">Remove</button><button class="btn ghost" id="rmNo">Cancel</button></div></div>';
+        box.scrollIntoView({ block: "nearest" });
+        document.getElementById("rmNo").onclick = function () { box.innerHTML = ""; };
+        document.getElementById("rmYes").onclick = function () {
+          api("POST", "/circle/api/g/" + id + "/remove", { mid: b.getAttribute("data-remove") }, id).then(function (r) { if (r.ok) renderGroup(id, r.data); else box.innerHTML = '<div class="err">' + esc(r.data.error || "Couldn’t remove.") + '</div>'; });
+        };
+      };
+    });
+    document.getElementById("leaveBtn").onclick = function () {
+      var box = document.getElementById("leaveConfirm");
+      box.innerHTML = '<div class="confirm"><div>Leave ' + esc(s.name) + '? You’ll need a new invite to come back.</div><div class="row" style="margin-top:10px"><button class="btn danger" id="lvYes">Leave</button><button class="btn ghost" id="lvNo">Cancel</button></div></div>';
+      document.getElementById("lvNo").onclick = function () { box.innerHTML = ""; };
+      document.getElementById("lvYes").onclick = function () {
+        api("POST", "/circle/api/g/" + id + "/leave", {}, id).then(function (r) { if (r.ok) { forget(id); go("/circle"); } });
+      };
+    };
+    var car = document.getElementById("car"), dots = document.getElementById("dots");
+    if (car && dots) car.addEventListener("scroll", function () {
+      var first = car.firstElementChild; if (!first) return;
+      var w = first.getBoundingClientRect().width + 12;
+      var i = Math.round(car.scrollLeft / w);
+      Array.prototype.forEach.call(dots.children, function (d, j) { d.className = j === i ? "on" : ""; });
+    }, { passive: true });
+    navLinks();
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(function () {
+      var typing = document.activeElement && document.activeElement.tagName === "TEXTAREA" && document.activeElement.value;
+      var confirming = document.querySelector(".confirm");
+      if (location.pathname === "/c/" + id && !typing && !confirming) groupView(id, isNew);
+    }, 30000);
+  }
+  function selectLink() {
+    var el = document.getElementById("linkBox"); if (!el) return;
+    try { var r = document.createRange(); r.selectNodeContents(el); var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e) {}
+  }
+
+  function navLinks() {
+    Array.prototype.forEach.call(app.querySelectorAll("a[data-nav]"), function (a) {
+      a.onclick = function (e) { e.preventDefault(); go(a.getAttribute("href")); };
+    });
+  }
+
+  function route() {
+    clearTimeout(refreshTimer);
+    var p = location.pathname, q = new URLSearchParams(location.search);
+    var m;
+    if ((m = p.match(/^\/c\/([a-z0-9]{10})\/j\/([a-z0-9]{16})\/?$/))) return joinView(m[1], m[2]);
+    if ((m = p.match(/^\/c\/([a-z0-9]{10})\/?$/))) return groupView(m[1], q.get("new") === "1");
+    if (q.get("new") === "1") return createForm();
+    return home();
+  }
+  route();
+})();
+</script>
+</body>
+</html>`;
+}

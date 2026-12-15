@@ -65,6 +65,7 @@ import { recordFunnel, recordLanding, recordTime, recordRoomUse, isValidFunnelDe
 import { startQaSchedule, lastQaReport, runQa, roomQaOnce } from "./qa";
 const tzBackfillAt = new Map<string, number>();
 import { sendPush, pushConfigured, vapidPublicKey, anyPushConfigured, setBadgeResolver, rememberPushLang } from "./push";
+import { handleCircle } from "./circle";
 // Deferred invites: network -> invite destination for 48 hours (see
 // /api/deferred-invite). Saved so an app update doesn't drop them; the
 // network address itself is never stored, only a one-way hash of it.
@@ -483,7 +484,7 @@ function roomRelationship(s: any): any {
   return s.relationship;
 }
 
-const NOINDEX_PATH = /^\/(r|j)\/|^\/(home|new|recover)\/?$|^\/api\/|^\/admin/;
+const NOINDEX_PATH = /^\/(r|j|c)\/|^\/circle|^\/(home|new|recover)\/?$|^\/api\/|^\/admin/;
 // Public pages listed for search engines.
 const CANONICAL_ORIGIN = "https://nearune.ai";
 const ANALYTICS_PATHS = ["/get", "/military"];
@@ -516,6 +517,9 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
         SITEMAP_PATHS.map((p) => "  <url><loc>" + origin0 + p + "</loc></url>").join("\n") + "\n</urlset>\n";
       return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
     }
+    // Nearune Circle (group rooms) — off unless GROUP_ROOMS is set; see src/circle.ts.
+    const circleRes = await handleCircle(req, url);
+    if (circleRes) return circleRes;
     // Behind Railway's proxy req.url is plain http; links we hand out (invite,
     // confirm, etc.) must use the public https origin instead.
     const fwdProto = (req.headers.get("x-forwarded-proto") || "").split(",")[0].trim();

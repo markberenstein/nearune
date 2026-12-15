@@ -269,7 +269,7 @@ export function buildCirclePageHtml(): string {
         '<div class="row"><button class="btn add" id="addBtn">+ Add someone</button><button class="btn ghost" id="copyBtn">Copy link</button></div>' +
         '<div class="linkbox" id="linkBox">' + esc(s.invite) + '</div>' +
         '<div class="row" style="margin-top:0;justify-content:space-between"><span class="muted" id="copyMsg"></span>' +
-        (s.isCreator ? '<button class="btn ghost" id="newLinkBtn" style="padding:6px 12px;font-size:13px">New link</button>' : '') + '</div></div>'
+        (s.isCreator ? '<button class="btn ghost" id="newLinkBtn" title="Only you can see this, because you started the group. It makes a new invite link, and the old one stops working." aria-label="New link. Only you can see this, because you started the group. It makes a new invite link, and the old one stops working." style="padding:6px 12px;font-size:13px">New link</button>' : '') + '</div><div id="newLinkConfirm"></div></div>'
       : '<p class="muted">The group is full (' + s.max + ' of ' + s.max + ').</p>';
 
     app.innerHTML =
@@ -310,12 +310,19 @@ export function buildCirclePageHtml(): string {
       copyBtn.onclick();
     };
     var newLinkBtn = document.getElementById("newLinkBtn");
+    // Hovering shows the note (title); phones can't hover, so a tap shows
+    // the same note with a confirm step before the link is replaced.
     if (newLinkBtn) newLinkBtn.onclick = function () {
-      newLinkBtn.disabled = true;
-      api("POST", "/circle/api/g/" + id + "/newlink", {}, id).then(function (r) {
-        if (r.ok) { renderGroup(id, r.data, isNew); document.getElementById("copyMsg").textContent = "New link made. The old one no longer works."; }
-        else newLinkBtn.disabled = false;
-      });
+      var box = document.getElementById("newLinkConfirm");
+      box.innerHTML = '<div class="confirm"><div>Only you can see this, because you started the group. It makes a new invite link, and the old one stops working.</div><div class="row" style="margin-top:10px"><button class="btn danger" id="nlYes">Make new link</button><button class="btn ghost" id="nlNo">Cancel</button></div></div>';
+      document.getElementById("nlNo").onclick = function () { box.innerHTML = ""; };
+      document.getElementById("nlYes").onclick = function () {
+        this.disabled = true;
+        api("POST", "/circle/api/g/" + id + "/newlink", {}, id).then(function (r) {
+          if (r.ok) { renderGroup(id, r.data, isNew); document.getElementById("copyMsg").textContent = "New link made. The old one no longer works."; }
+          else box.innerHTML = '<div class="err">' + esc(r.data.error || "Couldn\u2019t make a new link.") + '</div>';
+        });
+      };
     };
     Array.prototype.forEach.call(app.querySelectorAll("[data-remove]"), function (b) {
       b.onclick = function () {

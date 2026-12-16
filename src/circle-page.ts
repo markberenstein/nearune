@@ -32,6 +32,19 @@ ${head}
   .cityBox button { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); height: 38px; padding: 0 12px; border: 0; border-radius: 9px; background: var(--ink); color: var(--on-accent); font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
   .cityBox button:disabled { opacity: 0.6; }
   select.lang { width: 100%; font: inherit; font-size: 16px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: #1A2252; color: #fff; }
+  .places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+  .places button { min-height: 72px; padding: 8px 4px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.45); background: rgba(10,16,42,0.55); color: #fff; font: inherit; font-weight: 800; font-size: 13px; line-height: 1.25; cursor: pointer; }
+  .places button span { display: block; font-size: 20px; }
+  .places button[aria-pressed=true] { background: var(--ink); color: var(--on-accent); }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .shot { position: relative; margin-top: 10px; border-radius: 14px; overflow: hidden; background: var(--surface2); min-height: 120px; }
+  .shot img, .shot video { display: block; width: 100%; }
+  .shot.square { aspect-ratio: 1; }
+  .shot.square img { height: 100%; object-fit: cover; }
+  .shot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hit { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
+  .hit img { border-radius: 8px; }
+  #wBody a { color: inherit; }
   .names { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; }
   .names button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface2); color: var(--ink); font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
   .names button[aria-pressed=true] { background: var(--ink); color: var(--on-accent); border-color: var(--ink); }
@@ -397,12 +410,166 @@ ${head}
     });
   }
 
+  // ---- one member's Local, Puzzle and Never Have I Ever ----
+  var PLACES = [["local", "📍", "Local"], ["puzzle", "🧩", "Puzzle"], ["never", "🙈", "Never Have I Ever"]];
+  function placeButtons(mid, on) {
+    return '<div class="places">' + PLACES.map(function (p) { return '<button type="button" data-see="' + p[0] + '" data-who="' + esc(mid) + '"' + (on ? ' aria-pressed="' + (on === p[0]) + '"' : "") + '><span aria-hidden="true">' + p[1] + '</span>' + p[2] + '</button>'; }).join("") + '</div>';
+  }
+  function wirePlaces(id) {
+    Array.prototype.forEach.call(app.querySelectorAll("[data-see]"), function (b) { b.onclick = function () { go("/c/" + id + "?see=" + b.getAttribute("data-see") + "&who=" + b.getAttribute("data-who")); window.scrollTo(0, 0); }; });
+  }
+  // Pictures and videos open only with your own key, so they're fetched, not linked.
+  var kept = {};
+  function media(id, path, done) {
+    if (kept[id + path]) return done(kept[id + path]);
+    fetch("/circle/api/g/" + id + "/" + path, { headers: { "x-circle-key": keyFor(id) || "" }, credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) { if (b) kept[id + path] = URL.createObjectURL(b); done(b ? kept[id + path] : ""); }).catch(function () { done(""); });
+  }
+  // The same jigsaw as the app: 20 pieces, 5 across and 4 down, opened in the same order.
+  var ORDER = [12, 7, 11, 13, 6, 8, 16, 2, 17, 10, 14, 1, 18, 5, 9, 3, 15, 0, 19, 4];
+  function jigsaw(open) {
+    var cols = 5, rows = 4, w = 100, hh = 125, K = 100, all = "", closed = "", shown = ORDER.slice(0, open);
+    function sign(a, b, c) { var x = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return x - Math.floor(x) < 0.5 ? 1 : -1; }
+    function f(n) { return Math.round(n * 10) / 10; }
+    function edge(x0, y0, x1, y1, out) {
+      if (!out) return " L" + f(x1) + " " + f(y1);
+      var L = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)), dx = (x1 - x0) / L, dy = (y1 - y0) / L;
+      function p(t, u) { var a = L / 2 + (t - 0.5) * K, b = u * K * out; return f(x0 + dx * a + dy * b) + " " + f(y0 + dy * a - dx * b); }
+      return " L" + p(0.37, 0) + " C" + p(0.42, 0) + " " + p(0.4, 0.12) + " " + p(0.36, 0.17) + " C" + p(0.3, 0.26) + " " + p(0.4, 0.34) + " " + p(0.5, 0.34) +
+        " C" + p(0.6, 0.34) + " " + p(0.7, 0.26) + " " + p(0.64, 0.17) + " C" + p(0.6, 0.12) + " " + p(0.58, 0) + " " + p(0.63, 0) + " L" + f(x1) + " " + f(y1);
+    }
+    for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
+      var x0 = c * w, y0 = r * hh, x1 = x0 + w, y1 = y0 + hh;
+      var d = "M" + x0 + " " + y0 + edge(x0, y0, x1, y0, r > 0 ? -sign(r - 1, c, 1) : 0) + edge(x1, y0, x1, y1, c < cols - 1 ? sign(r, c, 2) : 0) + edge(x1, y1, x0, y1, r < rows - 1 ? sign(r, c, 1) : 0) + edge(x0, y1, x0, y0, c > 0 ? -sign(r, c - 1, 2) : 0) + " Z";
+      all += d + " ";
+      if (shown.indexOf(r * cols + c) < 0) closed += '<path d="' + d + '" fill="#2A3470"/>';
+    }
+    return '<svg viewBox="0 0 500 500" aria-hidden="true">' + closed + '<path d="' + all + '" fill="none" stroke="#fff" stroke-opacity="0.7" stroke-width="1.4"/></svg>';
+  }
+  function safeUrl(u) { return /^https:[/][/]/.test(u || "") ? esc(u) : ""; }
+  function linkTo(u, words) { return safeUrl(u) ? '<a href="' + safeUrl(u) + '" target="_blank" rel="noopener noreferrer">' + words + '</a>' : words; }
+
+  function worldView(id, see, who) {
+    if (!store.groups[id]) return groupView(id);
+    var here = location.search, tries = 0, s = null, d = null;
+    var still = function () { return location.pathname === "/c/" + id && location.search === here; };
+    app.innerHTML = '<p class="muted" style="padding-top:40px">Opening…</p>';
+    var path = { local: "local", puzzle: "puzzle", never: "nhie" }[see];
+    Promise.all([api("GET", "/circle/api/g/" + id + "/state", null, id), api("GET", "/circle/api/g/" + id + "/" + path, null, id)]).then(function (rs) {
+      if (!still()) return;
+      if (!rs[0].ok || !rs[1].ok) {
+        app.innerHTML = '<header class="top"><a class="back" href="/c/' + id + '" data-nav>‹ Back to the group</a></header><h1>Couldn’t open this</h1><p class="sub">' + esc((rs[0].ok ? rs[1] : rs[0]).data.error || "Try again.") + '</p>';
+        return navLinks();
+      }
+      s = rs[0].data; d = rs[1].data; draw();
+    });
+    function again() {
+      clearTimeout(refreshTimer);
+      if (!d.pending || tries++ > 5) return;
+      refreshTimer = setTimeout(function () {
+        api("GET", "/circle/api/g/" + id + "/" + path, null, id).then(function (r) {
+          var a = document.activeElement, typing = a && a.tagName === "INPUT" && a.value;
+          if (!still()) return;
+          if (r.ok && !typing && !document.getElementById("pzShot")) { d = r.data; draw(); } else again();
+        });
+      }, 4000);
+    }
+    function act(b, action, data) {
+      var err = document.getElementById("wErr"); err.textContent = ""; b.disabled = true;
+      api("POST", "/circle/api/g/" + id + "/" + action, data, id).then(function (r) {
+        if (!still()) return;
+        b.disabled = false;
+        if (!r.ok) { err.textContent = r.data.error || "Something went wrong. Try again."; return; }
+        d = r.data; tries = 0; draw();
+      });
+    }
+    function on(x, fn) { var b = document.getElementById(x); if (b) b.onclick = function () { fn(b); }; }
+    function draw() {
+      var m = s.members.filter(function (x) { return x.id === who; })[0] || s.members.filter(function (x) { return x.id === s.me; })[0];
+      var mine = m.id === s.me, paused = s.pass && s.pass.paused;
+      var name = function (x) { var y = s.members.filter(function (z) { return z.id === x; })[0]; return x === s.me ? "You" : y ? y.name : ""; };
+      var names = function (l) { return esc((l || []).map(name).filter(Boolean).join(", ")) || "–"; };
+      setPageSky(m.weather ? m.weather.sky : null);
+      var body = see === "local" ? local() : see === "puzzle" ? puzzle() : never();
+      app.innerHTML = '<header class="top"><a class="back" href="/c/' + id + '" data-nav>‹ Back to the group</a></header>' +
+        '<h1>' + (mine ? "Your world" : esc(m.name) + "’s world") + '</h1><p class="sub">' + esc(m.location) + ' · ' + esc(localTime(m.tz)) + (m.weather ? ' · ' + wxIcon(m.weather) + ' ' + Math.round(m.weather.temp) + '°' + esc(m.weather.unit) : '') + '</p>' +
+        '<div class="names">' + s.members.filter(function (x) { return x.id !== s.me; }).concat(s.members.filter(function (x) { return x.id === s.me; })).map(function (x) { return '<button type="button" data-see="' + see + '" data-who="' + esc(x.id) + '" aria-pressed="' + (x.id === m.id) + '">' + esc(name(x.id)) + '</button>'; }).join("") + '</div>' +
+        placeButtons(m.id, see) + '<div id="wBody">' + body + '</div><div class="err" id="wErr" role="alert"></div>' + legalLinks(id);
+      navLinks(); wirePlaces(id); wire(); again();
+
+      function card(x) { return '<div class="card" style="margin-top:14px">' + x + '</div>'; }
+      function local() {
+        if (m.blocked) return card("You blocked this person.");
+        var near = d.members.filter(function (x) { return x.id === m.id; })[0] || { music: [], movies: [] }, out = "";
+        if (m.photoAt) out += card('<div class="muted">' + (mine ? "What you shared" : "Shared by " + esc(m.name)) + '</div><div id="shot" class="shot"></div>' + (m.photoCaption ? '<p>' + esc(m.photoCaptionTr || m.photoCaption) + '</p>' : ''));
+        if (m.link && safeUrl(m.link.url)) out += card('<div class="muted">' + (mine ? "Your link" : "A link from " + esc(m.name)) + '</div>' + linkTo(m.link.url, esc(m.link.url)) + (m.link.note ? '<p>' + esc(m.linkNoteTr || m.link.note) + '</p>' : ''));
+        if (near.story) out += card('<div class="muted">A story from nearby</div><p><b>' + esc(near.story.headline) + '</b></p>' + linkTo(near.story.url, 'Read it at ' + esc(near.story.source) + ' ↗'));
+        var chart = function (label, list) { return list.length ? card('<div class="muted">' + label + '</div>' + list.slice(0, 5).map(function (x) { return '<div class="hit">' + (safeUrl(x.artworkUrl) ? '<img src="' + safeUrl(x.artworkUrl) + '" alt="" width="48" height="48">' : '') + '<div>' + linkTo(x.url, '<b>' + x.rank + '. ' + esc(x.title) + '</b>') + (x.artist ? '<div class="muted">' + esc(x.artist) + '</div>' : '') + '</div></div>'; }).join("")) : ""; };
+        out += chart("Popular music", near.music) + chart("Popular movies", near.movies);
+        return out || card(d.pending ? "Finding what’s nearby…" : "Nothing from nearby right now. Try again later.");
+      }
+      function puzzle() {
+        var c = d.current, l = d.loader;
+        if (!c) {
+          if (paused) return card("Sharing starts again when the group is back on.");
+          if (l && l.mine) return card('<div class="q">It’s your turn to load the picture</div><p>Pick a picture and ask something about it, like “Where was this?” The others guess the answer.</p><input type="file" id="pzFile" accept="image/*" hidden><button class="btn" id="pzPick">Choose a picture</button><div id="pzForm"></div>');
+          return card('<div class="q">' + (!l ? "The puzzle starts when someone joins." : l.mid ? esc(name(l.mid)) + " is choosing the picture" : "Someone is choosing the picture") + '</div>' + (l ? '<p class="muted">Each round Vicini picks who loads the picture, never the same person twice in a row.</p>' : ''));
+        }
+        if (c.hidden) return card("This picture is from someone you blocked. The next one comes when it’s finished.");
+        return card('<div class="muted">' + (c.mine ? "Your picture" : "From " + esc(name(c.by))) + ' · Pieces: ' + c.unlocked + ' of ' + d.total + '</div><div class="shot square" id="pz">' + (c.revealed ? "" : jigsaw(c.unlocked)) + '</div><div class="q" style="margin-top:12px">' + esc(c.questionTr || c.question) + '</div>' +
+          (c.revealed ? '<p><b>' + (c.solvedBy ? esc(name(c.solvedBy)) + " got it!" : "The picture is complete.") + '</b><br>The answer: ' + esc(c.answerTr || c.answer || "") + '</p>' + (paused ? '' : '<button class="btn" id="pzNext">Next round</button>')
+            : c.mine ? '<p class="muted">You loaded this one, so the others guess. The answer: ' + esc(c.answer || "") + '</p>'
+            : paused ? '' : c.canGuess ? '<label for="pzGuess">Your guess, one a day</label><input type="text" id="pzGuess" maxlength="120" autocomplete="off"><div style="margin-top:10px"><button class="btn" id="pzGo">Guess</button></div>'
+            : '<p class="muted">You guessed today. Try again tomorrow, when there may be more pieces to see.</p>') +
+          (c.guesses.length ? '<h2>Guesses</h2>' + c.guesses.slice().reverse().map(function (x) { return '<div><b>' + esc(name(x.mid)) + '</b> ' + esc(x.text) + (x.correct ? " ✓" : "") + '</div>'; }).join("") : ''));
+      }
+      function never() {
+        var score = d.scores.filter(function (x) { return x.mid === m.id && x.of > 0; })[0], t = d.tally || { have: [], never: [] };
+        return (mine || m.blocked ? '' : card('<b>' + (!d.mine ? "Answer first, to see what " + esc(m.name) + " picked." : t.have.indexOf(m.id) >= 0 ? esc(m.name) + " has done it." : t.never.indexOf(m.id) >= 0 ? esc(m.name) + " never has." : esc(m.name) + " hasn’t answered this one yet.") + '</b>' + (score ? '<div class="muted">“I have” so far: ' + score.have + ' of ' + score.of + '</div>' : ''))) +
+          card('<div class="q">' + esc(d.text) + '</div>' + (d.mine ? '<div class="split"><div class="ans"><div class="who">I have · ' + t.have.length + '</div>' + names(t.have) + '</div><div class="ans"><div class="who">Never · ' + t.never.length + '</div>' + names(t.never) + '</div></div>' +
+            (d.waitingFor && d.waitingFor.length ? '<p class="muted">Waiting for ' + names(d.waitingFor) + '.</p>' : '') + (paused ? '' : d.canNext ? '<button class="btn" id="nvNext" style="margin-top:12px">Next one</button>' : '<p class="muted">The next one opens when everyone has answered, or tomorrow.</p>')
+            : paused ? '<p class="muted">The game starts again when the group is back on.</p>' : '<div class="split"><button class="btn" id="nvHave">I have</button><button class="btn ghost" id="nvNever">Never</button></div><p class="muted">' + d.answered + ' of ' + d.count + ' answered. Answer to see theirs.</p>'));
+      }
+      function wire() {
+        on("nvHave", function (b) { act(b, "nhie-vote", { round: d.round, choice: "have" }); });
+        on("nvNever", function (b) { act(b, "nhie-vote", { round: d.round, choice: "never" }); });
+        on("nvNext", function (b) { act(b, "nhie-next", { round: d.round }); });
+        on("pzNext", function (b) { act(b, "puzzle-next", { id: d.current.id }); });
+        on("pzGo", function (b) { var g = val("pzGuess"); if (g) act(b, "puzzle-guess", { id: d.current.id, text: g }); else document.getElementById("pzGuess").focus(); });
+        var gi = document.getElementById("pzGuess"); if (gi) gi.onkeydown = function (e) { if (e.key === "Enter" && !e.isComposing) document.getElementById("pzGo").click(); };
+        var pz = document.getElementById("pz");
+        if (pz) media(id, "puzzle-image?id=" + d.current.id, function (u) { if (u) pz.insertAdjacentHTML("afterbegin", '<img src="' + u + '" alt="Puzzle picture">'); });
+        var shot = document.getElementById("shot"), q = "?who=" + m.id + "&v=" + encodeURIComponent(m.photoAt || "");
+        if (shot && m.photoKind === "video") media(id, "video" + q + "-" + (m.videoV || 0), function (u) { if (u) shot.innerHTML = '<video src="' + u + '" controls playsinline></video>'; });
+        else if (shot) media(id, "photo" + q, function (u) { if (u) shot.innerHTML = '<img src="' + u + '" alt="' + (mine ? "Your photo" : "A photo from " + esc(m.name)) + '">'; });
+        var file = document.getElementById("pzFile");
+        on("pzPick", function () { file.click(); });
+        if (file) file.onchange = function () {
+          var f = file.files[0], err = document.getElementById("wErr"); err.textContent = ""; if (!f) return;
+          var im = new Image(), src = URL.createObjectURL(f);
+          im.onerror = function () { URL.revokeObjectURL(src); err.textContent = "That one couldn’t be opened. Try a different one."; };
+          im.onload = function () {
+            var k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement("canvas");
+            cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
+            var g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(src);
+            var data = cv.toDataURL("image/jpeg", 0.8);
+            document.getElementById("pzPick").textContent = "Choose another";
+            document.getElementById("pzForm").innerHTML = '<div class="shot square" id="pzShot"><img src="' + data + '" alt="Your picture"></div><label for="pzQ">Question</label><input type="text" id="pzQ" maxlength="200" placeholder="Where was this?" autocomplete="off"><label for="pzA">Answer</label><input type="text" id="pzA" maxlength="200" autocomplete="off"><div style="margin-top:12px"><button class="btn" id="pzAdd">Start the puzzle</button></div>';
+            on("pzAdd", function (b) { if (!missing([["pzQ", "The picture needs a question and its answer."], ["pzA", "The picture needs a question and its answer."]], err)) act(b, "puzzle-add", { picture: { dataUrl: data, question: val("pzQ"), answer: val("pzA") } }); });
+          };
+          im.src = src;
+        };
+      }
+    }
+  }
+
   function groupView(id, isNew) {
     if (!store.groups[id]) {
       app.innerHTML = '<header class="top"><a class="back" href="/vicini" data-nav>‹ Vicini</a></header><h1>You’re not in this group here</h1><p class="sub">Open the invite link you were sent on this phone or browser to join.</p>';
       return navLinks();
     }
     api("GET", "/circle/api/g/" + id + "/state", null, id).then(function (r) {
+      if (location.pathname !== "/c/" + id || location.search.indexOf("see=") >= 0) return; // opened something else meanwhile
       if (!r.ok) {
         if (r.data && r.data.gone) forget(id);
         app.innerHTML = '<header class="top"><a class="back" href="/vicini" data-nav>‹ Vicini</a></header><h1>' + (r.status === 403 ? "You’re no longer in this group" : "Couldn’t open the group") + '</h1><p class="sub">' + esc(r.data.error || "") + '</p>';
@@ -489,7 +656,9 @@ ${head}
     function mark(k, v) { try { localStorage.setItem("vicini" + k + ":" + id, v); } catch (e) {} }
     if (!g.open) {
       box.innerHTML = '<button class="curtain" aria-label="A closed curtain">?</button><p class="muted center" id="gHint">A simple game of trivia to keep you thinking the same.</p>';
-      box.querySelector(".curtain").onclick = function () { document.getElementById("gHint").textContent = "Not yet. It needs all three of you."; };
+      var left = s.members.filter(function (m) { return !m.answered; }).map(function (m) { return m.id === s.me ? "You" : esc(m.name); }), full = s.members.length === 3;
+      if (full && left.length) box.insertAdjacentHTML("beforeend", '<p class="center" style="margin:10px 0 0"><b>It opens when all three of you have answered today’s question.</b></p><p class="muted center" style="margin:4px 0 0">Still to answer: ' + left.join(", ") + '</p>');
+      box.querySelector(".curtain").onclick = function () { document.getElementById("gHint").textContent = full ? "Not yet." : "Not yet. It needs all three of you."; };
       return;
     }
     if (!seen("Curtain")) {
@@ -573,7 +742,7 @@ ${head}
         '<div class="big"><span class="time">' + esc(localTime(m.tz)) + '</span><span class="wx">' + (w ? wxIcon(w) + " " + Math.round(w.temp) + "°" + esc(w.unit) : "") + '</span></div>' +
         '<div class="foot"><span class="pill' + (m.answered && !paused ? " ok" : "") + '">' + (paused ? "Paused" : m.answered ? "Answered today" : "Not answered yet today") + '</span>' +
         (s.isCreator && !isMe ? '<button class="btn danger" data-remove="' + esc(m.id) + '" data-name="' + esc(m.name) + '" style="padding:6px 12px;font-size:13px">Remove</button>' : '') +
-        '</div></div>';
+        '</div>' + placeButtons(m.id) + '</div>';
     }).join("");
     var mine = s.members.filter(function (m) { return m.id === s.me; })[0];
     setPageSky(mine && mine.weather ? mine.weather.sky : null);
@@ -601,6 +770,7 @@ ${head}
 
     wirePass(id, s);
     wireGame(id, s);
+    wirePlaces(id);
     Array.prototype.forEach.call(app.querySelectorAll(".orig"), function (b) { b.onclick = function () { var on = b.textContent === "Show original"; b.parentNode.querySelector(".txt").textContent = b.getAttribute(on ? "data-o" : "data-t"); b.textContent = on ? "Show translation" : "Show original"; }; });
     document.getElementById("langSel").onchange = function () { api("POST", "/circle/api/g/" + id + "/lang", { lang: this.value }, id).then(function (r) { if (r.ok) renderGroup(id, r.data); }); };
     var ansBtn = document.getElementById("ansBtn");
@@ -710,6 +880,7 @@ ${head}
     var m;
     if ((m = p.match(/^\/c\/([a-z0-9]{10})\/k\/([a-z0-9]{16})\/?$/))) return openView(m[1], m[2]);
     if ((m = p.match(/^\/c\/([a-z0-9]{10})\/j\/([a-z0-9]{16})\/?$/))) return joinView(m[1], m[2]);
+    if ((m = p.match(/^\/c\/([a-z0-9]{10})\/?$/)) && /^(local|puzzle|never)$/.test(q.get("see") || "")) return worldView(m[1], q.get("see"), q.get("who"));
     if ((m = p.match(/^\/c\/([a-z0-9]{10})\/?$/))) return groupView(m[1], q.get("new") === "1");
     if (q.get("new") === "1") return createForm();
     return home();

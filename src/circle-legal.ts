@@ -78,7 +78,7 @@ const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
 <p>Your name, city, answers, comments, link, guesses and game answers are deleted right away, along with the stored files of your photo, video and puzzle pictures. At the same moment we stop using your voice and ask ElevenLabs to delete it. If that doesn't go through, we keep asking until it does.</p>
 <p>We keep reports, and the date and store transaction number of a past purchase so it can't be used twice. You can also ask us by email to delete anything.</p>
 <h2>Reporting</h2>
-<p>"Report a concern" in the app opens an email to us. We read it only to look into what you reported.</p>
+<p>Tap ⋯ next to anything someone shared to report it to us, or to block them. "Report a concern" opens an email to us. We read it only to look into what you reported.</p>
 <h2>Children</h2>
 <p>Vicini isn't directed at children and isn't intended for anyone under 16. Thruple groups are for adults 18 and older.</p>
 <h2>Contact</h2>

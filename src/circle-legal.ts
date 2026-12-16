@@ -1,5 +1,5 @@
-// Vicini's FAQ, support, privacy and terms pages: nearune.ai/vicini/faq, /vicini/support,
-// /vicini/privacy and /vicini/terms. The app and both store listings link here.
+// Vicini's FAQ, support, privacy, terms and child safety pages: nearune.ai/vicini/faq, /vicini/support,
+// /vicini/privacy, /vicini/terms and /vicini/child-safety. The app and both store listings link here.
 import { legalPageShell } from "./page";
 import { FAQ } from "./circle-faq";
 
@@ -10,7 +10,7 @@ function shell(title: string, body: string): string {
   return legalPageShell(title, body)
     .replace("— Nearune</title>", "— Vicini by Nearune</title>")
     .replace(/<a class="back"[\s\S]*?<\/a>/, "")
-    .replace(/<p class="foot-nav">[\s\S]*?<\/p>/, '<p class="foot-nav"><a href="/vicini/faq">FAQ</a> &nbsp;·&nbsp; <a href="/vicini/support">Support</a> &nbsp;·&nbsp; <a href="/vicini/privacy">Privacy</a> &nbsp;·&nbsp; <a href="/vicini/terms">Terms</a></p>');
+    .replace(/<p class="foot-nav">[\s\S]*?<\/p>/, '<p class="foot-nav"><a href="/vicini/faq">FAQ</a> &nbsp;·&nbsp; <a href="/vicini/support">Support</a> &nbsp;·&nbsp; <a href="/vicini/privacy">Privacy</a> &nbsp;·&nbsp; <a href="/vicini/terms">Terms</a> &nbsp;·&nbsp; <a href="/vicini/child-safety">Child safety</a></p>');
 }
 
 // Each answer opens on a tap; a link like /vicini/faq#fgt opens that part.
@@ -100,7 +100,25 @@ const terms = () => shell("Terms of Service", `<h1>Vicini Terms of Service</h1>
 <h2>Contact</h2>
 <p>${MAIL}</p>`);
 
+// Google Play asks every app in its Social category for this page (Child Safety Standards policy).
+const SAFE = '<a href="mailto:childsafety@nearune.ai?subject=Vicini%20child%20safety">childsafety@nearune.ai</a>';
+const childSafety = () => shell("Child Safety Standards", `<h1>Vicini Child Safety Standards</h1>
+<p class="updated">Last updated December 16, 2026</p>
+<p>Vicini by Nearune is published by JHB Enterprises LLC. It lets a small private group answer one question a day. We have zero tolerance for child sexual abuse and exploitation (CSAE). These standards apply to everyone who uses Vicini.</p>
+<h2>Who can use Vicini</h2>
+<p>Vicini isn't directed at children. You must be 16 or older to use it, and 18 or older to start or join a Thruple group. If we learn that someone is too young, we remove them from the group.</p>
+<h2>How people meet on Vicini</h2>
+<p>They don't meet here. Groups are private, hold up to six people, and can only be joined with an invite link. There is no public feed, no public profiles and no way to search for people. The person who started a group can remove anyone and replace the link.</p>
+<h2>What is prohibited</h2>
+<p>Anything that sexually exploits, abuses or endangers a child is strictly prohibited. This includes child sexual abuse material (CSAM), grooming, and sexual content involving anyone under 18.</p>
+<h2>How to report</h2>
+<p>In the app, tap ⋯ next to anything someone shared, or on their card, then "Report this". Pick a reason and add a note if you'd like. You can also block the person there, or email ${SAFE}. We review reports promptly.</p>
+<h2>What we do</h2>
+<p>Photos, still pictures from videos, and links are checked automatically before they're shared. When we learn of content or behavior that breaks these standards, we remove it and the people responsible, and close the group if needed. We report apparent CSAM to the National Center for Missing &amp; Exploited Children (NCMEC), and to law enforcement as required by law.</p>
+<h2>Contact</h2>
+<p>Our child safety point of contact is Mark Berenstein. Email ${SAFE}.</p>`);
+
 export function circleLegalPage(path: string): string | null {
-  const m = path.match(/^\/vicini\/(faq|support|privacy|terms)\/?$/);
-  return !m ? null : m[1] === "faq" ? faq() : m[1] === "support" ? support() : m[1] === "privacy" ? privacy() : terms();
+  const m = path.match(/^\/vicini\/(faq|support|privacy|terms|child-safety)\/?$/);
+  return !m ? null : m[1] === "faq" ? faq() : m[1] === "support" ? support() : m[1] === "privacy" ? privacy() : m[1] === "child-safety" ? childSafety() : terms();
 }

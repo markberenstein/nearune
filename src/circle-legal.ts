@@ -46,6 +46,7 @@ const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
 <h2>Services that help run Vicini</h2>
 <ul>
 <li><strong>Railway</strong> hosts the service and its storage.</li>
+<li><strong>ipapi.co</strong> receives your IP address when you open the start or join form, to suggest your city. We don't save the address, and you can type a different city.</li>
 <li><strong>Open-Meteo</strong> receives the city you typed, to find its time zone and location.</li>
 <li><strong>Apple WeatherKit</strong> receives the city's location, to show its weather and sky.</li>
 <li><strong>Apple or Google</strong> takes the payment for a group pass, and <strong>RevenueCat</strong> confirms it to us. RevenueCat receives a random code for you and your group, not your name or your answers.</li>

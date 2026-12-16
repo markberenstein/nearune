@@ -184,8 +184,46 @@ export function buildCirclePageHtml(): string {
 
   function placeAndNameFields(prefix) {
     return '<label for="' + prefix + 'Name">Your name</label><input type="text" id="' + prefix + 'Name" maxlength="40" placeholder="What your group calls you" autocomplete="given-name">' +
-      '<label for="' + prefix + 'City">Your city</label><input type="text" id="' + prefix + 'City" maxlength="80" placeholder="City, country" autocomplete="address-level2">';
+      '<label for="' + prefix + 'City">Your city</label><input type="text" id="' + prefix + 'City" maxlength="80" placeholder="City, country" autocomplete="address-level2"><p class="muted" id="' + prefix + 'CityNote" style="margin:6px 0 0"></p><div id="' + prefix + 'CityList"></div>';
   }
+
+  // City filled in like Nearune's sign-up: what this browser used last, or the
+  // city of the internet connection. Typing brings up a "which one?" list.
+  function wireCity(prefix) {
+    var inp = document.getElementById(prefix + "City"), note = document.getElementById(prefix + "CityNote"), list = document.getElementById(prefix + "CityList"), nm = document.getElementById(prefix + "Name");
+    var touched = false, timer = null, me = null;
+    try { me = JSON.parse(localStorage.getItem("viciniMe") || localStorage.getItem("nearuneProfile") || "null"); } catch (e) {}
+    if (me && me.name && !nm.value) nm.value = me.name;
+    if (me && me.location) inp.value = me.location;
+    else {
+      note.textContent = "Finding your city…";
+      api("GET", "/api/ip-city").then(function (r) {
+        if (touched) return;
+        var label = (r.ok && r.data.label) || "";
+        if (label) inp.value = label;
+        note.textContent = label ? "Our best guess from your internet connection. Not right? Just type over it." : "";
+      }, function () { note.textContent = ""; });
+    }
+    inp.addEventListener("input", function () {
+      touched = true; note.textContent = ""; list.innerHTML = ""; clearTimeout(timer);
+      var v = inp.value.trim();
+      if (v.length < 3) return;
+      timer = setTimeout(function () {
+        api("GET", "/api/geo?location=" + encodeURIComponent(v)).then(function (r) {
+          if (!r.ok || inp.value.trim() !== v) return;
+          var ps = (r.data.places || []).map(function (p) { return p.label; });
+          if (ps.length === 1 && ps[0] === v) return;
+          if (ps.length && r.data.suggested) note.textContent = "Did you mean:";
+          ps.forEach(function (p) {
+            var b = document.createElement("button"); b.type = "button"; b.className = "btn ghost wide"; b.style.marginTop = "6px"; b.textContent = p;
+            b.onclick = function () { inp.value = p; list.innerHTML = ""; note.textContent = ""; };
+            list.appendChild(b);
+          });
+        }, function () {});
+      }, 500);
+    });
+  }
+  function rememberMe(prefix) { try { localStorage.setItem("viciniMe", JSON.stringify({ name: val(prefix + "Name"), location: val(prefix + "City") })); } catch (e) {} }
 
   function createForm() {
     var type = "friends";
@@ -206,6 +244,7 @@ export function buildCirclePageHtml(): string {
         Array.prototype.forEach.call(app.querySelectorAll(".type"), function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
       };
     });
+    wireCity("c");
     document.getElementById("createBtn").onclick = function () {
       var btn = this; btn.disabled = true;
       var err = document.getElementById("createErr"); err.textContent = "";
@@ -214,6 +253,7 @@ export function buildCirclePageHtml(): string {
         if (!r.ok) { err.textContent = r.data.error || "Couldn’t start the group."; return; }
         store.groups[r.data.id] = { mid: r.data.mid, secret: r.data.secret, name: r.data.name, groupType: type };
         saveStore(store);
+        rememberMe("c");
         go("/c/" + r.data.id + "?new=1");
       });
     };
@@ -258,6 +298,7 @@ export function buildCirclePageHtml(): string {
         '<p class="muted">Already in: ' + p.members.map(esc).join(", ") + '</p>' +
         '<div class="card">' + placeAndNameFields("j") +
         '<div style="margin-top:16px"><button class="btn wide" id="joinBtn">Join group</button></div><div class="err" id="joinErr"></div></div>';
+      wireCity("j");
       document.getElementById("joinBtn").onclick = function () {
         var btn = this; btn.disabled = true;
         var err = document.getElementById("joinErr"); err.textContent = "";
@@ -265,7 +306,7 @@ export function buildCirclePageHtml(): string {
           btn.disabled = false;
           if (!r2.ok) { err.textContent = r2.data.error || "Couldn’t join."; return; }
           store.groups[id] = { mid: r2.data.mid, secret: r2.data.secret, name: r2.data.name, groupType: p.groupType };
-          saveStore(store);
+          saveStore(store); rememberMe("j");
           go("/c/" + id);
         });
       };

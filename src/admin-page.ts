@@ -138,7 +138,21 @@ function bulkNotice(notice: string): string {
   return t;
 }
 
-export function buildAdminPage(rooms: AdminRoomSummary[], secret: string, notice = ""): string {
+// Vicini groups (src/circle.ts), in their own table: never mixed into the
+// two-person rooms or their counts. No answers or photos.
+export type AdminGroup = { id: string; name: string; type: string; count: number; max: number; people: string[]; createdAt: string; lastActive: string | null; days: number; phones: number; reports: number };
+export function groupsHtml(groups: AdminGroup[]): string {
+  if (!groups.length) return "";
+  const rows = groups.map((g) => `<tr><td><b>Group (${g.count}/${g.max})</b><br>${adminEsc(g.name)}<br><span class="muted">${adminEsc(g.id)}, ${adminEsc(g.type)}</span></td><td>${g.people.map(adminEsc).join("<br>")}</td><td>${adminEsc(g.createdAt.slice(0, 10))}</td><td>${g.lastActive ? adminEsc(g.lastActive) : '<span class="muted">not yet</span>'}</td><td>${g.days}</td><td>${g.phones}</td><td>${g.reports ? '<span class="flag">' + g.reports + "</span>" : "0"}</td></tr>`).join("");
+  return `<h2>Vicini groups</h2>
+  <p class="sub">${groups.length} group${groups.length === 1 ? "" : "s"}. Not counted in the rooms below or in the join goal.</p>
+  <div class="tblwrap" style="margin-bottom:28px"><table>
+    <thead><tr><th>Group</th><th>People</th><th>Started</th><th>Last answer</th><th>Complete days</th><th>Notifications on</th><th>Reports</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>`;
+}
+
+export function buildAdminPage(rooms: AdminRoomSummary[], secret: string, notice = "", groups: AdminGroup[] = []): string {
   const bulkText = bulkNotice(notice);
   const noticeHtml = bulkText ? `<p class="notice">${adminEsc(bulkText)}</p>` : notice && NOTICES[notice] ? `<p class="notice">${adminEsc(NOTICES[notice])}</p>` : "";
   const secretQS = "secret=" + encodeURIComponent(secret);
@@ -375,6 +389,7 @@ ${ADMIN_THEME_CSS}
   <p class="updated" id="updated"></p>
   ${noticeHtml}
 
+  ${groupsHtml(groups)}
   <h2>All rooms</h2>
   ${(() => {
     // Rooms where nobody finished setup (someone tapped "Invite your first

@@ -116,9 +116,10 @@ export type PersonProfile = {
 export type WebPushSubscriptionRecord = { kind?: "web"; endpoint: string; keys: { p256dh: string; auth: string } };
 // A device token from the native iOS app (Capacitor's PushNotifications
 // plugin), delivered via Apple Push Notification service instead.
-export type ApnsSubscriptionRecord = { kind: "apns"; token: string };
+// app: "vicini" = a phone with the Vicini app (src/circle-notify.ts); missing = Nearune.
+export type ApnsSubscriptionRecord = { kind: "apns"; token: string; app?: "vicini" };
 // A device token from the native Android app, delivered via Firebase Cloud Messaging.
-export type FcmSubscriptionRecord = { kind: "fcm"; token: string };
+export type FcmSubscriptionRecord = { kind: "fcm"; token: string; app?: "vicini" };
 export type PushSubscriptionRecord = WebPushSubscriptionRecord | ApnsSubscriptionRecord | FcmSubscriptionRecord;
 
 // How the two people in a room relate to each other — set once, by whoever

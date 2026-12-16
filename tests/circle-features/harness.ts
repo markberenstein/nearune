@@ -1,5 +1,7 @@
 // Simulated phones for Vicini's group routes. Everything runs on local files in
 // a throwaway folder, and every outside service is faked: nothing leaves the PC.
+import { mock } from "bun:test";
+import { generateKeyPairSync } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,17 +12,45 @@ process.env.GROUP_ROOMS = "on";
 process.env.ANTHROPIC_API_KEY = "test";
 process.env.SLACK_ALERTS_WEBHOOK_URL = "https://slack.test/alerts";
 
-export const net = { verdict: "OK", checks: 0, slack: [] as string[], translate: true, storyDelay: 0, songs: 0 };
+// Throwaway keys, so pushes are really signed and go to the fake Apple and Google below.
+const pem = (k: any) => k.privateKey.export({ type: "pkcs8", format: "pem" }) as string;
+Object.assign(process.env, { APNS_KEY_ID: "K", APNS_TEAM_ID: "T", APNS_PRIVATE_KEY: pem(generateKeyPairSync("ec", { namedCurve: "P-256" })) });
+process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ project_id: "p", client_email: "e@test", private_key: pem(generateKeyPairSync("rsa", { modulusLength: 2048 })), token_uri: "https://oauth.test/token" });
+process.env.SLACK_WEBHOOK_URL = "https://slack.test/news";
+export type Push = { kind: "apns" | "fcm"; token: string; topic?: string; title?: string; body?: string; badge?: number; url?: string; channel?: string };
+export const pushes: Push[] = [];
+export const gone = new Set<string>(); // phones that removed the app
+mock.module("node:http2", () => ({ default: { connect: () => ({
+  on() {}, close() {},
+  request(h: any) {
+    const ev: Record<string, (x?: any) => void> = {};
+    return { setEncoding() {}, on(n: string, f: any) { ev[n] = f; }, end(b: string) {
+      const p = JSON.parse(b), token = h[":path"].split("/").pop(), dead = gone.has(token);
+      if (!dead) pushes.push({ kind: "apns", token, topic: h["apns-topic"], title: p.aps.alert?.title, body: p.aps.alert?.body, badge: p.aps.badge, url: p.url });
+      queueMicrotask(() => { ev.response({ ":status": dead ? 410 : 200 }); if (dead) ev.data('{"reason":"Unregistered"}'); ev.end(); });
+    } };
+  },
+}) } }));
+
+export const net = { asked: "", verdict: "OK", checks: 0, slack: [] as string[], news: [] as string[], translate: true, storyDelay: 0, songs: 0 };
 const news = (q: string) => '<?xml version="1.0"?><rss><channel><item><title>Duck elected honorary mayor of ' + q.split(",")[0].replace(/"/g, "").trim() + ' after parade - Test Times</title><link>https://news.test/duck</link><pubDate>' + new Date().toUTCString() + '</pubDate><source url="https://news.test">Test Times</source></item></channel></rss>';
 globalThis.fetch = (async (u: any, o: any) => {
   const url = new URL(String(u?.url || u));
   const at = (s: string) => url.href.includes(s);
-  if (at("slack.test")) { net.slack.push(JSON.parse(o.body).text); return new Response("ok"); }
+  if (at("oauth.test")) return Response.json({ access_token: "x" });
+  if (at("fcm.googleapis.com")) {
+    const m = JSON.parse(o.body).message;
+    if (gone.has(m.token)) return new Response("UNREGISTERED token", { status: 404 });
+    pushes.push({ kind: "fcm", token: m.token, title: m.notification.title, body: m.notification.body, url: m.data?.url, channel: m.android.notification.channel_id });
+    return Response.json({ name: "ok" });
+  }
+  if (at("slack.test")) { (at("/alerts") ? net.slack : net.news).push(JSON.parse(o.body).text); return new Response("ok"); }
   if (at("geocoding-api")) {
     const name = url.searchParams.get("name") || "", lisbon = /lisbon/i.test(name);
     return Response.json({ results: [{ name: name.split(",")[0], latitude: 37.5, longitude: -122.3, country: lisbon ? "Portugal" : "United States", country_code: lisbon ? "PT" : "US", admin1: lisbon ? "Lisbon" : "California", timezone: lisbon ? "Europe/Lisbon" : "America/Los_Angeles", feature_code: "PPL", population: 100000 }] });
   }
   if (at("anthropic")) {
+    net.asked += o.body;
     const b = JSON.parse(o.body), sys = JSON.stringify(b.system || "");
     if (sys.includes("content-safety screen")) { net.checks++; return Response.json({ content: [{ text: net.verdict }] }); }
     if (sys.includes("on-screen wording")) { const lines = JSON.parse(b.messages[0].content.split("Lines:\n")[1]); return Response.json({ content: [{ text: JSON.stringify(lines.map((x: string) => "T " + x)) }] }); }

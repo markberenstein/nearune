@@ -27,6 +27,8 @@ import { PER_ROUND, curtainOpen, ensureRound, gameView, nextRound, play, validPi
 import { HttpErr, type Ctx } from "./circle-http";
 import { localAction } from "./circle-local";
 import { MEDIA_ACTIONS, deleteMemberFiles, forgetMember, isBlocked, mediaAction, shareView, type LinkShare, type Report, type Share } from "./circle-media";
+import { daysView, markDay } from "./circle-days";
+import { afterAnswer, groupNews, notifyAction, type Nudge, type PushSub } from "./circle-notify";
 
 export type GroupType = "friends" | "family" | "thruple";
 
@@ -43,6 +45,8 @@ export type Member = {
   share?: Share;        // their one photo or video (src/circle-media.ts)
   link?: LinkShare;     // their one link
   blocked?: string[];   // members this person hid from their own screens
+  push?: PushSub[];     // phones that said yes to notifications (src/circle-notify.ts)
+  nudge?: Nudge;        // the last daily nudge
 };
 
 export type Group = {
@@ -61,6 +65,7 @@ export type Group = {
   deleted?: boolean;
   billing?: Billing;
   game?: Game;  // Thruple game show (src/circle-game.ts)
+  days?: string[];    // complete days (src/circle-days.ts)
   reports?: Report[]; // never sent to phones
 };
 
@@ -129,6 +134,13 @@ function mutate<T>(id: string, fn: (g: Group) => T | Promise<T>): Promise<T> {
   chains.set(id, next);
   return next as Promise<T>;
 }
+// For the files that work on groups by themselves (src/circle-notify.ts).
+export function readGroup(id: string): Promise<Group | null> { return loadGroup(id); }
+export function changeGroup<T>(id: string, fn: (g: Group) => T | Promise<T>): Promise<T> { return mutate(id, fn); }
+export function groupPaused(g: Group): boolean { return isPaused(g); }
+/** The group's day right now: it turns over at midnight where the group was started. */
+export function dayOf(g: Group, now = Date.now()): string { return dayKeyIn(g.tz, new Date(now)); }
+
 async function createGroup(g: Group) {
   cache.set(g.id, g);
   await writeSideFile(sideKey(g.id), JSON.stringify(g));
@@ -316,6 +328,7 @@ async function viewOf(req: Request, url: URL, g: Group, me: Member) {
     answeredCount: Object.keys(today).filter((mid) => g.members[mid]).length,
     myAnswer: iAnswered ? today[me.id].text : null,
     answers: loc.answers,
+    days: daysView(g, key),
   };
 }
 
@@ -358,6 +371,8 @@ function tidy(g: Group): boolean {
     g.answers[key] = g.answers[key] || {};
     if (!g.answers[key][m]) { g.answers[key][m] = { text: SAMPLE[i % SAMPLE.length], at: new Date().toISOString() }; changed = true; }
   });
+  const known = g.days?.length;
+  if (markDay(g, key) || g.days!.length !== known) changed = true;
   if (ensureRound(g)) changed = true;
   const r = g.game?.round;
   if (r && curtainOpen(g)) for (const m of demo) if (!r.picks[m] && play(g, m, r.n, Array.from({ length: PER_ROUND }, () => crypto.getRandomValues(new Uint8Array(1))[0] % 4))) changed = true;
@@ -386,6 +401,7 @@ export async function startGroup(b: { groupType: GroupType; groupName: string; n
   };
   await createGroup(g);
   console.log("[circle] created id=" + g.id + " type=" + g.groupType + " from=nearune");
+  groupNews(g, "created", b.name);
   return { gid: g.id, mid };
 }
 
@@ -396,6 +412,7 @@ export async function addMember(gid: string, b: { name: string; location: string
     const mid = randId(8);
     g.members[mid] = { id: mid, name: clean(b.name, 40), location: place.location, tz: place.tz, keyHash: "", joinedAt: new Date().toISOString(), lang: cleanLang(b.lang) || undefined };
     g.order.push(mid);
+    groupNews(g, "joined", b.name);
     return mid;
   });
 }
@@ -429,7 +446,7 @@ async function body(req: Request): Promise<any> {
 
 // ---- requests ----------------------------------------------------------
 
-const ACTIONS = new RegExp("^(state|preview|join|answer|leave|remove|newlink|spin|paid|open|game|lang|local|" + MEDIA_ACTIONS + ")$");
+const ACTIONS = new RegExp("^(state|preview|join|answer|leave|remove|newlink|spin|paid|open|game|lang|local|push|" + MEDIA_ACTIONS + ")$");
 const FEATURES = new RegExp("^(" + MEDIA_ACTIONS + ")$");
 const PAGE_RE = /^\/(circle\/?|vicini\/?|c\/[a-z0-9]{10}(\/[jk]\/[a-z0-9]{16})?\/?)$/;
 
@@ -476,6 +493,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       };
       await createGroup(g);
       console.log("[circle] created id=" + g.id + " type=" + groupType + " max=" + g.maxPeople);
+      groupNews(g, "created", memberName);
       return json({ id: g.id, mid, secret, name: g.name }, 200, cookieHeaders);
     }
 
@@ -534,6 +552,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
         const mid = randId(8);
         g.members[mid] = { id: mid, name: memberName, location: place.location, tz: place.tz, keyHash, joinedAt: new Date().toISOString(), lang: cleanLang(b.lang) || undefined };
         g.order.push(mid);
+        groupNews(g, "joined", memberName);
         return { mid, count: g.order.length, max: g.maxPeople, name: g.name };
       });
       console.log("[circle] joined id=" + id + " now " + out.count + "/" + out.max);
@@ -550,14 +569,14 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       return json(await viewOf(req, url, g, await auth(req, g)));
     }
 
-    // Local page, photos, videos, links, report and block.
-    if (action === "local" || FEATURES.test(action)) {
+    // Local page, notifications, photos, videos, links, report and block.
+    if (action === "local" || action === "push" || FEATURES.test(action)) {
       const me = await auth(req, g0);
       const c: Ctx = {
         id, action, req, url, g: g0, me, paused: isPaused(g0), origin: originOf(req, url),
         change: (fn) => mutate(id, async (g) => fn(g, await auth(req, g))),
       };
-      const out = (await localAction(c)) || (await mediaAction(c));
+      const out = (await localAction(c)) || (await notifyAction(c)) || (await mediaAction(c));
       if (out instanceof Response) return out;
       if (!out) throw new HttpErr(405, "Not allowed");
       const g = (await loadGroup(id)) as Group;
@@ -568,7 +587,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       const b = await body(req);
       const text = String(b.text || "").trim().slice(0, 1000);
       if (!text) throw new HttpErr(400, "Write your answer first.");
-      await mutate(id, async (g) => {
+      const completed = await mutate(id, async (g) => {
         const me = await auth(req, g);
         if (isPaused(g)) throw new HttpErr(402, "The group is paused until this month's pass is paid.", { paused: true });
         const key = dayKeyIn(g.tz);
@@ -577,10 +596,13 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
         // Keep 60 days of answers.
         const keys = Object.keys(g.answers).sort();
         while (keys.length > 60) delete g.answers[keys.shift() as string];
+        const was = !!g.days?.includes(key);
         tidy(g);
+        return !was && !!g.days?.includes(key);
       });
       const g = (await loadGroup(id)) as Group;
       const me = await auth(req, g);
+      afterAnswer(g, me.id, completed);
       const v = await viewOf(req, url, g, me);
       console.log("[circle] answered id=" + id + " " + v.answeredCount + "/" + v.count);
       return json(v);

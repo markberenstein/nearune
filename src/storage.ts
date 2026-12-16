@@ -299,6 +299,23 @@ export async function listRoomIds(): Promise<string[]> {
   return ids;
 }
 
+// Every Vicini group (circle/<id>.json). Like listRoomIds: for timers and the
+// admin page only, never while someone waits.
+export async function listGroupIds(): Promise<string[]> {
+  const ids: string[] = [];
+  if (useS3 && s3) {
+    let continuationToken: string | undefined;
+    do {
+      const resp = await s3.list({ prefix: "circle/", maxKeys: 1000, continuationToken });
+      for (const obj of resp.contents || []) { const m = /^circle\/([a-z0-9]{10})\.json$/.exec(obj.key); if (m) ids.push(m[1]); }
+      continuationToken = resp.isTruncated ? resp.nextContinuationToken : undefined;
+    } while (continuationToken);
+  } else {
+    try { for (const name of readdirSync(".")) { const m = /^local-circle-([a-z0-9]{10})\.json$/.exec(name); if (m) ids.push(m[1]); } } catch {}
+  }
+  return ids;
+}
+
 // One-time migration for a round active before puzzleRoundStartDate existed.
 export async function ensurePuzzleMigrated(roomId: string): Promise<void> {
   const s = await loadState(roomId);

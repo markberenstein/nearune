@@ -30,6 +30,8 @@ const APNS_TEAM_ID = Bun.env.APNS_TEAM_ID || "";
 // JWT signer, which needs real PEM formatting.
 const APNS_PRIVATE_KEY = (Bun.env.APNS_PRIVATE_KEY || "").replace(/\\n/g, "\n");
 const APNS_BUNDLE_ID = Bun.env.APNS_BUNDLE_ID || "com.nearune.app";
+// Vicini is its own app under the same Apple team, so the same key signs for it.
+const VICINI_BUNDLE_ID = "ai.nearune.vicini";
 // Every device token is tied to whichever APNs environment signed the app
 // that registered it — a development-signed build (run straight from
 // Xcode) gets a sandbox token; an App Store/TestFlight build gets a
@@ -163,7 +165,8 @@ async function sendWebPush(sub: any, payload: PushPayload): Promise<{ ok: boolea
 function sendApnsPushToHost(
   host: string,
   deviceToken: string,
-  payload: PushPayload
+  payload: PushPayload,
+  topic: string
 ): Promise<{ ok: boolean; gone: boolean; wrongEnvironment: boolean }> {
   return new Promise((resolve) => {
     let settled = false;
@@ -184,7 +187,7 @@ function sendApnsPushToHost(
       ":method": "POST",
       ":path": "/3/device/" + deviceToken,
       authorization: "bearer " + apnsProviderToken(),
-      "apns-topic": APNS_BUNDLE_ID,
+      "apns-topic": topic,
       // A silent badge-sync push must go as a "background" push type — Apple
       // requires apns-priority 5 (not 10) for those, and rejects the
       // combination otherwise.
@@ -241,19 +244,20 @@ function sendApnsPushToHost(
   });
 }
 
-async function sendApnsPush(deviceToken: string, payload: PushPayload): Promise<{ ok: boolean; gone: boolean }> {
+async function sendApnsPush(deviceToken: string, payload: PushPayload, app?: "vicini"): Promise<{ ok: boolean; gone: boolean }> {
   if (!apnsConfigured) return { ok: false, gone: false };
-  if (badgeResolver) {
+  const topic = app === "vicini" ? VICINI_BUNDLE_ID : APNS_BUNDLE_ID;
+  if (badgeResolver && app !== "vicini") {
     try {
       const total = await badgeResolver(deviceToken);
       if (total !== null && total >= 0) payload = { ...payload, badge: total };
     } catch (e) {}
   }
-  const first = await sendApnsPushToHost(APNS_HOST_PRODUCTION, deviceToken, payload);
+  const first = await sendApnsPushToHost(APNS_HOST_PRODUCTION, deviceToken, payload, topic);
   if (first.ok || !first.wrongEnvironment) return { ok: first.ok, gone: first.gone };
   // Production rejected it as a sandbox token — this device's build is
   // development-signed, so retry against the sandbox host.
-  const second = await sendApnsPushToHost(APNS_HOST_SANDBOX, deviceToken, payload);
+  const second = await sendApnsPushToHost(APNS_HOST_SANDBOX, deviceToken, payload, topic);
   return { ok: second.ok, gone: second.gone };
 }
 
@@ -284,7 +288,7 @@ async function fcmAccessToken(): Promise<string | null> {
   return j.access_token;
 }
 
-async function sendFcmPush(deviceToken: string, payload: PushPayload): Promise<{ ok: boolean; gone: boolean }> {
+async function sendFcmPush(deviceToken: string, payload: PushPayload, app?: "vicini"): Promise<{ ok: boolean; gone: boolean }> {
   if (!FIREBASE) return { ok: false, gone: false };
   // Android has no app-icon number to sync, so a badge-only (silent) push has
   // nothing to do — treat it as delivered.
@@ -298,11 +302,11 @@ async function sendFcmPush(deviceToken: string, payload: PushPayload): Promise<{
       body: JSON.stringify({
         message: {
           token: deviceToken,
-          notification: { title: payload.title || "Nearune", body: payload.body || "" },
+          notification: { title: payload.title || (app === "vicini" ? "Vicini" : "Nearune"), body: payload.body || "" },
           ...(payload.url ? { data: { url: payload.url } } : {}),
           android: {
             priority: "HIGH",
-            notification: { channel_id: "nearune", ...(payload.tag ? { tag: payload.tag.slice(0, 64) } : {}) },
+            notification: { channel_id: app === "vicini" ? "vicini" : "nearune", ...(payload.tag ? { tag: payload.tag.slice(0, 64) } : {}) },
           },
         },
       }),
@@ -351,7 +355,7 @@ export async function sendPush(
   payload: PushPayload
 ): Promise<{ ok: boolean; gone: boolean }> {
   payload = await localize(sub, payload);
-  if (sub.kind === "apns") return sendApnsPush(sub.token, payload);
-  if (sub.kind === "fcm") return sendFcmPush(sub.token, payload);
+  if (sub.kind === "apns") return sendApnsPush(sub.token, payload, sub.app);
+  if (sub.kind === "fcm") return sendFcmPush(sub.token, payload, sub.app);
   return sendWebPush(sub, payload);
 }

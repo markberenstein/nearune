@@ -7,8 +7,8 @@
 // duplicating it — this service and the main app deploy from the same repo,
 // just with a different Railway "root directory", so these relative imports
 // resolve at build time the same way a workspace package would.
-import { listRoomIds, loadState, dropCachedState, deleteRoom, removeFromEmailIndex, readSideFile, writeSideFile, roomExists, useS3, s3, photoKey, videoKey, puzzleImageKey, localPhotoPath, localVideoPath, localPuzzlePath } from "../../src/storage";
-import { buildAdminPage, type AdminRoomSummary } from "../../src/admin-page";
+import { listGroupIds, listRoomIds, loadState, dropCachedState, deleteRoom, removeFromEmailIndex, readSideFile, writeSideFile, roomExists, useS3, s3, photoKey, videoKey, puzzleImageKey, localPhotoPath, localVideoPath, localPuzzlePath } from "../../src/storage";
+import { buildAdminPage, type AdminGroup, type AdminRoomSummary } from "../../src/admin-page";
 import { funnelReport } from "../../src/funnel";
 import { buildAnalyticsPage } from "../../src/analytics-page";
 import { buildAdminHome } from "../../src/admin-home";
@@ -115,6 +115,24 @@ async function refreshRoomSummaries(): Promise<AdminRoomSummary[]> {
     return list;
   })().finally(() => { summaryLoading = null; });
   return summaryLoading;
+}
+// Vicini groups, straight from storage (the main app owns the live copy).
+async function loadGroups(): Promise<AdminGroup[]> {
+  const TYPES: Record<string, string> = { friends: "Friends", family: "Family", thruple: "Thruple" };
+  const all = await Promise.all((await listGroupIds()).map(async (id): Promise<AdminGroup | null> => {
+    try {
+      const g = JSON.parse((await readSideFile("circle/" + id + ".json")) || "null");
+      if (!g || g.deleted) return null;
+      const people = (g.order as string[]).map((m) => g.members[m]).filter(Boolean);
+      return {
+        id, name: String(g.name || ""), type: TYPES[g.groupType] || "", count: people.length, max: g.maxPeople, createdAt: String(g.createdAt || ""),
+        people: people.map((p: any) => String(p.name || "") + (p.location ? ", " + p.location : "")),
+        lastActive: Object.keys(g.answers || {}).filter((d) => Object.keys(g.answers[d]).length).sort().pop() || null,
+        days: (g.days || []).length, phones: people.filter((p: any) => p.push?.length).length, reports: (g.reports || []).length,
+      };
+    } catch (err) { console.error("[admin] failed to load group " + id, err); return null; }
+  }));
+  return all.filter((g): g is AdminGroup => !!g).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 async function summarizeRoom(id: string): Promise<AdminRoomSummary> {
   dropCachedState(id);
@@ -264,7 +282,8 @@ Bun.serve({
       // friend room waiting on its match. Unfinished sign-ups are counted on
       // the Home tab instead (and removed after 24 hours).
       const realRooms = summaries.filter((r) => r.people.length > 0 || r.friend);
-      return new Response(buildAdminPage(realRooms, url.searchParams.get("secret") || "", url.searchParams.get("msg") || ""), {
+      const groups = await loadGroups().catch((err) => { console.error("[admin] groups failed", err); return [] as AdminGroup[]; });
+      return new Response(buildAdminPage(realRooms, url.searchParams.get("secret") || "", url.searchParams.get("msg") || "", groups), {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
       });
     }

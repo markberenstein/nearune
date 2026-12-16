@@ -66,6 +66,7 @@ import { startQaSchedule, lastQaReport, runQa, roomQaOnce } from "./qa";
 const tzBackfillAt = new Map<string, number>();
 import { sendPush, pushConfigured, vapidPublicKey, anyPushConfigured, setBadgeResolver, rememberPushLang } from "./push";
 import { handleCircle } from "./circle";
+import { viciniSweep } from "./circle-notify";
 import { handleViciniRoom } from "./vicini-link";
 import { buildStartPage } from "./vicini-start";
 // Deferred invites: network -> invite destination for 48 hours (see
@@ -4582,6 +4583,9 @@ async function badgeSweep() {
 }
 setTimeout(badgeSweep, 60 * 1000);
 setInterval(badgeSweep, 10 * 60 * 1000);
+// Vicini groups: the daily nudge and icon numbers (src/circle-notify.ts).
+setTimeout(() => { viciniSweep().catch(() => {}); }, 100 * 1000);
+setInterval(() => { viciniSweep().catch(() => {}); }, 10 * 60 * 1000);
 // Forget what was last sent every 6 hours so a badge that was cleared by hand
 // or never arrived gets corrected even when the number hasn't changed.
 setInterval(() => lastBadgeSent.clear(), 6 * 60 * 60 * 1000);

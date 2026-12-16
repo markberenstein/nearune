@@ -38,6 +38,7 @@ ${head}
   .places button span { display: block; font-size: 20px; }
   .places button[aria-pressed=true] { background: var(--ink); color: var(--on-accent); }
   .split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .nv > * { text-align: center; } .nv .btn { border-radius: 16px; padding: 16px 10px; } .nv .emo { display: block; font-size: 35px; line-height: 44px; margin-bottom: 4px; }
   .shot { position: relative; margin-top: 10px; border-radius: 14px; overflow: hidden; background: var(--surface2); min-height: 120px; }
   .shot img, .shot video { display: block; width: 100%; }
   .shot.square { aspect-ratio: 1; }
@@ -395,7 +396,7 @@ ${head}
   }
 
   // ---- one member's Local, Puzzle and Never Have I Ever ----
-  var PLACES = [["local", "📍", "Local"], ["puzzle", "🧩", "Puzzle"], ["never", "🙈", "Never Have I Ever"]];
+  var PLACES = [["local", "📍", "Local"], ["puzzle", "🧩", "Puzzle"], ["never", "🥃", "Never Have I Ever"]];
   function placeButtons(mid, on) {
     return '<div class="places' + (on ? ' four' : '') + '">' + (on ? [["today", "☀️", "Today"]] : []).concat(PLACES).map(function (p) { return '<button type="button" data-see="' + p[0] + '" data-who="' + esc(mid) + '"' + (on ? ' aria-pressed="' + (on === p[0]) + '"' : "") + '><span aria-hidden="true">' + p[1] + '</span>' + p[2] + '</button>'; }).join("") + '</div>';
   }
@@ -530,9 +531,9 @@ ${head}
       function never() {
         var score = d.scores.filter(function (x) { return x.mid === m.id && x.of > 0; })[0], t = d.tally || { have: [], never: [] };
         return (mine || m.blocked ? '' : card('<b>' + (!d.mine ? "Answer first, to see what " + esc(m.name) + " picked." : t.have.indexOf(m.id) >= 0 ? esc(m.name) + " has done it." : t.never.indexOf(m.id) >= 0 ? esc(m.name) + " never has." : esc(m.name) + " hasn’t answered this one yet.") + '</b>' + (score ? '<div class="muted">“I have” so far: ' + score.have + ' of ' + score.of + '</div>' : ''))) +
-          card('<div class="q">' + esc(d.text) + '</div>' + (d.mine ? '<div class="split"><div class="ans"><div class="who">I have · ' + t.have.length + '</div>' + names(t.have) + '</div><div class="ans"><div class="who">Never · ' + t.never.length + '</div>' + names(t.never) + '</div></div>' +
+          card('<div class="q">' + esc(d.text) + '</div>' + (d.mine ? '<div class="split nv"><div class="ans"><span class="emo">😁</span><div class="who">Never · ' + t.never.length + '</div>' + names(t.never) + '</div><div class="ans"><span class="emo">🥃</span><div class="who">I have · ' + t.have.length + '</div>' + names(t.have) + '</div></div>' +
             (d.waitingFor && d.waitingFor.length ? '<p class="muted">Waiting for ' + names(d.waitingFor) + '.</p>' : '') + (paused ? '' : d.canNext ? '<button class="btn" id="nvNext" style="margin-top:12px">Next one</button>' : '<p class="muted">The next one opens when everyone has answered, or tomorrow.</p>')
-            : paused ? '<p class="muted">The game starts again when the group is back on.</p>' : '<div class="split"><button class="btn" id="nvHave">I have</button><button class="btn ghost" id="nvNever">Never</button></div><p class="muted">' + d.answered + ' of ' + d.count + ' answered. Answer to see theirs.</p>'));
+            : paused ? '<p class="muted">The game starts again when the group is back on.</p>' : '<div class="split nv"><button class="btn ghost" id="nvNever"><span class="emo">😁</span>Never</button><button class="btn ghost" id="nvHave"><span class="emo">🥃</span>I have</button></div><p class="muted">' + d.answered + ' of ' + d.count + ' answered. Answer to see theirs.</p>'));
       }
       function wire() {
         on("rmBtn", function () {

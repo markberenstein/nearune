@@ -23,13 +23,23 @@ test("demo group: photo, puzzle, Never Have I Ever and the photo invitation, for
         const nx = (await act(r, "nhie-next", { round: n.round })).d; expect(nx.round).toBe(n.round + 1); expect(nx.answered).toBe(names.length);
         if (visit === 1) { // solving it brings up another one
           const answer = (await readGroup(r.id))!.puzzle!.current!.answer; expect((await act(r, "puzzle-guess", { id: pz.current.id, text: answer })).d.current.solvedBy).toBe(r.mid);
-          const next = (await act(r, "puzzle-next", { id: pz.current.id })).d; expect(next.current.id).not.toBe(pz.current.id); expect(next.current.revealed).toBe(false);
+          const by = (await readGroup(r.id))!.puzzle!.current!.by; const next = (await act(r, "puzzle-next", { id: pz.current.id })).d;
+          if (next.current) { expect(next.current.id).not.toBe(pz.current.id); expect(next.current.by).not.toBe(by); expect(next.current.revealed).toBe(false); } else expect(next.loader.mid).not.toBe(by); // or a real person's turn
         }
         await act(r, "answer", { text: "hello" }); const a = (await state(r)).answers; expect(a.length).toBeGreaterThanOrEqual(names.length + 1);
         await changeGroup(r.id, (g) => { // the next reviewer comes another day
-          const old = shiftDay(dayOf(g), -3); g.puzzle!.current!.start = old; for (const x of Object.values(g.members)) if (x.share) x.share.at = old + "T12:00:00Z"; g.nhie!.day = old; delete g.answers[dayOf(g)];
+          const old = shiftDay(dayOf(g), -3); if (g.puzzle!.current) g.puzzle!.current.start = old; else g.puzzle!.loader!.at = old + "T12:00:00Z"; for (const x of Object.values(g.members)) if (x.share) x.share.at = old + "T12:00:00Z"; g.nhie!.day = old; delete g.answers[dayOf(g)];
         });
       }
+    });
+  }
+});
+test("demo puzzle: a reviewer who left or went home never leaves the next one without a picture", async () => {
+  for (let i = 0; i < 12; i++) {
+    const [s1, s2, old] = await makeGroup(["Sam", "Lee", "Old"]); const token = (await state(s1)).invite.split("/j/")[1];
+    await demo(s1.id, 2, async () => {
+      const pz = await get(old, "puzzle"); await changeGroup(s1.id, (g) => { g.puzzle = { solved: 1, loader: { mid: old.mid, at: new Date().toISOString() } }; });
+      if (i % 2) await act(old, "leave"); const r = await joinGroup(s1.id, token, "New"); expect((await get(r, "puzzle")).current).toBeTruthy(); expect(pz.current).toBeTruthy(); expect([s1.mid, s2.mid]).toContain((await readGroup(s1.id))!.puzzle!.current!.by);
     });
   }
 });
@@ -52,14 +62,15 @@ test("leaving (or being removed) deletes everything of theirs, everywhere", asyn
     const f = new FormData(); f.set("video", new Blob([new Uint8Array(5000)], { type: "video/mp4" })); f.append("frame", new Blob([jpeg()], { type: "image/jpeg" })); f.set("caption", W);
     expect((await call("POST", "/circle/api/g/" + z.id + "/video-upload", f, z)).status).toBe(200);
     await act(z, "link-share", { url: "https://example.com/" + W, note: W }); await act(z, "voice-record", { dataUrl: "data:audio/m4a;base64," + Buffer.alloc(5000).toString("base64"), agreed: true });
-    const mine = (await act(a, "puzzle-add", { pictures: [{ dataUrl: dataUrl(jpeg()), question: "q", answer: "cat" }] })).d.current.id; await act(z, "puzzle-guess", { id: mine, text: W });
-    await act(z, "puzzle-add", { pictures: [{ dataUrl: dataUrl(jpeg()), question: W, answer: W }] }); await get(z, "nhie"); await act(z, "nhie-vote", { round: 1, choice: "have" });
+    const turn = (p: Phone) => changeGroup(p.id, (g) => { g.puzzle!.loader = { mid: p.mid, at: new Date().toISOString() }; }); await get(a, "puzzle");
+    if (how === "leave") { await turn(z); expect((await act(z, "puzzle-add", { picture: { dataUrl: dataUrl(jpeg()), question: W, answer: W } })).status).toBe(200); }
+    else { await turn(a); const mine = (await act(a, "puzzle-add", { picture: { dataUrl: dataUrl(jpeg()), question: "q", answer: "cat" } })).d.current.id; await act(z, "puzzle-guess", { id: mine, text: W }); } await get(z, "nhie"); await act(z, "nhie-vote", { round: 1, choice: "have" });
     await act(z, "push", { kind: "apns", token: "cd".repeat(32) }); await act(c, "block", { who: z.mid, blocked: true }); await Bun.sleep(30);
-    const files = () => readdirSync(".").filter((x) => x.includes(a.id)); expect(files().filter((x) => x.includes(z.mid)).length).toBe(2); expect(files().length).toBe(5);
+    const files = () => readdirSync(".").filter((x) => x.includes(a.id)); expect(files().filter((x) => x.includes(z.mid)).length).toBe(2); expect(files().length).toBe(4);
     if (how === "leave") await act(z, "leave"); else await act(a, "remove", { mid: z.mid }); await Bun.sleep(30);
     const left = readFileSync("local-circle-" + a.id + ".json", "utf8");
     for (const x of [W, z.mid, "Quux", "under hers", "cdcd"]) expect(left).not.toContain(x);
-    expect(files().length).toBe(2); expect(eleven.voices.size).toBe(0); // the group, and Ana's own puzzle picture
+    expect(files().length).toBe(how === "leave" ? 1 : 2); expect(eleven.voices.size).toBe(0); // the group, and Ana's own puzzle picture when she loaded it
     expect((await act(z, "state", undefined, "GET")).status).toBe(403);
   }
 });

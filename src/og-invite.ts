@@ -12,7 +12,7 @@ let iconUri = "";
 function init(): Promise<boolean> {
   if (!ready) ready = (async () => {
     try {
-      const wasm = await Bun.file(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm").replace("file://", "")).arrayBuffer();
+      const wasm = await Bun.file(new URL(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm"))).arrayBuffer();
       await initWasm(wasm);
       fonts = [
         new Uint8Array(await Bun.file(import.meta.dir + "/fonts/Manrope-800.ttf").arrayBuffer()),
@@ -55,6 +55,13 @@ function wrap(text: string, size: number, maxW: number, maxLines: number): strin
     return kept;
   }
   return lines;
+}
+
+/** For Vicini's invite card (circle-card.ts): the same fonts and drawing, any picture. */
+export async function drawCard(svg: string): Promise<Uint8Array | null> {
+  if (!(await init())) return null;
+  try { return new Resvg(svg, { font: { fontBuffers: fonts, defaultFontFamily: "Manrope", loadSystemFonts: false }, fitTo: { mode: "width", value: 1200 } }).render().asPng(); }
+  catch (e) { console.error("[og-invite] card failed", e); return null; }
 }
 
 const cache = new Map<string, Uint8Array>();

@@ -7,6 +7,7 @@ import { topMovies, type MovieChart } from "./movies";
 import { translateSaid } from "./circle-lang";
 import { HttpErr, get, type Ctx, type Result } from "./circle-http";
 import { rateLimit } from "./rate-limit";
+import { connectedCard } from "./circle-connect";
 
 const WAIT_MS = 2500; // like weatherOf in circle.ts
 
@@ -51,6 +52,9 @@ export async function localAction(c: Ctx): Promise<Result> {
   if (!get(c, "local")) return null;
   if (!rateLimit("circle-local:" + c.id + ":" + c.me.id, 240, 3600000)) throw new HttpErr(429, "Too many tries. Wait a little and try again.");
   const lang = c.me.lang || "en";
-  const members = await Promise.all(c.g.order.map(async (mid) => ({ id: mid, ...(await nearPlace(c.g.members[mid].location, lang, c.origin)) })));
+  const members = await Promise.all(c.g.order.map(async (mid) => {
+    const m = c.g.members[mid], travel = (await connectedCard(c.g, m, c.me))?.travel;
+    return { id: mid, ...(await nearPlace(travel?.location || m.location, lang, c.origin)) };
+  }));
   return Response.json({ lang, pending: members.some((m) => m.pending), members }, { headers: { "cache-control": "no-store" } });
 }

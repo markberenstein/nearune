@@ -81,7 +81,7 @@ home-page.ts 10, util.ts 9, qa.ts 3.
 | Day complete and streak | Everyone answered. |
 | Member cards | **Carousel** (Mark, Dec 14): each member has their own full Nearune card (the same "X's world right now" card two-person rooms have: live sky, local time, weather, local story, song for today, their photo/link). Members **swipe left and right** through everyone's cards, with dots underneath (one per member) and a row of names/initials across the top to jump straight to someone. It opens on the next member who hasn't been seen today; your own card is last. Each card shows whether that member has answered today. Works with swipe on phones, arrows and keyboard on computers. |
 | Notifications | Summary nudge and "Everyone's in" as above; daily reminders same as now per member; icon badge counts unanswered members. |
-| Puzzle | Any member can load the pictures; pieces unlock on complete days (everyone answered); guess open to all except the uploader. |
+| Puzzle | Each round the app picks at random who loads the picture, never whoever loaded the last one; nobody volunteers (Mark, Dec 15). Pieces unlock on complete days (everyone answered); everyone but the loader guesses. |
 | Never Have I Ever | Everyone answers; reveal after you answer; group tally. |
 | Voice | Each member can record; 🔊 for each member's answers. |
 | Comments | Per answer, any member. |

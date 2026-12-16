@@ -31,7 +31,8 @@ import { daysView, leaveTurn, markDay, settleTurn, turnOf, type Turn } from "./c
 import { NHIE_ACTIONS, forgetNhie, nhieAction, type Nhie } from "./circle-nhie";
 import { VOICE_ACTIONS, dropVoice, voiceAction, type Voice } from "./circle-voice";
 import { COMMENT_ACTIONS, commentAction, commentsView, forgetComments, trimComments, type Comments } from "./circle-comments";
-import { PUZZLE_ACTIONS, forgetPuzzle, puzzleAction, type Puzzle } from "./circle-puzzle";
+import { PUZZLE_ACTIONS, ensureLoader, forgetPuzzle, puzzleAction, type Puzzle } from "./circle-puzzle";
+import { circleCard, circleIcon, linkPreview } from "./circle-card";
 import { CONNECT_ACTIONS, connectAction, connectView, connectedCard, dropConnection, type Connected } from "./circle-connect";
 import { demoTick } from "./circle-demo";
 import { afterAnswer, groupNews, notifyAction, type Nudge, type PushSub } from "./circle-notify";
@@ -237,16 +238,35 @@ async function auth(req: Request, g: Group): Promise<Member> {
   return m;
 }
 
-async function weatherOf(location: string) {
+// Apple's reading picks the sky, so the little icon follows it too (the
+// number next to it, `code`, always comes from the other service).
+const CODE_OF: Record<string, number> = { clear: 0, cloudy: 3, fog: 45, rain: 61, snow: 71, storm: 95 };
+type CardWeather = { temp: number; unit: "F" | "C"; code: number; isDay: boolean; phase: string; sky: { top: string; bottom: string; glow: string; scrim: number; phase: string } | null };
+// A slow or failed lookup keeps the last sky for that city instead of a blank one.
+const lastWeather = new Map<string, { at: number; w: CardWeather }>();
+const KEEP_WEATHER = 2 * 3600000;
+/** `late`: still on its way, so the phone asks again in a few seconds. */
+async function weatherOf(location: string): Promise<{ w: CardWeather | null; late: boolean }> {
+  const LATE = Symbol("late");
+  const got = await Promise.race([freshWeather(location), new Promise<typeof LATE>((r) => setTimeout(() => r(LATE), 2500))]);
+  if (got && got !== LATE) return { w: got as CardWeather, late: false };
+  const was = lastWeather.get(location), w = was && Date.now() - was.at < KEEP_WEATHER ? was.w : null;
+  return { w, late: got === LATE && !w };
+}
+async function freshWeather(location: string): Promise<CardWeather | null> {
   try {
-    const w = await Promise.race([currentWeather(location), new Promise<null>((r) => setTimeout(() => r(null), 2500))]);
+    const w = await currentWeather(location);
     if (!w) return null;
     // The live sky where that member is, the same colors Nearune paints:
     // two-stop gradient, glow, and the navy scrim that keeps white text
     // readable on bright skies (see weather.ts).
     const t = w.theme;
     const sky = t ? { top: t.sky[0], bottom: t.sky[1], glow: t.glow, scrim: t.scrim || 0, phase: w.phase } : null;
-    return { temp: w.temp, unit: w.unit, code: w.code, isDay: w.isDay, phase: w.phase, sky };
+    const code = w.source === "apple" ? CODE_OF[String(t?.key || "").split("-")[0]] ?? w.code : w.code;
+    const out: CardWeather = { temp: w.temp, unit: w.unit, code, isDay: w.isDay, phase: w.phase, sky };
+    if (lastWeather.size > 2000) lastWeather.clear();
+    lastWeather.set(location, { at: Date.now(), w: out });
+    return out;
   } catch { return null; }
 }
 
@@ -318,14 +338,12 @@ async function viewOf(req: Request, url: URL, g: Group, me: Member) {
   const key = activeDay(g);
   const today = g.answers[key] || {};
   const iAnswered = !!today[me.id];
-  const [weathers, cards, connect] = await Promise.all([
-    Promise.all(g.order.map((mid) => weatherOf(g.members[mid].location))),
-    Promise.all(g.order.map((mid) => connectedCard(g, g.members[mid], me))),
-    connectView(g, me),
-  ]);
+  const [cards, connect] = await Promise.all([Promise.all(g.order.map((mid) => connectedCard(g, g.members[mid], me))), connectView(g, me)]);
+  // The sky where each person is now: someone traveling has the sky of that city, like their clock.
+  const weathers = await Promise.all(g.order.map((mid, i) => weatherOf(cards[i]?.travel?.location || g.members[mid].location)));
   const members = g.order.map((mid, i) => {
     const m = g.members[mid];
-    return { id: m.id, name: m.name, location: m.location, tz: m.tz, joinedAt: m.joinedAt, answered: !!today[mid], isCreator: mid === g.createdBy, weather: weathers[i], hasVoice: !!m.voice && !isBlocked(me, mid), nearune: cards[i], ...shareView(m, me) };
+    return { id: m.id, name: m.name, location: m.location, tz: m.tz, joinedAt: m.joinedAt, answered: !!today[mid], isCreator: mid === g.createdBy, weather: weathers[i].w, hasVoice: !!m.voice && !isBlocked(me, mid), nearune: cards[i], ...shareView(m, me) };
   });
   const full = g.order.length >= g.maxPeople;
   const lang = me.lang || "en", game = gameView(g, me.id), question = questionFor(g, key);
@@ -342,7 +360,7 @@ async function viewOf(req: Request, url: URL, g: Group, me: Member) {
     id: g.id, name: g.name, groupType: g.groupType, max: g.maxPeople, count: g.order.length,
     me: me.id, isCreator: me.id === g.createdBy,
     invite: full ? null : inviteUrl(req, url, g),
-    dayKey: key, lang, question: loc.question, questionEn: question, pending: loc.pending || caps.pending || notes.pending || !!com?.pending,
+    dayKey: key, lang, question: loc.question, questionEn: question, pending: loc.pending || caps.pending || notes.pending || !!com?.pending || weathers.some((x) => x.late),
     members: members.map((m, i) => ({ ...m, photoCaptionTr: caps.trs[i], linkNoteTr: notes.trs[i] })),
     pass: passView(g, me), freeUntil: freeUntil(g),
     game: game && game.open && loc.game ? { ...game, questions: loc.game } : game,
@@ -353,6 +371,8 @@ async function viewOf(req: Request, url: URL, g: Group, me: Member) {
     // A reviewer always gets the photo invitation, whatever the day.
     turn: demoMembers(g).length && !demoMembers(g).includes(me.id) ? { today: me.id, next: g.order[0] } : turnOf(g, key),
     connect,
+    // This person's turn to load the puzzle picture.
+    puzzleTurn: !isPaused(g) && !g.puzzle?.current && g.puzzle?.loader?.mid === me.id,
   };
 }
 
@@ -412,6 +432,7 @@ function tidy(g: Group): boolean {
   const known = g.days?.length;
   if (markDay(g, key) || g.days!.length !== known) changed = true;
   if (ensureRound(g)) changed = true;
+  if (ensureLoader(g)) changed = true;
   const r = g.game?.round;
   if (r && curtainOpen(g)) for (const m of demo) if (!r.picks[m] && play(g, m, r.n, Array.from({ length: PER_ROUND }, () => crypto.getRandomValues(new Uint8Array(1))[0] % 4))) changed = true;
   return changed;
@@ -496,8 +517,15 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
   // Support, privacy and terms are always open: the stores check these links.
   const legal = req.method === "GET" || req.method === "HEAD" ? circleLegalPage(p) : null;
   if (legal) return new Response(legal, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+  // The three rings, and the card a chat shows for an invite link.
+  if (p === "/vicini/icon.png" && req.method === "GET" && mode() !== "off") return circleIcon();
   const isPage = PAGE_RE.test(p);
   const isApi = p.startsWith("/circle/api/");
+  const card = p.match(/^\/circle\/card(?:\/([a-z0-9]{10})\/([a-z0-9]{16}))?\.png$/);
+  if (card && req.method === "GET" && mode() !== "off") {
+    const g = card[1] ? await loadGroup(card[1]).catch(() => null) : null;
+    return circleCard(g && !g.deleted && g.invite.token === card[2] ? { name: g.name, from: g.members[g.createdBy]?.name || "" } : null);
+  }
   if (!isPage && !isApi) return null;
 
   const gt = gate(req, url);
@@ -507,7 +535,9 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
     : {};
 
   if (isPage && req.method === "GET") {
-    return new Response(buildCirclePageHtml(), {
+    const [, , gid, kind, token] = p.split("/"), g = kind === "j" ? await loadGroup(gid).catch(() => null) : null;
+    const inv = g && !g.deleted && g.invite.token === token ? g : null;
+    return new Response(buildCirclePageHtml(linkPreview(originOf(req, url), inv ? { id: inv.id, token, name: inv.name, from: inv.members[inv.createdBy]?.name || "" } : null)), {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", ...cookieHeaders },
     });
   }

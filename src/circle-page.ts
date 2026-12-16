@@ -1,14 +1,16 @@
 // Vicini (Nearune's group app) — the web page (Stage 1). One page for /circle, /c/<id>
 // and /c/<id>/j/<token>; the script below picks the view from the address.
-// API lives in src/circle.ts.
+// API lives in src/circle.ts. `head`: the link preview (src/circle-card.ts).
+import { RINGS } from "./circle-card";
 
-export function buildCirclePageHtml(): string {
+export function buildCirclePageHtml(head = ""): string {
   return String.raw`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Vicini</title>
+${head}
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
@@ -22,6 +24,14 @@ export function buildCirclePageHtml(): string {
   header.top { display: flex; align-items: center; gap: 10px; padding: 18px 0 8px; }
   header.top a.back { color: var(--ink-soft); text-decoration: none; font-weight: 700; font-size: 15px; }
   .brand { font-weight: 800; letter-spacing: 0.02em; font-size: 15px; color: var(--ink-soft); }
+  .logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 24px; letter-spacing: -0.01em; color: var(--ink); }
+  .logo svg { width: 38px; height: 38px; display: block; }
+  .logo small { font-size: 14px; font-weight: 600; color: var(--ink-soft); letter-spacing: 0; }
+  select.lang { width: 100%; font: inherit; font-size: 16px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: #1A2252; color: #fff; }
+  .names { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; }
+  .names button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface2); color: var(--ink); font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
+  .names button[aria-pressed=true] { background: var(--ink); color: var(--on-accent); border-color: var(--ink); }
+  .carousel:focus-visible { outline: 2px solid var(--friend); outline-offset: 4px; border-radius: 18px; }
   h1 { font-size: 26px; line-height: 1.2; margin: 6px 0 4px; text-wrap: balance; }
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-soft); margin: 26px 0 10px; font-weight: 800; }
   p.sub { color: var(--ink-soft); margin: 0 0 12px; }
@@ -112,6 +122,7 @@ export function buildCirclePageHtml(): string {
   var refreshTimer = null;
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function logo(small) { return '<span class="logo"><svg viewBox="0 0 532 505" aria-hidden="true">${RINGS}</svg><span>Vicini' + (small ? ' <small>' + small + '</small>' : '') + '</span></span>'; }
   var TYPE_LABEL = { friends: "Friends", family: "Family", thruple: "Thruple" };
   function keyFor(id) { var g = store.groups[id]; return g ? g.mid + ":" + g.secret : ""; }
   function api(method, path, data, id) {
@@ -232,7 +243,21 @@ export function buildCirclePageHtml(): string {
   }
   // What members wrote and the questions come translated from the server.
   var LANGS = [["en","English"],["es","Español"],["hi","हिन्दी"],["fr","Français"],["de","Deutsch"],["pt","Português"],["it","Italiano"],["zh","中文"],["ja","日本語"],["ko","한국어"],["ar","العربية"],["fa","فارسی"],["ru","Русский"],["bn","বাংলা"],["pa","ਪੰਜਾਬੀ"],["gu","ગુજરાતી"],["mr","मराठी"],["ta","தமிழ்"],["te","తెలుగు"],["ur","اردو"],["nl","Nederlands"],["pl","Polski"],["tr","Türkçe"],["vi","Tiếng Việt"],["th","ไทย"],["id","Bahasa Indonesia"],["tl","Filipino"],["el","Ελληνικά"],["he","עברית"],["sv","Svenska"],["no","Norsk"],["uk","Українська"],["ro","Română"],["cs","Čeština"],["sw","Kiswahili"]];
-  var myLang = navigator.language || "en";
+  // The browser's language until they choose: "pt-BR" is "pt".
+  var myLang = (function () {
+    var saved = ""; try { saved = localStorage.getItem("viciniLang") || ""; } catch (e) {}
+    var base = String(saved || navigator.language || "en").toLowerCase().split(/[-_]/)[0];
+    base = { nb: "no", nn: "no", fil: "tl", iw: "he", "in": "id" }[base] || base;
+    return LANGS.some(function (l) { return l[0] === base; }) ? base : "en";
+  })();
+  function langField(prefix) {
+    return '<label for="' + prefix + 'Lang">🌐 Your language</label><select class="lang" id="' + prefix + 'Lang">' +
+      LANGS.map(function (l) { return '<option value="' + l[0] + '"' + (l[0] === myLang ? " selected" : "") + '>' + l[1] + '</option>'; }).join("") + '</select>' +
+      '<p class="muted" style="margin:6px 0 0">You read questions and everyone’s answers in this language.</p>';
+  }
+  function wireLang(prefix) {
+    document.getElementById(prefix + "Lang").onchange = function () { myLang = this.value; try { localStorage.setItem("viciniLang", myLang); } catch (e) {} };
+  }
   function langPicker(s) {
     return '<label for="langSel" style="margin-top:24px">🌐 Questions and answers in</label><select id="langSel" style="font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#1A2252;color:#fff;max-width:100%">' +
       LANGS.map(function (l) { return '<option value="' + l[0] + '"' + (l[0] === s.lang ? " selected" : "") + '>' + l[1] + '</option>'; }).join("") + '</select>';
@@ -250,7 +275,7 @@ export function buildCirclePageHtml(): string {
       '<button class="type" data-t="family" aria-pressed="false"><b>Family</b><span>up to 6</span></button>' +
       '<button class="type" data-t="thruple" aria-pressed="false"><b>Thruple</b><span>3 partners</span></button></div><p class="muted" id="adultNote" style="margin:8px 0 0" hidden>For three partners, 18 and older.</p>' +
       '<label for="gName">Group name</label><input type="text" id="gName" maxlength="40" placeholder="e.g. The Sunday crew">' +
-      placeAndNameFields("c") +
+      langField("c") + placeAndNameFields("c") +
       '<div style="margin-top:16px"><button class="btn wide" id="createBtn">Start 30 days free</button></div><div class="err" id="createErr"></div><p class="sub" style="margin-top:14px"><strong>30 days free.</strong> No payment details needed. You won’t be asked to pay until after the 30th day.</p><p class="muted">After that, it’s $4.99 a month for the whole group, paid by one of you. Nothing renews by itself.</p></div>';
     Array.prototype.forEach.call(app.querySelectorAll(".type"), function (b) {
       b.onclick = function () {
@@ -259,7 +284,7 @@ export function buildCirclePageHtml(): string {
         Array.prototype.forEach.call(app.querySelectorAll(".type"), function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
       };
     });
-    wireCity("c");
+    wireCity("c"); wireLang("c");
     document.getElementById("createBtn").onclick = function () {
       var btn = this; btn.disabled = true;
       var err = document.getElementById("createErr"); err.textContent = "";
@@ -307,13 +332,13 @@ export function buildCirclePageHtml(): string {
         app.innerHTML = head + '<h1>' + esc(p.name) + ' is full</h1><p class="sub">' + esc(label) + ' groups hold ' + p.max + ' people, and all ' + p.max + ' spots are taken.</p>';
         return navLinks();
       }
-      app.innerHTML = head +
-        '<h1>Join ' + esc(p.name) + '</h1>' +
+      app.innerHTML = head + logo("by Nearune") +
+        '<h1 style="margin-top:16px">Join ' + esc(p.name) + '</h1>' +
         '<p class="sub">' + esc(p.from) + ' invited you · ' + esc(label) + ' · ' + p.count + ' of ' + p.max + '</p>' +
         '<p class="muted">Already in: ' + p.members.map(esc).join(", ") + '</p>' + (p.groupType === "thruple" ? '<p class="muted">For three partners, 18 and older.</p>' : '') +
-        '<div class="card">' + placeAndNameFields("j") +
+        '<div class="card">' + langField("j") + placeAndNameFields("j") +
         '<div style="margin-top:16px"><button class="btn wide" id="joinBtn">Join group</button></div><div class="err" id="joinErr"></div></div>';
-      wireCity("j");
+      wireCity("j"); wireLang("j");
       document.getElementById("joinBtn").onclick = function () {
         var btn = this; btn.disabled = true;
         var err = document.getElementById("joinErr"); err.textContent = "";
@@ -349,6 +374,7 @@ export function buildCirclePageHtml(): string {
       '<a style="color:inherit" href="/vicini/support">Support</a> · <a style="color:inherit" href="/vicini/privacy">Privacy</a> · <a style="color:inherit" href="/vicini/terms">Terms</a></p>';
   }
 
+  var lastCard = {};
   // ---- group pass (rules in src/circle-billing.ts) ----
   var seenSpin = {};
   function passDay(iso) { return new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric" }).format(new Date(iso)); }
@@ -492,7 +518,9 @@ export function buildCirclePageHtml(): string {
       }).join("") + '</div>' +
         '<p class="muted" style="margin:10px 0 0">' + (paused ? "New questions start again when the group is back on." : waiting.length ? "Waiting for " + esc(waiting.join(", ")) + "." : "Everyone answered today. ✨") + '</p>';
     }
-    var cards = s.members.map(function (m) {
+    // The others first, your own card last (Mark, Dec 14).
+    var circle = s.members.filter(function (m) { return m.id !== s.me; }).concat(s.members.filter(function (m) { return m.id === s.me; }));
+    var cards = circle.map(function (m) {
       var w = m.weather;
       var isMe = m.id === s.me;
       var bg = w && w.sky ? ' style="background:' + esc(skyCss(w.sky)) + '"' : '';
@@ -500,7 +528,7 @@ export function buildCirclePageHtml(): string {
         '<div class="nm">' + esc(m.name) + (isMe ? ' <span class="pill">You</span>' : '') + (m.isCreator ? ' <span class="pill">Started it</span>' : '') + '</div>' +
         '<div class="city">' + esc(m.location) + '</div>' +
         '<div class="big"><span class="time">' + esc(localTime(m.tz)) + '</span><span class="wx">' + (w ? wxIcon(w) + " " + Math.round(w.temp) + "°" + esc(w.unit) : "") + '</span></div>' +
-        '<div class="foot"><span class="pill' + (m.answered && !paused ? " ok" : "") + '">' + (paused ? "Paused" : m.answered ? "Answered today" : "Not yet today") + '</span>' +
+        '<div class="foot"><span class="pill' + (m.answered && !paused ? " ok" : "") + '">' + (paused ? "Paused" : m.answered ? "Answered today" : "Not answered yet today") + '</span>' +
         (s.isCreator && !isMe ? '<button class="btn danger" data-remove="' + esc(m.id) + '" data-name="' + esc(m.name) + '" style="padding:6px 12px;font-size:13px">Remove</button>' : '') +
         '</div></div>';
     }).join("");
@@ -508,7 +536,7 @@ export function buildCirclePageHtml(): string {
     setPageSky(mine && mine.weather ? mine.weather.sky : null);
     var spots = s.max - s.count;
     var inviteBlock = s.invite
-      ? '<div class="invite"><div class="callout"><b>' + spots + ' spot' + (spots === 1 ? "" : "s") + ' left.</b> Anyone with this link can join until the group is full.</div>' +
+      ? '<div class="invite">' + logo() + '<div class="callout" style="margin-top:10px"><b>' + spots + ' spot' + (spots === 1 ? "" : "s") + ' left.</b> Anyone with this link can join until the group is full.</div>' +
         '<div class="row"><button class="btn add" id="addBtn">+ Add someone</button><button class="btn ghost" id="copyBtn">Copy link</button></div>' +
         '<div class="linkbox" id="linkBox">' + esc(s.invite) + '</div>' +
         '<div class="row" style="margin-top:0;justify-content:space-between"><span class="muted" id="copyMsg"></span>' +
@@ -521,8 +549,9 @@ export function buildCirclePageHtml(): string {
       passBlock(s) +
       inviteBlock +
       '<h2>' + (paused ? 'Last question' : 'Today’s question') + '</h2><div class="card"><div class="q">' + esc(s.question) + '</div>' + qBlock + '</div>' +
-      '<h2>Your circle</h2><div class="carousel" id="car">' + cards + '</div>' +
-      (s.members.length > 1 ? '<div class="dots" id="dots">' + s.members.map(function (m, i) { return '<i' + (i === 0 ? ' class="on"' : '') + '></i>'; }).join("") + '</div>' : '') +
+      '<h2>Your circle</h2>' + (circle.length > 1 ? '<div class="names" id="names">' + circle.map(function (m, i) { return '<button type="button" aria-pressed="' + (i === 0) + '">' + esc(m.id === s.me ? "You" : m.name) + '</button>'; }).join("") + '</div>' : '') +
+      '<div class="carousel" id="car" tabindex="0" role="group" aria-label="Group members. Use the left and right arrow keys.">' + cards + '</div>' +
+      (s.members.length > 1 ? '<div class="dots" id="dots">' + circle.map(function (m, i) { return '<i' + (i === 0 ? ' class="on"' : '') + '></i>'; }).join("") + '</div>' : '') +
       '<div id="removeConfirm"></div>' +
       gameBlock(s) +
       langPicker(s) + '<h2>Group</h2><button class="btn danger" id="leaveBtn">Leave group</button><div id="leaveConfirm"></div>' + legalLinks(id);
@@ -592,13 +621,26 @@ export function buildCirclePageHtml(): string {
         api("POST", "/circle/api/g/" + id + "/leave", {}, id).then(function (r) { if (r.ok) { forget(id); go("/vicini"); } });
       };
     };
-    var car = document.getElementById("car"), dots = document.getElementById("dots");
-    if (car && dots) car.addEventListener("scroll", function () {
-      var first = car.firstElementChild; if (!first) return;
-      var w = first.getBoundingClientRect().width + 12;
-      var i = Math.round(car.scrollLeft / w);
-      Array.prototype.forEach.call(dots.children, function (d, j) { d.className = j === i ? "on" : ""; });
-    }, { passive: true });
+    var car = document.getElementById("car"), dots = document.getElementById("dots"), names = document.getElementById("names");
+    if (car && dots) {
+      var at = 0, step = function () { return car.firstElementChild.getBoundingClientRect().width + 12; };
+      // The last card can't reach the left edge, so the end of the row counts as the last one.
+      var mark = function () {
+        at = car.scrollLeft >= car.scrollWidth - car.clientWidth - 2 ? circle.length - 1 : Math.round(car.scrollLeft / step());
+        Array.prototype.forEach.call(dots.children, function (d, j) { d.className = j === at ? "on" : ""; });
+        Array.prototype.forEach.call(names.children, function (b, j) { b.setAttribute("aria-pressed", j === at ? "true" : "false"); });
+        lastCard[id] = circle[at].id;
+      };
+      var show = function (i, quick) { i = Math.max(0, Math.min(circle.length - 1, i)); car.scrollTo({ left: i * step(), behavior: quick ? "instant" : "smooth" }); };
+      car.addEventListener("scroll", mark, { passive: true });
+      Array.prototype.forEach.call(names.children, function (b, i) { b.onclick = function () { show(i); }; });
+      car.onkeydown = function (e) {
+        if (e.target !== car || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
+        e.preventDefault(); show(at + (e.key === "ArrowRight" ? 1 : -1));
+      };
+      // The page redraws every 30 seconds: stay on the same person.
+      circle.forEach(function (m, i) { if (i && m.id === lastCard[id]) show(i, true); });
+    }
     navLinks();
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(function () {

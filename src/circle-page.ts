@@ -95,11 +95,13 @@ ${head}
   .paused { margin-top: 16px; border-color: var(--friend); }
   .wheelbox { display: flex; flex-direction: column; align-items: center; margin: 14px 0; }
   .ptr { width: 0; height: 0; border: 10px solid transparent; border-top: 14px solid var(--friend); border-bottom: 0; margin-bottom: 6px; }
-  .wheel { position: relative; width: 264px; height: 264px; transform: rotate(var(--turn, 0deg)); }
-  .wheel::before { content: ""; position: absolute; inset: 38px; border: 1px solid var(--line); border-radius: 50%; }
-  .disc { position: absolute; width: 76px; height: 76px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; overflow: hidden; transform: rotate(calc(-1 * var(--turn, 0deg))); }
-  .disc span { padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .disc.on { border: 3px solid var(--friend); }
+  .wheel { position: relative; width: var(--ws, 300px); height: var(--ws, 300px); transform: rotate(var(--turn, 0deg)); }
+  .wheel::before { content: ""; position: absolute; inset: calc(var(--ds, 130px) / 2); border: 1px solid var(--line); border-radius: 50%; }
+  .disc { position: absolute; width: var(--ds, 130px); height: var(--ds, 130px); border-radius: 50%; border: 0; box-shadow: 0 10px 20px rgba(0,0,0,.45); background: var(--surface); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: var(--fs, 18px); color: #fff; overflow: hidden; transform: rotate(calc(-1 * var(--turn, 0deg))); }
+  /* Light from the upper left, shade at the far edge: each round sky reads as a sphere. */
+  .disc::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 30% 20%, rgba(255,255,255,.62) 0%, rgba(255,255,255,.16) 16%, rgba(255,255,255,0) 32%), radial-gradient(circle at 36% 30%, rgba(4,8,28,0) 0%, rgba(4,8,28,.12) 42%, rgba(4,8,28,.5) 72%, rgba(4,8,28,.82) 100%); }
+  .disc span { position: relative; z-index: 1; text-shadow: 0 1px 4px rgba(0,0,0,.6); padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .disc.on { border: 4px solid var(--friend); box-shadow: 0 0 22px rgba(255,209,102,.75); }
   .orig { background: none; border: 0; padding: 6px 0 0; color: var(--ink); opacity: .85; font: inherit; font-size: 13.5px; text-decoration: underline; cursor: pointer; }
   .flag { text-align: right; margin-bottom: 9px; }
   .flag span { position: relative; display: inline-block; background: #FFD166; color: #3A2600; font-weight: 800; font-size: 12.5px; padding: 5px 10px; border-radius: 10px; }
@@ -612,14 +614,17 @@ ${head}
         : "Paid until " + passDay(p.until) + (p.lastPaid ? ", thanks to " + esc(p.lastPaid.name) : "") + ".") + '</p>';
     }
     var people = p.among.map(function (mid) { return s.members.filter(function (m) { return m.id === mid; })[0]; }).filter(Boolean);
+    // As big as the phone and the number of people allow (wheelSize in the app's Pass.tsx).
+    var ws = Math.min(320, window.innerWidth - 80), sn = Math.sin(Math.PI / Math.max(2, people.length));
+    var ds = Math.floor(Math.min(ws * 0.44, ws * sn / (1 + sn) * 0.94)), rr = (ws - ds) / 2;
     var discs = people.map(function (m, i) {
       var a = (i * 360 / people.length - 90) * Math.PI / 180;
       var sky = m.weather && m.weather.sky ? "background:" + skyCss(m.weather.sky) + ";" : "";
-      return '<div class="disc" data-mid="' + esc(m.id) + '" style="' + esc(sky) + 'left:' + (94 + 94 * Math.cos(a)).toFixed(1) + 'px;top:' + (94 + 94 * Math.sin(a)).toFixed(1) + 'px"><span>' + esc(m.name) + '</span></div>';
+      return '<div class="disc" data-mid="' + esc(m.id) + '" style="' + esc(sky) + 'left:' + (rr + rr * Math.cos(a)).toFixed(1) + 'px;top:' + (rr + rr * Math.sin(a)).toFixed(1) + 'px"><span>' + esc(m.name) + '</span></div>';
     }).join("");
     return '<div class="card paused"><div class="q">' + esc(s.name) + ' is paused</div><p class="sub">' + (p.trial ? "Your 30 free days are over. " : "This month’s group pass has ended. ") +
       'One member pays for a one-month group pass for the whole group. It’s $4.99 in the US. Prices vary by country. Nothing renews by itself.</p>' +
-      '<div class="wheelbox"><div class="ptr"></div><div class="wheel" id="wheel">' + discs + '</div></div>' +
+      '<div class="wheelbox"><div class="ptr"></div><div class="wheel" id="wheel" style="--ws:' + ws + 'px;--ds:' + ds + 'px;--fs:' + (ds > 100 ? 18 : 14) + 'px">' + discs + '</div></div>' +
       '<div class="center" id="passMsg" aria-live="polite"></div><div class="err center" id="passErr"></div></div>';
   }
   function wirePass(id, s) {

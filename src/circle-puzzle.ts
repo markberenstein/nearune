@@ -8,9 +8,10 @@ import { piecesSince } from "./circle-days";
 import { localizeSaid } from "./circle-lang";
 import { dayOf, readGroup, type Group, type Member } from "./circle";
 import { dropFile, isBlocked, jpegFrom, mustBeOk, putFile, sendFile } from "./circle-media";
+import { demoPicture } from "./circle-demo";
 import { HttpErr, get, notPaused, ok, post, readBody, type Ctx, type Result } from "./circle-http";
 
-type Picture = { id: string; by: string; question: string; answer: string };
+type Picture = { id: string; by: string; question: string; answer: string; demo?: number };
 type Guess = { mid: string; text: string; day: string; correct: boolean };
 type Current = Picture & { start: string; bonus: number; solvedBy?: string; guesses: Guess[] };
 export type Puzzle = { current?: Current; queue: Picture[]; solved: number };
@@ -26,7 +27,7 @@ export function unlocked(g: Group): number {
 const revealed = (g: Group) => !!g.puzzle?.current && unlocked(g) >= PUZZLE_TOTAL;
 
 /** The next picture comes up. A right guess gives it one piece to start with. */
-function advance(g: Group, day: string) {
+export function advance(g: Group, day: string) {
   const p = g.puzzle!, next = p.queue.shift(), bonus = p.current?.solvedBy ? 1 : 0;
   if (next) p.current = { ...next, start: day, bonus, guesses: [] }; else delete p.current;
 }
@@ -83,7 +84,7 @@ export async function puzzleAction(c: Ctx): Promise<Result> {
     // The one on show, or your own still waiting.
     const pic = p?.current?.id === id ? p.current : p?.queue.find((x) => x.id === id && x.by === c.me.id);
     if (!pic || isBlocked(c.me, pic.by)) throw new HttpErr(404, "Not found");
-    return sendFile(c.req, c.id, fileName(pic.id), "image/jpeg");
+    return pic.demo !== undefined ? demoPicture("puzzle", pic.demo) : sendFile(c.req, c.id, fileName(pic.id), "image/jpeg");
   }
 
   if (post(c, "puzzle-add")) {

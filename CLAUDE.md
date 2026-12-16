@@ -182,7 +182,8 @@ something here changes, update this file in the same commit.
   It makes a separate Vicini group; the room stays two people. Turn on once Vicini is live in both stores.
 - `VICINI_DEMO_GROUPS` = `<group id>:<number of sample members>`, comma separated: store reviewers' demo
   groups. The sample members answer daily and play the game by themselves; a full one makes room for the
-  next reviewer. The Thruple game's rules are in `src/circle-game.ts`.
+  next reviewer. They also share a drawn picture, set a puzzle with pieces open and answer Never Have I Ever
+  (`src/circle-demo.ts`, pictures in `src/vicini-demo`); the reviewer always has the photo invitation, and the group never pauses. The Thruple game's rules are in `src/circle-game.ts`.
 - **Vicini features** (from Dec 15, for app build 4): each lives in its own file, gets a `Ctx` (`src/circle-http.ts`) and is
   called from `src/circle.ts`. Local page `circle-local.ts`; photo, video, link, report and block `circle-media.ts` (files under
   `circle/<group>/` in storage, only sent to members, deleted when they leave); complete days and

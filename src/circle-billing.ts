@@ -44,6 +44,8 @@ export const isDueGroup = (gid: string) => list(process.env.VICINI_DUE_GROUPS).i
 
 export function billingOn(g: { id: string }): boolean {
   if (isDueGroup(g.id)) return true;
+  // The demo group stays open for every reviewer, however old it gets.
+  if (list(process.env.VICINI_DEMO_GROUPS).some((x) => x.split(":")[0] === g.id)) return false;
   // Never pause groups while there's no way to confirm a payment.
   return (process.env.VICINI_BILLING || "").trim().toLowerCase() === "on" && !!(process.env.VICINI_REVENUECAT_SECRET || "").trim();
 }

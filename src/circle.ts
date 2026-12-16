@@ -33,6 +33,7 @@ import { VOICE_ACTIONS, dropVoice, voiceAction, type Voice } from "./circle-voic
 import { COMMENT_ACTIONS, commentAction, commentsView, forgetComments, trimComments, type Comments } from "./circle-comments";
 import { PUZZLE_ACTIONS, forgetPuzzle, puzzleAction, type Puzzle } from "./circle-puzzle";
 import { CONNECT_ACTIONS, connectAction, connectView, connectedCard, dropConnection, type Connected } from "./circle-connect";
+import { demoTick } from "./circle-demo";
 import { afterAnswer, groupNews, notifyAction, type Nudge, type PushSub } from "./circle-notify";
 
 export type GroupType = "friends" | "family" | "thruple";
@@ -349,7 +350,8 @@ async function viewOf(req: Request, url: URL, g: Group, me: Member) {
     myAnswer: iAnswered ? today[me.id].text : null,
     answers: loc.answers && loc.answers.map((a) => ({ ...a, comments: com?.by[a.mid] || [] })),
     days: daysView(g, key),
-    turn: turnOf(g, key),
+    // A reviewer always gets the photo invitation, whatever the day.
+    turn: demoMembers(g).length && !demoMembers(g).includes(me.id) ? { today: me.id, next: g.order[0] } : turnOf(g, key),
     connect,
   };
 }
@@ -382,7 +384,7 @@ async function removeMember(g: Group, mid: string) {
 // The sample members (the first ones in the group) answer every day and play
 // the game by themselves, and a full group makes room for the next reviewer,
 // so one person can see everything on any day.
-function demoMembers(g: Group): string[] {
+export function demoMembers(g: Group): string[] {
   for (const x of (process.env.VICINI_DEMO_GROUPS || "").split(",")) {
     const [gid, n] = x.trim().split(":");
     if (gid === g.id) return g.order.slice(0, Math.max(0, Math.min(5, Number(n) || 0)));
@@ -399,6 +401,7 @@ function tidy(g: Group): boolean {
     g.answers[key] = g.answers[key] || {};
     if (!g.answers[key][m]) { g.answers[key][m] = { text: SAMPLE[i % SAMPLE.length], at: new Date().toISOString() }; changed = true; }
   });
+  if (demo.length && demoTick(g, demo)) changed = true;
   const known = g.days?.length;
   if (markDay(g, key) || g.days!.length !== known) changed = true;
   if (ensureRound(g)) changed = true;
@@ -604,10 +607,16 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
     // Local page, notifications, photos, videos, links, report, block, puzzle,
     // Never Have I Ever, voice, comments and a connected Nearune.
     if (FEATURES.test(action)) {
-      const me = await auth(req, g0);
+      await auth(req, g0);
+      if (demoMembers(g0).length) await freshen(id);
+      const now = (await loadGroup(id)) as Group, me = await auth(req, now);
       const c: Ctx = {
-        id, action, req, url, g: g0, me, paused: isPaused(g0), origin: originOf(req, url),
-        change: (fn) => mutate(id, async (g) => fn(g, await auth(req, g))),
+        id, action, req, url, g: now, me, paused: isPaused(now), origin: originOf(req, url),
+        change: (fn) => mutate(id, async (g) => {
+          const out = await fn(g, await auth(req, g));
+          if (demoMembers(g).length) tidy(g); // the sample members answer right away
+          return out;
+        }),
       };
       const out = (await localAction(c)) || (await notifyAction(c)) || (await mediaAction(c)) || (await puzzleAction(c)) ||
         (await nhieAction(c)) || (await voiceAction(c)) || (await commentAction(c)) || (await connectAction(c));

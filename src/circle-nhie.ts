@@ -4,7 +4,7 @@
 // knows who that is.
 import { nhiePool } from "./nhie";
 import { localizeOwn } from "./circle-lang";
-import { changeGroup, dayOf, groupPaused, readGroup, type Group, type Member } from "./circle";
+import { changeGroup, dayOf, demoMembers, groupPaused, readGroup, type Group, type Member } from "./circle";
 import { isBlocked } from "./circle-media";
 import { HttpErr, get, notPaused, ok, post, readBody, type Ctx, type Result } from "./circle-http";
 
@@ -27,6 +27,8 @@ export function deal(g: Group, day: string) {
 /** On to the next line once everyone has answered; or the day after, so one person away never stops the game. */
 export function canDeal(g: Group, day: string): boolean {
   const n = g.nhie;
+  // In a demo group an earlier reviewer may never answer.
+  if (n && demoMembers(g).length) return true;
   return !n || (g.order.length > 0 && g.order.every((m) => n.votes[m])) || (n.day < day && Object.keys(n.votes).length > 0);
 }
 export function forgetNhie(g: Group, mid: string) {

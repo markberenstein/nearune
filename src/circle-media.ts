@@ -8,9 +8,10 @@ import { moderateContentDetail, type ModerationDetail } from "./ai";
 import { rateLimit } from "./rate-limit";
 import { HttpErr, get, notPaused, post, readBody, type Ctx, type Result } from "./circle-http";
 import { alertSlack, slackSafe } from "./circle-notify";
+import { demoPicture } from "./circle-demo";
 import type { Group, Member } from "./circle";
 
-export type Share = { at: string; kind?: "video"; type?: string; v?: number; caption?: string };
+export type Share = { at: string; kind?: "video"; type?: string; v?: number; caption?: string; demo?: number };
 export type LinkShare = { url: string; note?: string; at: string };
 export type Report = { by: string; about: string; kind: string; reason: string; note?: string; at: string };
 
@@ -112,6 +113,7 @@ export async function mediaAction(c: Ctx): Promise<Result> {
   if (get(c, "photo") || get(c, "video")) {
     const m = c.g.members[c.url.searchParams.get("who") || ""];
     if (!m?.share || isBlocked(c.me, m.id) || (c.action === "video" && m.share.kind !== "video")) throw new HttpErr(404, "Not found");
+    if (m.share.demo !== undefined) return demoPicture("photo", m.share.demo);
     return c.action === "photo" ? sendFile(c.req, c.id, photoName(m.id), "image/jpeg") : sendFile(c.req, c.id, videoName(m.id), m.share.type || "video/mp4");
   }
 

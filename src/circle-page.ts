@@ -33,6 +33,7 @@ ${head}
   .cityBox button:disabled { opacity: 0.6; }
   select.lang { width: 100%; font: inherit; font-size: 16px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: #1A2252; color: #fff; }
   .places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+  .places.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .places button { min-height: 72px; padding: 8px 4px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.45); background: rgba(10,16,42,0.55); color: #fff; font: inherit; font-weight: 800; font-size: 13px; line-height: 1.25; cursor: pointer; }
   .places button span { display: block; font-size: 20px; }
   .places button[aria-pressed=true] { background: var(--ink); color: var(--on-accent); }
@@ -413,10 +414,19 @@ ${head}
   // ---- one member's Local, Puzzle and Never Have I Ever ----
   var PLACES = [["local", "📍", "Local"], ["puzzle", "🧩", "Puzzle"], ["never", "🙈", "Never Have I Ever"]];
   function placeButtons(mid, on) {
-    return '<div class="places">' + PLACES.map(function (p) { return '<button type="button" data-see="' + p[0] + '" data-who="' + esc(mid) + '"' + (on ? ' aria-pressed="' + (on === p[0]) + '"' : "") + '><span aria-hidden="true">' + p[1] + '</span>' + p[2] + '</button>'; }).join("") + '</div>';
+    return '<div class="places' + (on ? ' four' : '') + '">' + (on ? [["today", "☀️", "Today"]] : []).concat(PLACES).map(function (p) { return '<button type="button" data-see="' + p[0] + '" data-who="' + esc(mid) + '"' + (on ? ' aria-pressed="' + (on === p[0]) + '"' : "") + '><span aria-hidden="true">' + p[1] + '</span>' + p[2] + '</button>'; }).join("") + '</div>';
+  }
+  // Everyone's name on top, yours last: only "You" at first, and one more for each person who joins.
+  function people(s, who, see) {
+    return '<div class="names" id="people">' + s.members.filter(function (x) { return x.id !== s.me; }).concat(s.members.filter(function (x) { return x.id === s.me; })).map(function (x) { return '<button type="button" data-see="' + see + '" data-who="' + esc(x.id) + '" aria-pressed="' + (x.id === who) + '">' + (x.id === s.me ? "You" : esc(x.name)) + '</button>'; }).join("") + '</div>';
   }
   function wirePlaces(id) {
-    Array.prototype.forEach.call(app.querySelectorAll("[data-see]"), function (b) { b.onclick = function () { go("/c/" + id + "?see=" + b.getAttribute("data-see") + "&who=" + b.getAttribute("data-who")); window.scrollTo(0, 0); }; });
+    Array.prototype.forEach.call(app.querySelectorAll("[data-see]"), function (b) { b.onclick = function () {
+      var see = b.getAttribute("data-see"), who = b.getAttribute("data-who");
+      // Your own Today is the group's page.
+      go("/c/" + id + (see === "today" && who === store.groups[id].mid ? "" : "?see=" + see + "&who=" + who)); window.scrollTo(0, 0);
+    }; });
+    var on = app.querySelector("#people [aria-pressed=true]"); if (on) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.offsetLeft - 60;
   }
   // Pictures and videos open only with your own key, so they're fetched, not linked.
   var kept = {};
@@ -454,8 +464,9 @@ ${head}
     var here = location.search, tries = 0, s = null, d = null;
     var still = function () { return location.pathname === "/c/" + id && location.search === here; };
     app.innerHTML = '<p class="muted" style="padding-top:40px">Opening…</p>';
-    var path = { local: "local", puzzle: "puzzle", never: "nhie" }[see];
-    Promise.all([api("GET", "/circle/api/g/" + id + "/state", null, id), api("GET", "/circle/api/g/" + id + "/" + path, null, id)]).then(function (rs) {
+    var path = { today: "state", local: "local", puzzle: "puzzle", never: "nhie" }[see];
+    function load() { var st = api("GET", "/circle/api/g/" + id + "/state", null, id); return Promise.all([st, see === "today" ? st : api("GET", "/circle/api/g/" + id + "/" + path, null, id)]); }
+    load().then(function (rs) {
       if (!still()) return;
       if (!rs[0].ok || !rs[1].ok) {
         app.innerHTML = '<header class="top"><a class="back" href="/c/' + id + '" data-nav>‹ Back to the group</a></header><h1>Couldn’t open this</h1><p class="sub">' + esc((rs[0].ok ? rs[1] : rs[0]).data.error || "Try again.") + '</p>';
@@ -465,14 +476,14 @@ ${head}
     });
     function again() {
       clearTimeout(refreshTimer);
-      if (!d.pending || tries++ > 5) return;
+      // Soon while something is still on its way, otherwise every 30 seconds, so a new person's name shows up.
       refreshTimer = setTimeout(function () {
-        api("GET", "/circle/api/g/" + id + "/" + path, null, id).then(function (r) {
-          var a = document.activeElement, typing = a && a.tagName === "INPUT" && a.value;
+        load().then(function (rs) {
+          var a = document.activeElement, typing = a && a.tagName === "INPUT" && a.value, v = app.querySelector("video");
           if (!still()) return;
-          if (r.ok && !typing && !document.getElementById("pzShot")) { d = r.data; draw(); } else again();
+          if (rs[0].ok && rs[1].ok && !typing && !document.getElementById("pzShot") && !(v && !v.paused)) { s = rs[0].data; d = rs[1].data; draw(); } else again();
         });
-      }, 4000);
+      }, d.pending && tries++ < 6 ? 4000 : 30000);
     }
     function act(b, action, data) {
       var err = document.getElementById("wErr"); err.textContent = ""; b.disabled = true;
@@ -490,14 +501,22 @@ ${head}
       var name = function (x) { var y = s.members.filter(function (z) { return z.id === x; })[0]; return x === s.me ? "You" : y ? y.name : ""; };
       var names = function (l) { return esc((l || []).map(name).filter(Boolean).join(", ")) || "–"; };
       setPageSky(m.weather ? m.weather.sky : null);
-      var body = see === "local" ? local() : see === "puzzle" ? puzzle() : never();
-      app.innerHTML = '<header class="top"><a class="back" href="/c/' + id + '" data-nav>‹ Back to the group</a></header>' +
+      if (mine && see === "today") { go("/c/" + id); return; }
+      var body = see === "today" ? today() : see === "local" ? local() : see === "puzzle" ? puzzle() : never();
+      app.innerHTML = '<header class="top"><a class="back" href="/c/' + id + '" data-nav>‹ Back to mine</a></header>' + people(s, m.id, see) +
         '<h1>' + (mine ? "Your world" : esc(m.name) + "’s world") + '</h1><p class="sub">' + esc(m.location) + ' · ' + esc(localTime(m.tz)) + (m.weather ? ' · ' + wxIcon(m.weather) + ' ' + Math.round(m.weather.temp) + '°' + esc(m.weather.unit) : '') + '</p>' +
-        '<div class="names">' + s.members.filter(function (x) { return x.id !== s.me; }).concat(s.members.filter(function (x) { return x.id === s.me; })).map(function (x) { return '<button type="button" data-see="' + see + '" data-who="' + esc(x.id) + '" aria-pressed="' + (x.id === m.id) + '">' + esc(name(x.id)) + '</button>'; }).join("") + '</div>' +
         placeButtons(m.id, see) + '<div id="wBody">' + body + '</div><div class="err" id="wErr" role="alert"></div>' + legalLinks(id);
       navLinks(); wirePlaces(id); wire(); again();
 
       function card(x) { return '<div class="card" style="margin-top:14px">' + x + '</div>'; }
+      function today() {
+        if (m.blocked) return card("You blocked this person.");
+        var a = (s.answers || []).filter(function (x) { return x.mid === m.id; })[0];
+        return card('<div class="muted">' + (paused ? "Last question" : "Today’s question") + '</div><div class="q">' + esc(s.question) + '</div>' +
+          (a ? '<div class="ans"><div class="who">' + esc(m.name) + '</div><div class="txt" dir="auto">' + esc(a.tr || a.text) + '</div></div>'
+            : m.answered && s.myAnswer == null && !paused ? '<p>' + esc(m.name) + ' has answered. Answer too, to see what they said.</p><a class="btn" href="/c/' + id + '" data-nav>Write my answer</a>'
+            : '<p>' + esc(m.name) + ' hasn’t answered yet today.</p>'));
+      }
       function local() {
         if (m.blocked) return card("You blocked this person.");
         var near = d.members.filter(function (x) { return x.id === m.id; })[0] || { music: [], movies: [] }, out = "";
@@ -756,12 +775,12 @@ ${head}
       : '<p class="muted">The group is full (' + s.max + ' of ' + s.max + ').</p>';
 
     app.innerHTML =
-      '<header class="top"><a class="back" href="/vicini" data-nav>‹ Vicini</a></header>' +
+      '<header class="top"><a class="back" href="/vicini" data-nav>‹ Vicini</a></header>' + people(s, s.me, "today") +
       '<h1>' + esc(s.name) + '</h1><p class="sub">' + esc(TYPE_LABEL[s.groupType] || "Group") + ' · ' + s.count + ' of ' + s.max + '</p>' +
       passBlock(s) +
       inviteBlock +
       '<h2>' + (paused ? 'Last question' : 'Today’s question') + '</h2><div class="card"><div class="q">' + esc(s.question) + '</div>' + qBlock + '</div>' +
-      '<h2>Your circle</h2>' + (circle.length > 1 ? '<div class="names" id="names">' + circle.map(function (m, i) { return '<button type="button" aria-pressed="' + (i === 0) + '">' + esc(m.id === s.me ? "You" : m.name) + '</button>'; }).join("") + '</div>' : '') +
+      '<h2>Your circle</h2>' + (circle.length > 1 ? '<p class="muted" style="margin:0 0 10px">Tap a name at the top to open that person’s world.</p>' : '') +
       '<div class="carousel" id="car" tabindex="0" role="group" aria-label="Group members. Use the left and right arrow keys.">' + cards + '</div>' +
       (s.members.length > 1 ? '<div class="dots" id="dots">' + circle.map(function (m, i) { return '<i' + (i === 0 ? ' class="on"' : '') + '></i>'; }).join("") + '</div>' : '') +
       '<div id="removeConfirm"></div>' +
@@ -834,19 +853,17 @@ ${head}
         api("POST", "/circle/api/g/" + id + "/leave", {}, id).then(function (r) { if (r.ok) { forget(id); go("/vicini"); } });
       };
     };
-    var car = document.getElementById("car"), dots = document.getElementById("dots"), names = document.getElementById("names");
+    var car = document.getElementById("car"), dots = document.getElementById("dots");
     if (car && dots) {
       var at = 0, step = function () { return car.firstElementChild.getBoundingClientRect().width + 12; };
       // The last card can't reach the left edge, so the end of the row counts as the last one.
       var mark = function () {
         at = car.scrollLeft >= car.scrollWidth - car.clientWidth - 2 ? circle.length - 1 : Math.round(car.scrollLeft / step());
         Array.prototype.forEach.call(dots.children, function (d, j) { d.className = j === at ? "on" : ""; });
-        Array.prototype.forEach.call(names.children, function (b, j) { b.setAttribute("aria-pressed", j === at ? "true" : "false"); });
         lastCard[id] = circle[at].id;
       };
       var show = function (i, quick) { i = Math.max(0, Math.min(circle.length - 1, i)); car.scrollTo({ left: i * step(), behavior: quick ? "instant" : "smooth" }); };
       car.addEventListener("scroll", mark, { passive: true });
-      Array.prototype.forEach.call(names.children, function (b, i) { b.onclick = function () { show(i); }; });
       car.onkeydown = function (e) {
         if (e.target !== car || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
         e.preventDefault(); show(at + (e.key === "ArrowRight" ? 1 : -1));
@@ -880,7 +897,7 @@ ${head}
     var m;
     if ((m = p.match(/^\/c\/([a-z0-9]{10})\/k\/([a-z0-9]{16})\/?$/))) return openView(m[1], m[2]);
     if ((m = p.match(/^\/c\/([a-z0-9]{10})\/j\/([a-z0-9]{16})\/?$/))) return joinView(m[1], m[2]);
-    if ((m = p.match(/^\/c\/([a-z0-9]{10})\/?$/)) && /^(local|puzzle|never)$/.test(q.get("see") || "")) return worldView(m[1], q.get("see"), q.get("who"));
+    if ((m = p.match(/^\/c\/([a-z0-9]{10})\/?$/)) && /^(today|local|puzzle|never)$/.test(q.get("see") || "")) return worldView(m[1], q.get("see"), q.get("who"));
     if ((m = p.match(/^\/c\/([a-z0-9]{10})\/?$/))) return groupView(m[1], q.get("new") === "1");
     if (q.get("new") === "1") return createForm();
     return home();

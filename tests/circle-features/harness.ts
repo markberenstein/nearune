@@ -7,7 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 process.chdir(mkdtempSync(join(tmpdir(), "vicini-test-")));
-for (const k of Object.keys(process.env)) if (/^(S3_|SLACK_|APNS_|APPLE_|FIREBASE|VICINI_|ELEVENLABS|VAPID|TMDB)/.test(k)) delete process.env[k];
+// The storage test brings its own stand-in for S3 on this PC; anything else is dropped.
+const ownS3 = /^http:\/\/127\.0\.0\.1:/.test(process.env.S3_ENDPOINT || "");
+for (const k of Object.keys(process.env)) if (!(ownS3 && k.startsWith("S3_")) && /^(S3_|SLACK_|APNS_|APPLE_|FIREBASE|VICINI_|ELEVENLABS|VAPID|TMDB)/.test(k)) delete process.env[k];
 process.env.GROUP_ROOMS = "on";
 process.env.ANTHROPIC_API_KEY = "test";
 process.env.ELEVENLABS_API_KEY = "test";

@@ -378,6 +378,13 @@ async function removeMember(g: Group, mid: string) {
   await dropConnection(nearune).catch((e) => console.error("[circle] disconnect failed id=" + g.id + " " + (e && e.message)));
 }
 
+/** The last person left. Only past payments and reports stay; the id, so old links say it's gone. */
+function eraseGroup(g: Group) {
+  const keep = { id: g.id, kind: g.kind, createdAt: g.createdAt, billing: g.billing, reports: g.reports };
+  for (const k of Object.keys(g)) delete (g as any)[k];
+  Object.assign(g, keep, { name: "", members: {}, order: [], answers: {}, deleted: true });
+}
+
 // ---- demo groups for the store reviewers --------------------------------
 //
 // VICINI_DEMO_GROUPS = "<group id>:<how many sample members>", comma separated.
@@ -707,7 +714,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       await mutate(id, async (g) => {
         const me = await auth(req, g);
         await removeMember(g, me.id);
-        if (!g.order.length) { g.deleted = true; g.name = ""; g.answers = {}; }
+        if (!g.order.length) eraseGroup(g);
         else if (g.createdBy === me.id) g.createdBy = g.order[0];
       });
       console.log("[circle] left id=" + id);

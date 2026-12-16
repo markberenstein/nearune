@@ -29,7 +29,7 @@ const support = () => shell("Support", `<h1>Vicini Support</h1>
 <li><strong>I paid and the group is still paused.</strong> Open the group and tap "Already paid? Check again". If that doesn't help, email us.</li>
 <li><strong>Refunds.</strong> Purchases are handled by Apple or Google. Ask at reportaproblem.apple.com or in Google Play's order history.</li>
 <li><strong>Report or block someone.</strong> In the group, tap "Report a concern" and tell us what happened. The person who started the group can remove anyone, and you can leave at any time.</li>
-<li><strong>Delete my data.</strong> Tap "Leave group". Your name, city and answers are deleted from that group right away.</li>
+<li><strong>Delete my data.</strong> Tap "Leave group". Everything you shared in that group is deleted. <a href="/vicini/privacy">What that covers</a>.</li>
 </ul>`);
 
 const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
@@ -39,28 +39,44 @@ const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
 <ul>
 <li>The name and city you type when you start or join a group, and the time zone for that city.</li>
 <li>The language you read Vicini in.</li>
-<li>Your answers to the daily questions. We keep the 60 most recent days with answers.</li>
+<li>Your answers to the daily questions, and comments on them. We keep them for 60 days: the 60 most recent days on which anyone in the group answered. Older ones are deleted.</li>
+<li>The photo or video you share, its comment, and one link with its note, until you replace or delete it, or leave.</li>
+<li>Puzzle pictures with their questions and answers, until the group moves on to the next picture, and guesses.</li>
+<li>Your Never Have I Ever answers, for the 30 most recent rounds.</li>
+<li>If you record your voice: a code for the voice made from it. We don't keep the recording.</li>
+<li>If you turn on notifications: your phone's notification code.</li>
+<li>If you block someone: that you did. If you report someone: the report, so we can look into it. We keep reports even after one of you leaves.</li>
 <li>In a Thruple, your picks and points in the group's game, until the next round or show starts.</li>
 <li>The group's name and type, who started it and when people joined.</li>
 <li>If you buy a group pass: the store's transaction number, the date, and the name you use in the group, so the group can see it's paid. We never see your card or your store account.</li>
 </ul>
 <p>The key that lets you into a group is kept on your phone. We keep only a scrambled copy of it.</p>
+<p>We never use your phone's location unless you tap "Use my current location". Then your position, rounded to about a kilometer, is used once to find your city. We keep only the city.</p>
 <h2>Who can see it</h2>
-<p>Only the people in your group see your name, city, local time, weather and answers. Anyone who has the group's invite link can see the group's name and members' first names, and can join until it's full, so share the link only with people you know. The person who started the group can replace the link at any time.</p>
+<p>Only the people in your group see your name, city, local time, weather, answers, photos, videos, links, comments, puzzle pictures and game answers, and can play your voice. If you block someone, you stop seeing what they share. They can still see what you share. Anyone who has the group's invite link can see the group's name and members' first names, and can join until it's full, so share the link only with people you know. The person who started the group can replace the link at any time.</p>
 <h2>Services that help run Vicini</h2>
+<p>These companies receive what's listed here, only for the purpose named.</p>
 <ul>
 <li><strong>Railway</strong> hosts the service and its storage.</li>
 <li><strong>ipapi.co</strong> receives your IP address when you open the start or join form, to suggest your city. We don't save the address, and you can type a different city.</li>
-<li><strong>Google Translate</strong>, with <strong>MyMemory</strong> as a backup, receives the text of an answer to translate it for a member who reads in another language. Names aren't sent with it, and we don't save the translation.</li>
-<li><strong>Anthropic</strong> (maker of Claude) translates Vicini's own wording, such as buttons and questions. It never receives your answers.</li>
-<li><strong>Open-Meteo</strong> receives the city you typed, to find its time zone and location.</li>
+<li><strong>Google Translate</strong>, with <strong>MyMemory</strong> as a backup, receives the text of answers, comments, photo and link notes, puzzle questions and answers, and story headlines, to translate them for a member who reads in another language. We don't add anyone's name to it, and we don't save the translation.</li>
+<li><strong>Anthropic</strong> (maker of Claude) runs our safety check: it receives photos, still pictures from videos, their comments, links with their notes, and puzzle pictures with their questions and answers, before they're shared. It also receives puzzle guesses with the right answer to check them, city names and news headlines to pick local stories, a city name that looks misspelled, and a first name to choose a matching standard voice. It translates Vicini's own wording, such as buttons and questions. It doesn't receive your answers to the daily questions. Comments on answers are checked for hurtful words on our own server.</li>
+<li><strong>ElevenLabs</strong> reads things aloud. When someone taps to listen, it receives the text being read, such as an answer, a comment or a story. If you choose to record your voice, it also receives the recording, only after you agree, and makes a voice that reads only what you wrote to your group.</li>
+<li><strong>Open-Meteo</strong> receives the city you typed, to find its time zone and location, and looks up the weather when Apple's service isn't available.</li>
+<li><strong>OpenStreetMap</strong> receives your rounded position, only when you tap "Use my current location".</li>
 <li><strong>Apple WeatherKit</strong> receives the city's location, to show its weather and sky.</li>
+<li><strong>Google News</strong> receives your city's name, to find a local story.</li>
+<li><strong>Apple</strong>, <strong>Deezer</strong> and <strong>The Movie Database</strong> provide song and movie charts. They receive only a country, and the titles of songs on the chart.</li>
+<li><strong>Apple</strong> and <strong>Google</strong> deliver notifications. They receive your phone's notification code and the notification's text, which can include your group's name.</li>
+<li><strong>Slack</strong>, where our private team works, gets a note with the group's name and the person's first name when a group starts or someone joins, and when something is reported or blocked by our safety check, with the reason and any note written in the report. It never includes your answers or photos.</li>
 <li><strong>Apple or Google</strong> takes the payment for a group pass, and <strong>RevenueCat</strong> confirms it to us. RevenueCat receives a random code for you and your group, not your name or your answers.</li>
 </ul>
 <h2>Vicini and Nearune</h2>
-<p>Nearune is our separate app for two people, and you never need it to use Vicini. If you start or join a group from your Nearune room, your name and city are added to the group when you tap. Nothing else from that room is shared. If you choose to start a Nearune room from Vicini, your name and city are filled in on your own phone.</p>
+<p>Nearune is our separate app for two people, and you never need it to use Vicini. If you start or join a group from your Nearune room, your name and city are added to the group when you tap. Nothing else from that room is shared. If you connect your Nearune with a code, your group sees your song for today and the city you're traveling in, and your shared photo only if you turn that on. Nothing about the other person in your room is shared. You can disconnect in either app. If you choose to start a Nearune room from Vicini, your name and city are filled in on your own phone.</p>
 <h2>Deleting your data</h2>
-<p>Tap "Leave group" in the app. Your name, city and answers are deleted from that group right away. When the last person leaves, the whole group is deleted. We keep the store's transaction number of a past purchase so it can't be used twice. You can also ask us by email to delete anything.</p>
+<p>Everything you shared in a group is deleted when you tap "Leave group", when the person who started the group removes you, or when the group itself is deleted, which happens when its last member leaves.</p>
+<p>Your name, city, answers, comments, link, guesses and game answers are deleted right away, along with the stored files of your photo, video and puzzle pictures. At the same moment we stop using your voice and ask ElevenLabs to delete it.</p>
+<p>We keep reports, and the date and store transaction number of a past purchase so it can't be used twice. You can also ask us by email to delete anything.</p>
 <h2>Reporting</h2>
 <p>"Report a concern" in the app opens an email to us. We read it only to look into what you reported.</p>
 <h2>Children</h2>

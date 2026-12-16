@@ -10345,7 +10345,7 @@ export function buildPrivacyPage() {
   return legalPageShell(
     "Privacy Policy",
     `<h1>Privacy Policy</h1>
-    <p class="updated">Last updated December 2, 2026</p>
+    <p class="updated">Last updated December 15, 2026</p>
     <p>Nearune is a small, private ritual for two people to share a daily question — built by one person for close-to-home use, now open for anyone to use. This page explains, plainly, what data we collect and what we do with it.</p>
 
     <h2>How access works</h2>
@@ -10383,7 +10383,7 @@ export function buildPrivacyPage() {
       <li><strong>Weather (Apple WeatherKit):</strong> your registered or travel city is used to look up local weather.</li>
       <li><strong>Local stories (Google News):</strong> your city name is used to find a light local news story.</li>
       <li><strong>Popular songs and movies (Deezer and Apple charts):</strong> only the country is used.</li>
-      <li><strong>Groups (Vicini, our sister app):</strong> if you start or join a Vicini group from your room, your name and city are added to that group when you tap. Nothing else from your room is shared, and people in the group can't see the room. See <a href="/vicini/privacy">Vicini's privacy policy</a>.</li>
+      <li><strong>Groups (Vicini, our sister app):</strong> if you start or join a Vicini group from your room, your name and city are added to that group when you tap. Nothing else from your room is shared, and people in the group can't see the room. If you connect your room to a Vicini group with a code, that group sees your song for today, your travel city and, only if you turn it on, your photo. Nothing about the other person in your room is shared, and you can disconnect at any time. See <a href="/vicini/privacy">Vicini's privacy policy</a>.</li>
       <li><strong>Song for today (Alba, our sister app at alba.nearune.ai):</strong> your city's approximate location (rounded to about 1 km) and its name, your language, your date and time zone, any public holiday there that day, whether you're traveling, who you share the room with (for example "their partner" or "a friend"), and the titles of your last few songs are sent to Alba's song engine to pick your daily song and write a line about why it fits your day. No names, answers or photos are sent. Alba uses Anthropic's API and Apple's music catalog to pick and check the song, and does not keep this information.</li>
       <li><strong>If you connect your own Alba app:</strong> Alba picks your song on your phone and sends Nearune only the song, its links and one short line about how your day feels, written for the other person in your room. Your health, sleep, stress, calendar and music details stay on your phone. Nearune keeps a code to connect (single-use, expires after 7 days) and a scrambled copy of the connection key, never the key itself. You can disconnect in your room or in Alba's Settings at any time.</li>
       <li><strong>Safety screening and place recognition (Anthropic, maker of Claude):</strong> photos and comments you share, and puzzle pictures with their questions and answers, are sent to Anthropic's API to be checked automatically for inappropriate content before they are saved. A puzzle picture with no location may also be sent to suggest where it was taken. Anthropic processes this to return a result; we don't use it for advertising.</li>

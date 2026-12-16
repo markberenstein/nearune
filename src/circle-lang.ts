@@ -41,6 +41,13 @@ export async function localizeSaid(lang: string, items: { mid: string; text: str
   return { trs: trs.map((x) => x || null), pending: trs.some((x) => x === null) };
 }
 
+/** Our own lines (never anyone's words or names) for one reader; the English stands in until a translation is ready. */
+export async function localizeOwn(lang: string, lines: string[]): Promise<{ lines: string[]; pending: boolean }> {
+  if (lang === "en" || !lines.length) return { lines, pending: false };
+  const t = await soon(uiTranslateBatch(lines, lang), 6000, [] as string[]);
+  return { lines: lines.map((x, i) => t[i] || x), pending: lines.some((_, i) => !t[i]) };
+}
+
 type Answer = { mid: string; name: string; text: string; at: string; tr?: string };
 type Q = { you: string; them: string; choices: string[] };
 

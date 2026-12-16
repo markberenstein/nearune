@@ -187,7 +187,8 @@ something here changes, update this file in the same commit.
   called from `src/circle.ts`. Local page `circle-local.ts`; photo, video, link, report and block `circle-media.ts` (files under
   `circle/<group>/` in storage, only sent to members, deleted when they leave); complete days and
   streak `circle-days.ts`; notifications, icon number and group Slack news `circle-notify.ts` (nudge at 6 PM each person's time,
-  stops after 5 unanswered; pushes go out as `ai.nearune.vicini`, Android channel `vicini`). Group joins never count toward the
+  stops after 5 unanswered; pushes go out as `ai.nearune.vicini`, Android channel `vicini`). Puzzle `circle-puzzle.ts` (anyone adds, everyone but the uploader guesses once a day).
+  Group joins never count toward the
   join goal. Tests: `bun test tests/circle-pass tests/circle-features`
   (simulated phones, outside services faked).
 - `/start` (`src/vicini-start.ts`): where Vicini's "Want something just for two?" lands. Name and city

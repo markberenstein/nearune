@@ -28,6 +28,7 @@ import { HttpErr, type Ctx } from "./circle-http";
 import { localAction } from "./circle-local";
 import { MEDIA_ACTIONS, deleteMemberFiles, forgetMember, isBlocked, mediaAction, shareView, type LinkShare, type Report, type Share } from "./circle-media";
 import { daysView, markDay } from "./circle-days";
+import { PUZZLE_ACTIONS, forgetPuzzle, puzzleAction, type Puzzle } from "./circle-puzzle";
 import { afterAnswer, groupNews, notifyAction, type Nudge, type PushSub } from "./circle-notify";
 
 export type GroupType = "friends" | "family" | "thruple";
@@ -66,6 +67,7 @@ export type Group = {
   billing?: Billing;
   game?: Game;  // Thruple game show (src/circle-game.ts)
   days?: string[];    // complete days (src/circle-days.ts)
+  puzzle?: Puzzle;    // src/circle-puzzle.ts
   reports?: Report[]; // never sent to phones
 };
 
@@ -345,7 +347,7 @@ function dropMember(g: Group, mid: string) {
 /** Out of the group, with everything they shared. */
 async function removeMember(g: Group, mid: string) {
   dropMember(g, mid);
-  await deleteMemberFiles(g.id, mid);
+  await deleteMemberFiles(g.id, mid, forgetPuzzle(g, mid));
 }
 
 // ---- demo groups for the store reviewers --------------------------------
@@ -446,8 +448,10 @@ async function body(req: Request): Promise<any> {
 
 // ---- requests ----------------------------------------------------------
 
-const ACTIONS = new RegExp("^(state|preview|join|answer|leave|remove|newlink|spin|paid|open|game|lang|local|push|" + MEDIA_ACTIONS + ")$");
-const FEATURES = new RegExp("^(" + MEDIA_ACTIONS + ")$");
+// Handled in their own files; the member's key is checked first.
+const FEATURE_ACTIONS = ["local", "push", MEDIA_ACTIONS, PUZZLE_ACTIONS].join("|");
+const FEATURES = new RegExp("^(" + FEATURE_ACTIONS + ")$");
+const ACTIONS = new RegExp("^(state|preview|join|answer|leave|remove|newlink|spin|paid|open|game|lang|" + FEATURE_ACTIONS + ")$");
 const PAGE_RE = /^\/(circle\/?|vicini\/?|c\/[a-z0-9]{10}(\/[jk]\/[a-z0-9]{16})?\/?)$/;
 
 export async function handleCircle(req: Request, url: URL): Promise<Response | null> {
@@ -569,14 +573,14 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       return json(await viewOf(req, url, g, await auth(req, g)));
     }
 
-    // Local page, notifications, photos, videos, links, report and block.
-    if (action === "local" || action === "push" || FEATURES.test(action)) {
+    // Local page, notifications, photos, videos, links, report, block, puzzle.
+    if (FEATURES.test(action)) {
       const me = await auth(req, g0);
       const c: Ctx = {
         id, action, req, url, g: g0, me, paused: isPaused(g0), origin: originOf(req, url),
         change: (fn) => mutate(id, async (g) => fn(g, await auth(req, g))),
       };
-      const out = (await localAction(c)) || (await notifyAction(c)) || (await mediaAction(c));
+      const out = (await localAction(c)) || (await notifyAction(c)) || (await mediaAction(c)) || (await puzzleAction(c));
       if (out instanceof Response) return out;
       if (!out) throw new HttpErr(405, "Not allowed");
       const g = (await loadGroup(id)) as Group;

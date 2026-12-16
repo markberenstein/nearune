@@ -36,8 +36,8 @@ export const photoName = (mid: string) => "photo-" + mid + ".jpg";
 export const videoName = (mid: string) => "video-" + mid;
 
 /** Everything this member shared, gone from storage. */
-export async function deleteMemberFiles(gid: string, mid: string): Promise<void> {
-  for (const n of [photoName(mid), videoName(mid)]) {
+export async function deleteMemberFiles(gid: string, mid: string, more: string[] = []): Promise<void> {
+  for (const n of [photoName(mid), videoName(mid), ...more]) {
     try { await dropFile(gid, n); } catch (e: any) { console.error("[circle-media] delete failed id=" + gid + " " + n + " " + (e && e.message)); }
   }
 }

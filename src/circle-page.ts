@@ -643,12 +643,11 @@ ${head}
       Array.prototype.forEach.call(wheel.children, function (d) { if (d.getAttribute("data-mid") === p.spin.mid) d.className = "disc on"; });
       var mine = p.spin.mid === s.me, who = esc(p.spin.name);
       msg.innerHTML = '<div class="q">' + (mine ? "It’s your turn this month" : who + " has this month") + '</div>' +
-        (p.spin.carried ? '<p class="muted">Carried over from last month, so no spin this time.</p>' : '') +
-        '<p class="muted">' + (p.canPay ? (mine ? "Open this group in the Vicini app on your phone to pay." : "Anyone can step in now from the Vicini app. " + who + " will have next month instead.")
-          : "If it isn’t paid by " + passDay(p.spin.backupAt) + ", anyone can pay and " + who + " has next month instead.") + '</p>';
+        '<p class="muted">' + (p.paying ? (p.paying.mid === s.me ? (p.paying.pending ? "Your payment is waiting for approval." : "You’re paying now in the app.") : esc(p.paying.name) + (p.paying.pending ? " has a payment waiting for approval." : " is paying now.")) : p.canPay ? (mine ? "Open this group in the Vicini app on your phone to pay." : "Anyone can step in now from the Vicini app. " + who + " stays in the spin.")
+          : "If it isn’t paid by " + passDay(p.spin.backupAt) + ", anyone can pay and " + who + " stays in the spin.") + '</p>';
     }
     // Turn the wheel only for a result that arrives while the page is open.
-    var fresh = seenSpin[id] === "none" && !p.spin.carried && p.among.length > 1;
+    var fresh = seenSpin[id] === "none" && p.among.length > 1;
     seenSpin[id] = p.spin.at;
     if (!fresh || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return done();
     msg.textContent = "Spinning…";

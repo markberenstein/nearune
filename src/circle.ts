@@ -19,8 +19,8 @@ import { buildPageHtml } from "./page";
 import { buildCirclePageHtml } from "./circle-page";
 import { circleLegalPage } from "./circle-legal";
 import {
-  applyPayment, backupOpensAt, billingOn, canPay, confirmedPasses, coveredUntil, currentSpin, customerId, eligible, freeUntil, isDueGroup,
-  isPaused, parseCustomer, spin, PASS_PRODUCT, type Billing,
+  activeHold, applyPayment, backupOpensAt, billingOn, canPay, confirmedPasses, coveredUntil, currentSpin, customerId, dropHold, eligible, forgetCount,
+  freeUntil, holdPending, isDueGroup, isPaused, lastPayment, parseCustomer, refundPayment, spin, startCount, takeHold, PASS_PRODUCT, type Billing,
 } from "./circle-billing";
 import { cleanLang, localize, localizeSaid } from "./circle-lang";
 import { PER_ROUND, curtainOpen, ensureRound, gameView, nextRound, play, validPicks, type Game } from "./circle-game";
@@ -285,14 +285,16 @@ function passView(g: Group, me: Member) {
   if (!billingOn(g)) return null;
   const paused = isPaused(g);
   const s = paused ? currentSpin(g) : null;
-  const owes = g.billing?.owes && g.members[g.billing.owes] ? g.billing.owes : null;
-  const last = g.billing?.payments[g.billing.payments.length - 1];
+  const h = paused ? activeHold(g) : null;
+  const last = lastPayment(g);
   return {
     paused, until: new Date(coveredUntil(g)).toISOString(), trial: !g.billing?.paidUntil,
     product: PASS_PRODUCT, customer: customerId(g.id, me.id),
-    among: s ? s.among.filter((m) => g.members[m]) : owes ? [owes] : eligible(g),
-    spin: s ? { mid: s.mid, name: g.members[s.mid].name, at: s.at, carried: s.carried, backupAt: new Date(backupOpensAt(s, g.id)).toISOString() } : null,
+    among: s ? s.among.filter((m) => g.members[m]) : eligible(g),
+    spin: s ? { mid: s.mid, name: g.members[s.mid].name, at: s.at, backupAt: new Date(backupOpensAt(s, g.id)).toISOString() } : null,
     canPay: canPay(g, me.id),
+    // Someone has the payment screen open, or a payment is waiting for approval.
+    paying: h ? { mid: h.mid, name: g.members[h.mid].name, pending: !!h.pending } : null,
     demo: isDueGroup(g.id),
     lastPaid: last ? { name: last.name, at: last.at } : null,
   };
@@ -303,17 +305,47 @@ function passView(g: Group, me: Member) {
 // all groups, not only inside one.
 const LEDGER = "circle/pass-ledger.json";
 let ledgerChain: Promise<unknown> = Promise.resolve();
-function claim(txn: string, gid: string): Promise<boolean> {
+/** One at a time. The file is saved when fn returns true as its second value. */
+function ledger<T>(fn: (all: Record<string, string>) => [T, boolean]): Promise<T> {
   const next = ledgerChain.catch(() => {}).then(async () => {
     const raw = await readSideFile(LEDGER);
     const all: Record<string, string> = raw ? JSON.parse(raw) : {};
-    if (all[txn]) return all[txn] === gid;
-    all[txn] = gid;
-    await writeSideFile(LEDGER, JSON.stringify(all));
-    return true;
+    const [out, save] = fn(all);
+    if (save) await writeSideFile(LEDGER, JSON.stringify(all));
+    return out;
   });
   ledgerChain = next;
   return next;
+}
+const claim = (txn: string, gid: string) => ledger<boolean>((all) => {
+  if (all[txn]) return [all[txn] === gid, false];
+  all[txn] = gid;
+  return [true, true];
+});
+
+/** The store gave a payment back. Found by the store's own number: RevenueCat may have moved it to another customer since. */
+async function refundPass(ev: any): Promise<void> {
+  const txns = [ev.transaction_id, ev.original_transaction_id].filter(Boolean).map(String);
+  const home = await ledger<string | null>((all) => [txns.map((t) => all[t]).find(Boolean) || null, false]);
+  const ours = home || String(ev.product_id || "").split(":")[0] === PASS_PRODUCT;
+  if (!ours) return;
+  const bought = Number(ev.purchased_at_ms) || 0;
+  const people = [ev.app_user_id, ev.original_app_user_id, ...(Array.isArray(ev.aliases) ? ev.aliases : [])].map(parseCustomer).filter((x) => !!x);
+  for (const gid of new Set(home ? [home] : people.map((x) => x!.gid))) {
+    const g = await loadGroup(gid);
+    if (!g || g.deleted) continue;
+    const byNumber = (p: { txn: string }) => txns.includes(p.txn);
+    // The same purchase under another number: same buyer, same second.
+    const byTime = (p: { mid: string; boughtAt?: string }) => !home && !!bought && !!p.boughtAt && Math.abs(Date.parse(p.boughtAt) - bought) < 1000 && people.some((x) => x!.gid === gid && x!.mid === p.mid);
+    const known = (g.billing?.payments || []).some((p) => byNumber(p) || byTime(p));
+    if (!known) continue;
+    const done = await mutate(gid, (g) => refundPayment(g, (p) => byNumber(p) || byTime(p)));
+    console.log("[circle] pass refunded id=" + gid + (done ? " until=" + (g.billing?.paidUntil || "free month") : " (already taken off)"));
+    return;
+  }
+  // Refunded before it was ever counted: make sure it never is.
+  await ledger<null>((all) => { let save = false; for (const t of txns) if (!all[t]) { all[t] = "refunded"; save = true; } return [null, save]; });
+  console.log("[circle] a refund matched no counted payment");
 }
 
 /** Asks RevenueCat what this member bought for this group and adds anything new. */
@@ -385,6 +417,7 @@ function dropMember(g: Group, mid: string) {
   g.order = g.order.filter((x) => x !== mid);
   for (const day of Object.keys(g.answers)) delete g.answers[day][mid];
   for (const p of g.billing?.payments || []) if (p.mid === mid) p.name = "a past member";
+  forgetCount(g, mid);
   // Their game picks and points go too; whoever is left starts a fresh show.
   if (g.game) g.game = { open: g.game.open, totals: {}, starred: [], deck: g.game.deck };
   forgetMember(g, mid);
@@ -471,6 +504,7 @@ export async function addMember(gid: string, b: { name: string; location: string
     const mid = randId(8);
     g.members[mid] = { id: mid, name: clean(b.name, 40), location: place.location, tz: place.tz, keyHash: "", joinedAt: new Date().toISOString(), lang: cleanLang(b.lang) || undefined };
     settleTurn(g, dayOf(g));
+    startCount(g, mid);
     g.order.push(mid);
     groupNews(g, "joined", b.name);
     return mid;
@@ -509,7 +543,7 @@ async function body(req: Request): Promise<any> {
 // Handled in their own files; the member's key is checked first.
 const FEATURE_ACTIONS = ["local", "push", MEDIA_ACTIONS, PUZZLE_ACTIONS, NHIE_ACTIONS, VOICE_ACTIONS, COMMENT_ACTIONS, CONNECT_ACTIONS].join("|");
 const FEATURES = new RegExp("^(" + FEATURE_ACTIONS + ")$");
-const ACTIONS = new RegExp("^(state|preview|join|answer|leave|remove|newlink|spin|paid|open|game|lang|" + FEATURE_ACTIONS + ")$");
+const ACTIONS = new RegExp("^(state|preview|join|answer|leave|remove|newlink|spin|hold|paid|open|game|lang|" + FEATURE_ACTIONS + ")$");
 const PAGE_RE = /^\/(circle\/?|vicini\/?|c\/[a-z0-9]{10}(\/[jk]\/[a-z0-9]{16})?\/?)$/;
 
 export async function handleCircle(req: Request, url: URL): Promise<Response | null> {
@@ -576,7 +610,8 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       const ev = (await body(req)).event || {};
       const who = parseCustomer(ev.app_user_id);
       if (who && ev.type === "NON_RENEWING_PURCHASE") await syncPasses(who.gid, who.mid);
-      else if (who && ev.type === "CANCELLATION") console.log("[circle] pass refunded id=" + who.gid);
+      // For a one-time purchase RevenueCat says "cancellation" when it was refunded.
+      else if (ev.type === "CANCELLATION" && ev.cancel_reason !== "UNSUBSCRIBE") await refundPass(ev);
       return json({ ok: true });
     }
 
@@ -623,6 +658,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
         const mid = randId(8);
         g.members[mid] = { id: mid, name: memberName, location: place.location, tz: place.tz, keyHash, joinedAt: new Date().toISOString(), lang: cleanLang(b.lang) || undefined };
         settleTurn(g, dayOf(g));
+        startCount(g, mid);
         g.order.push(mid);
         groupNews(g, "joined", memberName);
         return { mid, count: g.order.length, max: g.maxPeople, name: g.name };
@@ -723,9 +759,32 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
         if (!isPaused(g)) return null;
         return spin(g);
       });
-      if (out) console.log("[circle] spin id=" + id + (out.carried ? " carried" : ""));
+      if (out) console.log("[circle] spin id=" + id);
       const g = (await loadGroup(id)) as Group;
       return json(await viewOf(req, url, g, await auth(req, g)));
+    }
+
+    // Before the store opens: one person at a time, so a month is never paid
+    // twice. {off} gives it back, {pending} keeps it while a payment waits for
+    // approval.
+    if (action === "hold" && req.method === "POST") {
+      const b = await body(req), me = await auth(req, g0);
+      if (b.off !== true && b.pending !== true) {
+        // Money already taken but not counted yet is counted now, instead of
+        // selling the month again: mine, and whoever had the screen before me.
+        try { for (const mid of new Set([me.id, g0.billing?.hold?.mid || me.id])) await syncPasses(id, mid); } catch (e: any) {
+          console.log("[circle] hold check failed id=" + id + " " + (e && e.message));
+          throw new HttpErr(503, "Couldn't reach the store just now. Nothing was charged. Try again in a minute.");
+        }
+      }
+      const held = await mutate(id, async (g) => {
+        const me = await auth(req, g);
+        if (b.off === true) { dropHold(g, me.id); return false; }
+        if (b.pending === true) { holdPending(g, me.id); return false; }
+        return takeHold(g, me.id);
+      });
+      const g = (await loadGroup(id)) as Group;
+      return json({ ...(await viewOf(req, url, g, await auth(req, g))), held });
     }
 
     // The app calls this after a purchase; nothing is taken on its word.

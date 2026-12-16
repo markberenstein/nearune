@@ -90,7 +90,7 @@ const terms = () => shell("Terms of Service", `<h1>Vicini Terms of Service</h1>
 <h2>Acceptable use</h2>
 <p>There is no tolerance for abusive or objectionable content. Don't post anything unlawful, harassing, threatening, hateful or sexually exploitative, or anything that isn't yours to share. We review reports and can remove content, people or whole groups that break these terms.</p>
 <h2>The group pass</h2>
-<p>Each group is free for 30 days. After that, a group pass keeps the group going for one month. It's bought by one member through the App Store or Google Play at the price shown there, covers the whole group and doesn't renew by itself. The sky spin is a way for a group to take turns. Nobody is charged by it, and nobody has to buy. If nobody does, the group is paused. Refunds are handled by Apple or Google under their own rules.</p>
+<p>Each group is free for 30 days. After that, a group pass keeps the group going for one month. It's bought by one member through the App Store or Google Play at the price shown there, covers the whole group and doesn't renew by itself. The sky spin is a way for a group to take turns. Nobody is charged by it, and nobody has to buy. If nobody does, the group is paused. Refunds are handled by Apple or Google under their own rules. If the month that was refunded is still running, the group is paused until someone pays.</p>
 <h2>Your content</h2>
 <p>Your answers stay yours. You're responsible for what you post.</p>
 <h2>No warranty</h2>

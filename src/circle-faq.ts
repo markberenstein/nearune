@@ -23,10 +23,10 @@ export const FAQ: { title: string; items: { id: string; q: string; a: string }[]
     { id: 'language', q: "How do I change my language?", a: "In the app, tap “Language” at the bottom of Vicini’s first screen. Each person in a group reads it in their own language. To see what someone actually wrote, tap “Show original” under it." },
     { id: 'web', q: "What’s only in the app?", a: "Sharing photos, videos and links, writing comments, recording your voice, getting notifications, blocking someone and paying for the group. On the web you can answer, play and see everyone’s world." },
     { id: 'cost', q: "What does it cost?", a: "Each group is free for 30 days. After that it’s $4.99 a month in the US for the whole group, paid by one member. Prices vary by country. Nothing renews by itself." },
-    { id: 'pays', q: "Who pays?", a: "The sky spin picks one member each month. Whoever pays sits out until everyone has had a turn. If it isn’t paid within 3 days, anyone in the group can pay, and the person who was picked has the next month instead." },
+    { id: 'pays', q: "Who pays?", a: "The sky spin picks at random from whoever has paid the fewest months, so everyone has a turn before anyone pays again. If it isn’t paid within 3 days, anyone in the group can pay. The month counts for whoever paid, and the person who was picked stays in the spin." },
     { id: 'paused', q: "What happens if nobody pays?", a: "The group is paused. Your last question, its answers and everyone’s cards stay visible. New questions start again when someone pays." },
     { id: 'paid', q: "I paid and the group is still paused", a: "Open the group and tap “Already paid? Check again”. If that doesn’t help, email support@nearune.ai." },
-    { id: 'refund', q: "How do I get a refund?", a: "Refunds are handled by the store where you paid. Ask there, in your purchase history." },
+    { id: 'refund', q: "How do I get a refund?", a: "Refunds are handled by the store where you paid. Ask there, in your purchase history. If the month that was refunded is still running, the group is paused until someone pays." },
   ] },
   { title: "Safety and privacy", items: [
     { id: 'report', q: "How do I report or block someone?", a: "In the app, tap ⋯ next to anything they shared, or on their card. You can also tap “Report a concern” at the bottom of the group. The person who started the group can remove anyone." },

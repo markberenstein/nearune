@@ -247,7 +247,7 @@ ${head}
       var v = inp.value.trim();
       if (v.length < 3) return;
       timer = setTimeout(function () {
-        api("GET", "/api/geo?location=" + encodeURIComponent(v)).then(function (r) {
+        api("GET", "/circle/api/places?q=" + encodeURIComponent(v)).then(function (r) {
           if (!r.ok || inp.value.trim() !== v) return;
           var ps = (r.data.places || []).map(function (p) { return p.label; });
           if (ps.length === 1 && ps[0] === v) return;

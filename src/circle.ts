@@ -35,6 +35,7 @@ import { COMMENT_ACTIONS, commentAction, commentsView, forgetComments, trimComme
 import { PUZZLE_ACTIONS, ensureLoader, forgetPuzzle, puzzleAction, type Puzzle } from "./circle-puzzle";
 import { circleCard, circleIcon, linkPreview } from "./circle-card";
 import { CONNECT_ACTIONS, connectAction, connectView, connectedCard, dropConnection, type Connected } from "./circle-connect";
+import { circlePlaces } from "./circle-places";
 import { demoTick } from "./circle-demo";
 import { afterAnswer, groupNews, notifyAction, type Nudge, type PushSub } from "./circle-notify";
 
@@ -582,6 +583,9 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
   }
 
   try {
+    // Cities matching what's typed so far, for Start a group and the join screen.
+    if (p === "/circle/api/places" && req.method === "GET") return json(await circlePlaces(url.searchParams.get("q") || ""), 200, cookieHeaders);
+
     // Create a group: POST /circle/api/create
     if (p === "/circle/api/create" && req.method === "POST") {
       const b = await body(req);

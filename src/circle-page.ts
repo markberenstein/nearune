@@ -599,7 +599,7 @@ ${head}
   }
 
   function legalLinks(id) {
-    return '<p class="muted" style="margin-top:24px">' + (id ? '<a style="color:inherit" href="mailto:support@nearune.ai?subject=' + encodeURIComponent("Vicini: report a concern (group " + id + ")") + '">Report a concern</a> · <a style="color:inherit" href="https://weatherkit.apple.com/legal-attribution.html">Weather: Apple Weather</a> · ' : '') +
+    return '<p style="margin:24px 0 0"><a class="btn ghost" href="/vicini/faq">How Vicini works (FAQ)</a></p><p class="muted" style="margin-top:14px">' + (id ? '<a style="color:inherit" href="mailto:support@nearune.ai?subject=' + encodeURIComponent("Vicini: report a concern (group " + id + ")") + '">Report a concern</a> · <a style="color:inherit" href="https://weatherkit.apple.com/legal-attribution.html">Weather: Apple Weather</a> · ' : '') +
       '<a style="color:inherit" href="/vicini/support">Support</a> · <a style="color:inherit" href="/vicini/privacy">Privacy</a> · <a style="color:inherit" href="/vicini/terms">Terms</a></p>';
   }
 
@@ -664,7 +664,7 @@ ${head}
     setTimeout(done, 4300);
   }
 
-  // ---- "The Third Degree", the surprise game in Thruple groups (rules in src/circle-game.ts) ----
+  // ---- Friend Group Trivia (FGT), the surprise game in Thruple groups (rules in src/circle-game.ts) ----
   var gameUi = {};
   function gameBlock(s) { return s.game && !(s.pass && s.pass.paused) ? '<div class="card" id="gameCard" style="margin-top:16px"></div>' : ""; }
   function wireGame(id, s) {
@@ -687,7 +687,7 @@ ${head}
     }
     var ui = gameUi[id]; if (!ui || ui.n !== g.round) ui = gameUi[id] = { n: g.round, picks: [], step: seen("Reveal") === String(g.round) ? 5 : 0 };
     var isStar = g.star === s.me, star = esc(nameOf(g.star));
-    var head = '<h2 style="margin-top:0">The Third Degree</h2><p class="muted">Round ' + g.part + ' of 3 · ' + (isStar ? "You’re in the spotlight" : star + " is in the spotlight") + '</p>';
+    var head = '<h2 style="margin-top:0">Friend Group Trivia</h2><p class="muted">Round ' + g.part + ' of 3 · ' + (isStar ? "You’re in the spotlight" : star + " is in the spotlight") + ' · <a style="color:inherit" href="/vicini/faq#fgt">How to play</a></p>';
     function send(b, btn) {
       if (btn) btn.disabled = true;
       api("POST", "/circle/api/g/" + id + "/game", b, id).then(function (r) {

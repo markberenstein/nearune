@@ -1,4 +1,4 @@
-// "The Third Degree": the surprise game show in Thruple groups (Mark, Dec 15).
+// Friend Group Trivia (FGT): the surprise game in Thruple groups (Mark, Dec 15).
 //
 // A closed curtain until all three have answered the same day's question once.
 // Then, each round, one of the three is in the spotlight and answers 5 questions

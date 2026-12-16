@@ -57,7 +57,7 @@ const SYSTEM =
   "- Short labels and buttons are commands or labels: \"Change\" is the verb on a button (Portuguese \"Alterar\", Spanish \"Cambiar\"), " +
   "\"Join\" is the verb, \"Not now\" is a polite dismissal.\n" +
   "- A line that is only \"You\" is a label naming the reader (it sits above their own clock): use the plain subject pronoun in the same form of address (Portuguese \"Você\", Spanish \"Tú\", French \"Vous\"), never a reflexive form like \"Si\".\n" +
-  "- Some lines are from Vicini, the group version, where 3 to 6 people share a \"group\" (friends, family, or a thruple: three partners). \"The Third Degree\" is the playful name of its game show: give it a fun local name for being questioned.\n" +
+  "- Some lines are from Vicini, the group version, where 3 to 6 people share a \"group\" (friends, family, or a thruple: three partners). \"Friend Group Trivia\" (FGT) is the name of its game, trivia about the members themselves: give it a natural, playful local name, and keep \"FGT\" as it is.\n" +
   "- Keep \"Nearune\", \"Vicini\" and emoji unchanged. Keep the line's ending punctuation style. Use gender-neutral wording where the language allows.\n" +
   "- Address the reader the same way in every line (the form named with the target language, or else the one form apps in that language usually use). Never mix formal and informal 'you'.\n" +
   "Reply with ONLY a JSON array of strings, the same length and order as the input array.";

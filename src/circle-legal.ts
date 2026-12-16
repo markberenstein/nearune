@@ -1,6 +1,7 @@
-// Vicini's support, privacy and terms pages: nearune.ai/vicini/support,
+// Vicini's FAQ, support, privacy and terms pages: nearune.ai/vicini/faq, /vicini/support,
 // /vicini/privacy and /vicini/terms. The app and both store listings link here.
 import { legalPageShell } from "./page";
+import { FAQ } from "./circle-faq";
 
 const MAIL = '<a href="mailto:support@nearune.ai?subject=Vicini">support@nearune.ai</a>';
 
@@ -9,28 +10,23 @@ function shell(title: string, body: string): string {
   return legalPageShell(title, body)
     .replace("— Nearune</title>", "— Vicini by Nearune</title>")
     .replace(/<a class="back"[\s\S]*?<\/a>/, "")
-    .replace(/<p class="foot-nav">[\s\S]*?<\/p>/, '<p class="foot-nav"><a href="/vicini/support">Support</a> &nbsp;·&nbsp; <a href="/vicini/privacy">Privacy</a> &nbsp;·&nbsp; <a href="/vicini/terms">Terms</a></p>');
+    .replace(/<p class="foot-nav">[\s\S]*?<\/p>/, '<p class="foot-nav"><a href="/vicini/faq">FAQ</a> &nbsp;·&nbsp; <a href="/vicini/support">Support</a> &nbsp;·&nbsp; <a href="/vicini/privacy">Privacy</a> &nbsp;·&nbsp; <a href="/vicini/terms">Terms</a></p>');
 }
+
+// Each answer opens on a tap; a link like /vicini/faq#fgt opens that part.
+const guide = () => '<style>details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;font-weight:700;line-height:1.5}details p{margin:8px 0 0}</style>' +
+  FAQ.map((part) => "<h2>" + part.title + "</h2>" + part.items.map((x) => '<details id="' + x.id + '"><summary>' + x.q + "</summary><p>" + x.a.replace("support@nearune.ai", MAIL) + "</p></details>").join("")).join("") +
+  '<script>(function(){function go(){var h=location.hash.slice(1),d=h&&document.getElementById(h);if(!d)return;Array.prototype.forEach.call(document.querySelectorAll("details"),function(x){if(x.id.indexOf(h)===0)x.open=true;});d.scrollIntoView();}go();window.addEventListener("hashchange",go);})();</script>';
+const faq = () => shell("FAQ", `<h1>How Vicini works</h1>
+<p class="updated">Tap a question to see the answer. Still stuck? Email ${MAIL}.</p>
+${guide()}
+<p><a href="/vicini">Open Vicini</a></p>`);
 
 const support = () => shell("Support", `<h1>Vicini Support</h1>
 <p class="updated">Vicini by Nearune: one question a day for your whole group.</p>
 <h2>Contact us</h2>
 <p>Email ${MAIL}. Please include your group's name and whether you use iPhone or Android. We reply within a couple of days.</p>
-<h2>Common questions</h2>
-<ul>
-<li><strong>How do I join a group?</strong> Open the invite link you were sent, or copy it and paste it under "Got an invite?" on Vicini's first screen.</li>
-<li><strong>How many people can be in a group?</strong> Friends and Family groups hold up to 6 people. A Thruple holds 3.</li>
-<li><strong>Why can't I see the answers?</strong> You see everyone's answers once you've answered today's question yourself.</li>
-<li><strong>What's behind the curtain in a Thruple?</strong> A game about the three of you. It opens once all three of you have answered the same day's question. One person answers five questions about themselves and the other two guess. There are no prizes and nothing to buy.</li>
-<li><strong>How do I change my language?</strong> Tap "Language" at the bottom of Vicini's first screen. Each person in a group sees it in their own language. To see what someone actually wrote, tap "Show original" under their answer.</li>
-<li><strong>What does it cost?</strong> Each group is free for 30 days. After that it's $4.99 a month in the US for the whole group (prices vary by country), paid by one member. Nothing renews by itself.</li>
-<li><strong>Who pays?</strong> The sky spin picks one member each month. Whoever pays sits out until everyone has had a turn. If it isn't paid within 3 days, anyone in the group can pay, and the person picked has the next month instead.</li>
-<li><strong>What happens if nobody pays?</strong> The group is paused. Your last question, its answers and everyone's cards stay visible, and new questions start again when someone pays.</li>
-<li><strong>I paid and the group is still paused.</strong> Open the group and tap "Already paid? Check again". If that doesn't help, email us.</li>
-<li><strong>Refunds.</strong> Purchases are handled by Apple or Google. Ask at reportaproblem.apple.com or in Google Play's order history.</li>
-<li><strong>Report or block someone.</strong> In the group, tap "Report a concern" and tell us what happened. The person who started the group can remove anyone, and you can leave at any time.</li>
-<li><strong>Delete my data.</strong> Tap "Leave group". Everything you shared in that group is deleted. <a href="/vicini/privacy">What that covers</a>.</li>
-</ul>`);
+${guide()}`);
 
 const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
 <p class="updated">Last updated December 15, 2026</p>
@@ -105,6 +101,6 @@ const terms = () => shell("Terms of Service", `<h1>Vicini Terms of Service</h1>
 <p>${MAIL}</p>`);
 
 export function circleLegalPage(path: string): string | null {
-  const m = path.match(/^\/vicini\/(support|privacy|terms)\/?$/);
-  return !m ? null : m[1] === "support" ? support() : m[1] === "privacy" ? privacy() : terms();
+  const m = path.match(/^\/vicini\/(faq|support|privacy|terms)\/?$/);
+  return !m ? null : m[1] === "faq" ? faq() : m[1] === "support" ? support() : m[1] === "privacy" ? privacy() : terms();
 }

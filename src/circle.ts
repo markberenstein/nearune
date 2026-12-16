@@ -22,6 +22,7 @@ import {
   applyPayment, backupOpensAt, billingOn, canPay, confirmedPasses, coveredUntil, currentSpin, customerId, eligible, isDueGroup,
   isPaused, parseCustomer, spin, PASS_PRODUCT, type Billing,
 } from "./circle-billing";
+import { cleanLang, localize } from "./circle-lang";
 import { PER_ROUND, curtainOpen, ensureRound, gameView, nextRound, play, validPicks, type Game } from "./circle-game";
 
 export type GroupType = "friends" | "family" | "thruple";
@@ -32,6 +33,7 @@ type Member = {
   location: string;
   tz: string | null;
   keyHash: string;
+  lang?: string;                        // what they read the group in ("es"); missing = English
   moreKeys?: string[];                  // other devices this member opened the group on
   open?: { code: string; at: string };  // lets a Nearune room open the group as this member
   joinedAt: string;
@@ -289,18 +291,21 @@ async function viewOf(req: Request, url: URL, g: Group, me: Member) {
     return { id: m.id, name: m.name, location: m.location, tz: m.tz, joinedAt: m.joinedAt, answered: !!today[mid], isCreator: mid === g.createdBy, weather: weathers[i] };
   });
   const full = g.order.length >= g.maxPeople;
+  const lang = me.lang || "en", game = gameView(g, me.id), question = questionFor(g, key);
+  // Everyone's answers only once you've answered yourself.
+  const shown = iAnswered ? g.order.filter((mid) => today[mid]).map((mid) => ({ mid, name: g.members[mid].name, text: today[mid].text, at: today[mid].at })) : null;
+  const loc = await localize(lang, question, shown, (mid) => g.members[mid]?.lang || "en", me.id, game && game.open ? game.questions : null);
   return {
     id: g.id, name: g.name, groupType: g.groupType, max: g.maxPeople, count: g.order.length,
     me: me.id, isCreator: me.id === g.createdBy,
     invite: full ? null : inviteUrl(req, url, g),
-    dayKey: key, question: questionFor(g, key),
+    dayKey: key, lang, question: loc.question, questionEn: question, pending: loc.pending,
     members,
     pass: passView(g, me),
-    game: gameView(g, me.id),
+    game: game && game.open && loc.game ? { ...game, questions: loc.game } : game,
     answeredCount: Object.keys(today).filter((mid) => g.members[mid]).length,
     myAnswer: iAnswered ? today[me.id].text : null,
-    // Everyone's answers only once you've answered yourself.
-    answers: iAnswered ? g.order.filter((mid) => today[mid]).map((mid) => ({ mid, name: g.members[mid].name, text: today[mid].text, at: today[mid].at })) : null,
+    answers: loc.answers,
   };
 }
 
@@ -352,7 +357,7 @@ async function freshen(id: string): Promise<void> {
 
 const OPEN_DAYS = 7;
 
-export async function startGroup(b: { groupType: GroupType; groupName: string; name: string; location: string }): Promise<{ gid: string; mid: string }> {
+export async function startGroup(b: { groupType: GroupType; groupName: string; name: string; location: string; lang?: string }): Promise<{ gid: string; mid: string }> {
   const place = await checkPlace(clean(b.location, 80));
   const mid = randId(8), now = new Date().toISOString();
   const g: Group = {
@@ -360,7 +365,7 @@ export async function startGroup(b: { groupType: GroupType; groupName: string; n
     createdAt: now, createdBy: mid, tz: place.tz,
     invite: { token: randId(16), at: now },
     // No key yet: it's made when they open the group from their room.
-    members: { [mid]: { id: mid, name: clean(b.name, 40), location: place.location, tz: place.tz, keyHash: "", joinedAt: now } },
+    members: { [mid]: { id: mid, name: clean(b.name, 40), location: place.location, tz: place.tz, keyHash: "", joinedAt: now, lang: cleanLang(b.lang) || undefined } },
     order: [mid], answers: {},
   };
   await createGroup(g);
@@ -368,12 +373,12 @@ export async function startGroup(b: { groupType: GroupType; groupName: string; n
   return { gid: g.id, mid };
 }
 
-export async function addMember(gid: string, b: { name: string; location: string }): Promise<string | null> {
+export async function addMember(gid: string, b: { name: string; location: string; lang?: string }): Promise<string | null> {
   const place = await checkPlace(clean(b.location, 80));
   return mutate(gid, (g) => {
     if (g.order.length >= g.maxPeople) return null;
     const mid = randId(8);
-    g.members[mid] = { id: mid, name: clean(b.name, 40), location: place.location, tz: place.tz, keyHash: "", joinedAt: new Date().toISOString() };
+    g.members[mid] = { id: mid, name: clean(b.name, 40), location: place.location, tz: place.tz, keyHash: "", joinedAt: new Date().toISOString(), lang: cleanLang(b.lang) || undefined };
     g.order.push(mid);
     return mid;
   });
@@ -448,7 +453,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
         id: randId(10), kind: "group", name, groupType, maxPeople: MAX_BY_TYPE[groupType],
         createdAt: now, createdBy: mid, tz: place.tz,
         invite: { token: randId(16), at: now },
-        members: { [mid]: { id: mid, name: memberName, location: place.location, tz: place.tz, keyHash: await sha(secret), joinedAt: now } },
+        members: { [mid]: { id: mid, name: memberName, location: place.location, tz: place.tz, keyHash: await sha(secret), joinedAt: now, lang: cleanLang(b.lang) || undefined } },
         order: [mid], answers: {},
       };
       await createGroup(g);
@@ -469,7 +474,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
     }
 
     // Everything else: /circle/api/g/<id>/<action>
-    const m = p.match(/^\/circle\/api\/g\/([a-z0-9]{10})\/(state|preview|join|answer|leave|remove|newlink|spin|paid|open|game)$/);
+    const m = p.match(/^\/circle\/api\/g\/([a-z0-9]{10})\/(state|preview|join|answer|leave|remove|newlink|spin|paid|open|game|lang)$/);
     if (!m) throw new HttpErr(404, "Not found");
     const [, id, action] = m;
 
@@ -490,7 +495,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
         const m = code.length === 16 ? Object.values(g.members).find((x) => x.open?.code === code && Date.now() - Date.parse(x.open.at) < OPEN_DAYS * 86400000) : undefined;
         if (!m) throw new HttpErr(410, "This link has expired. Open the group from your Nearune room again.", { expired: true });
         m.moreKeys = [...(m.moreKeys || []), hash].slice(-6);
-        return { mid: m.id, name: g.name, groupType: g.groupType };
+        return { mid: m.id, name: g.name, groupType: g.groupType, lang: m.lang || null };
       });
       return json({ id, secret, ...out }, 200, cookieHeaders);
     }
@@ -509,7 +514,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
         if (demo.length && g.order.length >= g.maxPeople) dropMember(g, g.order.filter((x) => !demo.includes(x))[0]);
         if (g.order.length >= g.maxPeople) throw new HttpErr(409, "This group is full (" + g.maxPeople + " of " + g.maxPeople + ").", { full: true });
         const mid = randId(8);
-        g.members[mid] = { id: mid, name: memberName, location: place.location, tz: place.tz, keyHash, joinedAt: new Date().toISOString() };
+        g.members[mid] = { id: mid, name: memberName, location: place.location, tz: place.tz, keyHash, joinedAt: new Date().toISOString(), lang: cleanLang(b.lang) || undefined };
         g.order.push(mid);
         return { mid, count: g.order.length, max: g.maxPeople, name: g.name };
       });
@@ -547,6 +552,14 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       const v = await viewOf(req, url, g, me);
       console.log("[circle] answered id=" + id + " " + v.answeredCount + "/" + v.count);
       return json(v);
+    }
+
+    if (action === "lang" && req.method === "POST") {
+      const lang = cleanLang((await body(req)).lang);
+      if (!lang) throw new HttpErr(400, "We don't have that language yet.");
+      await mutate(id, async (g) => { (await auth(req, g)).lang = lang; });
+      const g = (await loadGroup(id)) as Group;
+      return json(await viewOf(req, url, g, await auth(req, g)));
     }
 
     // The Thruple game show: send your five picks, or deal the next round.

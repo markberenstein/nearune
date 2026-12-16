@@ -42,7 +42,7 @@ const LANG_NAMES: Record<string, string> = {
   ja: "Japanese", ko: "Korean", ru: "Russian", tr: "Turkish", nl: "Dutch", pl: "Polish", uk: "Ukrainian",
   vi: "Vietnamese", th: "Thai", id: "Indonesian", tl: "Filipino (Tagalog)", fa: "Persian (Farsi)", he: "Hebrew",
   bn: "Bengali", ur: "Urdu", ta: "Tamil", te: "Telugu", mr: "Marathi", gu: "Gujarati", pa: "Punjabi",
-  sv: "Swedish", no: "Norwegian", da: "Danish", fi: "Finnish", el: "Greek", ro: "Romanian", hu: "Hungarian", cs: "Czech",
+  sv: "Swedish", no: "Norwegian", da: "Danish", fi: "Finnish", el: "Greek", sw: "Swahili", ro: "Romanian", hu: "Hungarian", cs: "Czech",
 };
 
 const SYSTEM =
@@ -57,7 +57,8 @@ const SYSTEM =
   "- Short labels and buttons are commands or labels: \"Change\" is the verb on a button (Portuguese \"Alterar\", Spanish \"Cambiar\"), " +
   "\"Join\" is the verb, \"Not now\" is a polite dismissal.\n" +
   "- A line that is only \"You\" is a label naming the reader (it sits above their own clock): use the plain subject pronoun in the same form of address (Portuguese \"Você\", Spanish \"Tú\", French \"Vous\"), never a reflexive form like \"Si\".\n" +
-  "- Keep \"Nearune\" and emoji unchanged. Keep the line's ending punctuation style. Use gender-neutral wording where the language allows.\n" +
+  "- Some lines are from Vicini, the group version, where 3 to 6 people share a \"group\" (friends, family, or a thruple: three partners). \"The Third Degree\" is the playful name of its game show: give it a fun local name for being questioned.\n" +
+  "- Keep \"Nearune\", \"Vicini\" and emoji unchanged. Keep the line's ending punctuation style. Use gender-neutral wording where the language allows.\n" +
   "- Address the reader the same way in every line (the form named with the target language, or else the one form apps in that language usually use). Never mix formal and informal 'you'.\n" +
   "Reply with ONLY a JSON array of strings, the same length and order as the input array.";
 

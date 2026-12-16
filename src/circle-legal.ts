@@ -22,6 +22,7 @@ const support = () => shell("Support", `<h1>Vicini Support</h1>
 <li><strong>How many people can be in a group?</strong> Friends and Family groups hold up to 6 people. A Thruple holds 3.</li>
 <li><strong>Why can't I see the answers?</strong> You see everyone's answers once you've answered today's question yourself.</li>
 <li><strong>What's behind the curtain in a Thruple?</strong> A game about the three of you. It opens once all three of you have answered the same day's question. One person answers five questions about themselves and the other two guess. There are no prizes and nothing to buy.</li>
+<li><strong>How do I change my language?</strong> Tap "Language" at the bottom of Vicini's first screen. Each person in a group sees it in their own language. To see what someone actually wrote, tap "Show original" under their answer.</li>
 <li><strong>What does it cost?</strong> Each group is free for 30 days. After that it's $4.99 a month in the US for the whole group (prices vary by country), paid by one member. Nothing renews by itself.</li>
 <li><strong>Who pays?</strong> The sky spin picks one member each month. Whoever pays sits out until everyone has had a turn. If it isn't paid within 3 days, anyone in the group can pay, and the person picked has the next month instead.</li>
 <li><strong>What happens if nobody pays?</strong> The group is paused. Your last question, its answers and everyone's cards stay visible, and new questions start again when someone pays.</li>
@@ -37,6 +38,7 @@ const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
 <h2>What we store</h2>
 <ul>
 <li>The name and city you type when you start or join a group, and the time zone for that city.</li>
+<li>The language you read Vicini in.</li>
 <li>Your answers to the daily questions. We keep the 60 most recent days with answers.</li>
 <li>In a Thruple, your picks and points in the group's game, until the next round or show starts.</li>
 <li>The group's name and type, who started it and when people joined.</li>
@@ -49,6 +51,8 @@ const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
 <ul>
 <li><strong>Railway</strong> hosts the service and its storage.</li>
 <li><strong>ipapi.co</strong> receives your IP address when you open the start or join form, to suggest your city. We don't save the address, and you can type a different city.</li>
+<li><strong>Google Translate</strong>, with <strong>MyMemory</strong> as a backup, receives the text of an answer to translate it for a member who reads in another language. Names aren't sent with it, and we don't save the translation.</li>
+<li><strong>Anthropic</strong> (maker of Claude) translates Vicini's own wording, such as buttons and questions. It never receives your answers.</li>
 <li><strong>Open-Meteo</strong> receives the city you typed, to find its time zone and location.</li>
 <li><strong>Apple WeatherKit</strong> receives the city's location, to show its weather and sky.</li>
 <li><strong>Apple or Google</strong> takes the payment for a group pass, and <strong>RevenueCat</strong> confirms it to us. RevenueCat receives a random code for you and your group, not your name or your answers.</li>

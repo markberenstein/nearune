@@ -8,6 +8,7 @@
 import type { PersonKey, State } from "./types";
 import { isPerson } from "./types";
 import { loadState, saveState } from "./storage";
+import { langFromNearune } from "./circle-lang";
 import { addMember, groupSummary, openPath, startGroup, type GroupType } from "./circle";
 
 export type ViciniLink = { gid: string; by: PersonKey; at: string; mids: Partial<Record<PersonKey, string>> };
@@ -63,7 +64,7 @@ export async function handleViciniRoom(roomId: string, body: any, origin: string
     let s = await loadState(roomId);
     if (!eligible(roomId, s)) return { status: 200, body: { on: false } };
     const me: any = (s.people as any)[who];
-    const person = { name: String(me.name || "").trim().slice(0, 40), location: String(me.location || "").trim() };
+    const person = { name: String(me.name || "").trim().slice(0, 40), location: String(me.location || "").trim(), lang: langFromNearune(me.language) };
     const cur = await view(roomId, s, who, origin);
     if (body.action === "start" && !(cur as any).group) {
       const groupType = (["friends", "family", "thruple"].includes(body.groupType) ? body.groupType : "friends") as GroupType;

@@ -88,6 +88,7 @@ export function buildCirclePageHtml(): string {
   .disc { position: absolute; width: 76px; height: 76px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; overflow: hidden; transform: rotate(calc(-1 * var(--turn, 0deg))); }
   .disc span { padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .disc.on { border: 3px solid var(--friend); }
+  .orig { background: none; border: 0; padding: 6px 0 0; color: var(--ink); opacity: .85; font: inherit; font-size: 13.5px; text-decoration: underline; cursor: pointer; }
   .flag { text-align: right; margin-bottom: 9px; }
   .flag span { position: relative; display: inline-block; background: #FFD166; color: #3A2600; font-weight: 800; font-size: 12.5px; padding: 5px 10px; border-radius: 10px; }
   .flag span::after { content: ""; position: absolute; right: 40px; top: 100%; border: 7px solid transparent; border-top: 8px solid #FFD166; border-bottom: 0; }
@@ -229,6 +230,13 @@ export function buildCirclePageHtml(): string {
       }, 500);
     });
   }
+  // What members wrote and the questions come translated from the server.
+  var LANGS = [["en","English"],["es","Español"],["hi","हिन्दी"],["fr","Français"],["de","Deutsch"],["pt","Português"],["it","Italiano"],["zh","中文"],["ja","日本語"],["ko","한국어"],["ar","العربية"],["fa","فارسی"],["ru","Русский"],["bn","বাংলা"],["pa","ਪੰਜਾਬੀ"],["gu","ગુજરાતી"],["mr","मराठी"],["ta","தமிழ்"],["te","తెలుగు"],["ur","اردو"],["nl","Nederlands"],["pl","Polski"],["tr","Türkçe"],["vi","Tiếng Việt"],["th","ไทย"],["id","Bahasa Indonesia"],["tl","Filipino"],["el","Ελληνικά"],["he","עברית"],["sv","Svenska"],["no","Norsk"],["uk","Українська"],["ro","Română"],["cs","Čeština"],["sw","Kiswahili"]];
+  var myLang = navigator.language || "en";
+  function langPicker(s) {
+    return '<label for="langSel" style="margin-top:24px">🌐 Questions and answers in</label><select id="langSel" style="font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#1A2252;color:#fff;max-width:100%">' +
+      LANGS.map(function (l) { return '<option value="' + l[0] + '"' + (l[0] === s.lang ? " selected" : "") + '>' + l[1] + '</option>'; }).join("") + '</select>';
+  }
   function rememberMe(prefix) { try { localStorage.setItem("viciniMe", JSON.stringify({ name: val(prefix + "Name"), location: val(prefix + "City") })); } catch (e) {} }
 
   function createForm() {
@@ -255,7 +263,7 @@ export function buildCirclePageHtml(): string {
     document.getElementById("createBtn").onclick = function () {
       var btn = this; btn.disabled = true;
       var err = document.getElementById("createErr"); err.textContent = "";
-      api("POST", "/circle/api/create", { groupType: type, groupName: val("gName"), memberName: val("cName"), location: val("cCity") }).then(function (r) {
+      api("POST", "/circle/api/create", { groupType: type, groupName: val("gName"), memberName: val("cName"), location: val("cCity"), lang: myLang }).then(function (r) {
         btn.disabled = false;
         if (!r.ok) { err.textContent = r.data.error || "Couldn’t start the group."; return; }
         store.groups[r.data.id] = { mid: r.data.mid, secret: r.data.secret, name: r.data.name, groupType: type };
@@ -309,7 +317,7 @@ export function buildCirclePageHtml(): string {
       document.getElementById("joinBtn").onclick = function () {
         var btn = this; btn.disabled = true;
         var err = document.getElementById("joinErr"); err.textContent = "";
-        api("POST", "/circle/api/g/" + id + "/join", { token: token, memberName: val("jName"), location: val("jCity") }).then(function (r2) {
+        api("POST", "/circle/api/g/" + id + "/join", { token: token, memberName: val("jName"), location: val("jCity"), lang: myLang }).then(function (r2) {
           btn.disabled = false;
           if (!r2.ok) { err.textContent = r2.data.error || "Couldn’t join."; return; }
           store.groups[id] = { mid: r2.data.mid, secret: r2.data.secret, name: r2.data.name, groupType: p.groupType };
@@ -480,7 +488,7 @@ export function buildCirclePageHtml(): string {
         '<div class="row" style="margin-top:10px;justify-content:space-between"><span class="muted">' + s.answeredCount + ' of ' + s.count + ' answered. Answer to see theirs.</span><button class="btn" id="ansBtn">Answer</button></div><div class="err" id="ansErr"></div>';
     } else {
       qBlock = '<div class="answers">' + s.answers.map(function (a) {
-        return '<div class="ans"><div class="who">' + esc(a.mid === s.me ? "You" : a.name) + '</div><div class="txt">' + esc(a.text) + '</div></div>';
+        return '<div class="ans"><div class="who">' + esc(a.mid === s.me ? "You" : a.name) + '</div><div class="txt" dir="auto">' + esc(a.tr || a.text) + '</div>' + (a.tr ? '<button class="orig" data-o="' + esc(a.text) + '" data-t="' + esc(a.tr) + '">Show original</button>' : '') + '</div>';
       }).join("") + '</div>' +
         '<p class="muted" style="margin:10px 0 0">' + (paused ? "New questions start again when the group is back on." : waiting.length ? "Waiting for " + esc(waiting.join(", ")) + "." : "Everyone answered today. ✨") + '</p>';
     }
@@ -517,10 +525,12 @@ export function buildCirclePageHtml(): string {
       (s.members.length > 1 ? '<div class="dots" id="dots">' + s.members.map(function (m, i) { return '<i' + (i === 0 ? ' class="on"' : '') + '></i>'; }).join("") + '</div>' : '') +
       '<div id="removeConfirm"></div>' +
       gameBlock(s) +
-      '<h2>Group</h2><button class="btn danger" id="leaveBtn">Leave group</button><div id="leaveConfirm"></div>' + legalLinks(id);
+      langPicker(s) + '<h2>Group</h2><button class="btn danger" id="leaveBtn">Leave group</button><div id="leaveConfirm"></div>' + legalLinks(id);
 
     wirePass(id, s);
     wireGame(id, s);
+    Array.prototype.forEach.call(app.querySelectorAll(".orig"), function (b) { b.onclick = function () { var on = b.textContent === "Show original"; b.parentNode.querySelector(".txt").textContent = b.getAttribute(on ? "data-o" : "data-t"); b.textContent = on ? "Show translation" : "Show original"; }; });
+    document.getElementById("langSel").onchange = function () { api("POST", "/circle/api/g/" + id + "/lang", { lang: this.value }, id).then(function (r) { if (r.ok) renderGroup(id, r.data); }); };
     var ansBtn = document.getElementById("ansBtn");
     if (ansBtn) ansBtn.onclick = function () {
       var t = val("ansIn");

@@ -18,10 +18,10 @@ a.b{display:block;text-decoration:none;border-radius:999px;padding:15px 20px;fon
 </main><script>
 (function(){
   var q=new URLSearchParams((location.hash||"").slice(1)),ua=navigator.userAgent||"";
-  var name=(q.get("n")||"").trim().slice(0,40),city=(q.get("c")||"").trim().slice(0,80),who=(q.get("w")||"").trim().slice(0,40);
+  var name=(q.get("n")||"").trim().slice(0,40),city=(q.get("c")||"").trim().slice(0,80),who=(q.get("w")||"").trim().slice(0,40),lang=(q.get("l")||"").trim().slice(0,40);
   if(who){document.getElementById("t").textContent="Just you and "+who;document.title="Nearune: just you and "+who;}
   // Never overwrite what they already use on Nearune.
-  try{if(name&&city&&!localStorage.getItem("nearuneProfile"))localStorage.setItem("nearuneProfile",JSON.stringify({name:name,location:city,language:""}));}catch(e){}
+  try{if(name&&city&&!localStorage.getItem("nearuneProfile"))localStorage.setItem("nearuneProfile",JSON.stringify({name:name,location:city,language:lang}));}catch(e){}
   if(!(name&&city))document.getElementById("n").textContent="Nearune is free, and Vicini works the same without it.";
   var apple=document.getElementById("app"),play=document.getElementById("app2");
   if(/android/i.test(ua)){apple.hidden=true;apple.style.display="none";play.hidden=false;}

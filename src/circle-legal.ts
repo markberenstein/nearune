@@ -51,7 +51,7 @@ const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
 <li>If you buy a group pass: the store's transaction number, the date, and the name you use in the group, so the group can see it's paid. We never see your card or your store account.</li>
 </ul>
 <p>The key that lets you into a group is kept on your phone. We keep only a scrambled copy of it.</p>
-<p>We never use your phone's location unless you tap "Use my current location". Then your position, rounded to about a kilometer, is used once to find your city. We keep only the city.</p>
+<p>We never use your phone's location unless you tap "Locate me". Then your position, rounded to about a kilometer, is used once to find your city. We keep only the city.</p>
 <h2>Who can see it</h2>
 <p>Only the people in your group see your name, city, local time, weather, answers, photos, videos, links, comments, puzzle pictures and game answers, and can play your voice. If you block someone, you stop seeing what they share. They can still see what you share. Anyone who has the group's invite link can see the group's name and members' first names, and can join until it's full, so share the link only with people you know. The person who started the group can replace the link at any time.</p>
 <h2>Services that help run Vicini</h2>
@@ -63,7 +63,7 @@ const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
 <li><strong>Anthropic</strong> (maker of Claude) runs our safety check: it receives photos, still pictures from videos, their comments, links with their notes, and puzzle pictures with their questions and answers, before they're shared. It also receives puzzle guesses with the right answer to check them, city names and news headlines to pick local stories, and a city name that looks misspelled. It translates Vicini's own wording, such as buttons and questions. It doesn't receive your answers to the daily questions. Comments on answers are checked for hurtful words on our own server.</li>
 <li><strong>ElevenLabs</strong> is used only if you choose to record your voice. It receives the recording, after you agree, and makes a voice that reads only what you wrote to your group. When someone taps to hear it, it receives the text being read. Everything else is read aloud by the phone's own voice.</li>
 <li><strong>Open-Meteo</strong> receives the city you typed, to find its time zone and location, and looks up the weather when Apple's service isn't available.</li>
-<li><strong>OpenStreetMap</strong> receives your rounded position, only when you tap "Use my current location".</li>
+<li><strong>OpenStreetMap</strong> receives your rounded position, only when you tap "Locate me".</li>
 <li><strong>Apple WeatherKit</strong> receives the city's location, to show its weather and sky.</li>
 <li><strong>Google News</strong> receives your city's name, to find a local story.</li>
 <li><strong>Apple</strong>, <strong>Deezer</strong> and <strong>The Movie Database</strong> provide song and movie charts. They receive only a country, and the titles of songs on the chart.</li>

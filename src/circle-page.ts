@@ -27,6 +27,10 @@ ${head}
   .logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 24px; letter-spacing: -0.01em; color: var(--ink); }
   .logo svg { width: 38px; height: 38px; display: block; }
   .logo small { font-size: 14px; font-weight: 600; color: var(--ink-soft); letter-spacing: 0; }
+  .cityBox { position: relative; }
+  .cityBox input { padding-right: 132px; }
+  .cityBox button { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); height: 38px; padding: 0 12px; border: 0; border-radius: 9px; background: var(--ink); color: var(--on-accent); font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
+  .cityBox button:disabled { opacity: 0.6; }
   select.lang { width: 100%; font: inherit; font-size: 16px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: #1A2252; color: #fff; }
   .names { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; }
   .names button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface2); color: var(--ink); font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
@@ -128,9 +132,12 @@ ${head}
   function api(method, path, data, id) {
     var h = { "content-type": "application/json" };
     if (id && keyFor(id)) h["x-circle-key"] = keyFor(id);
-    return fetch(path, { method: method, headers: h, body: data ? JSON.stringify(data) : undefined, credentials: "same-origin" })
+    // A server that never answers must not leave a button stuck.
+    var stop = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (stop) stop.abort(); }, method === "POST" ? 30000 : 15000);
+    return fetch(path, { method: method, headers: h, body: data ? JSON.stringify(data) : undefined, credentials: "same-origin", signal: stop ? stop.signal : undefined })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
-      .catch(function () { return { ok: false, status: 0, data: { error: "No connection. Try again." } }; });
+      .catch(function () { return { ok: false, status: 0, data: { error: "Can’t reach Vicini. Check your connection and try again." } }; })
+      .then(function (x) { clearTimeout(timer); return x; });
   }
   function go(path) { history.pushState({}, "", path); route(); }
   window.addEventListener("popstate", route);
@@ -202,7 +209,7 @@ ${head}
 
   function placeAndNameFields(prefix) {
     return '<label for="' + prefix + 'Name">Your name</label><input type="text" id="' + prefix + 'Name" maxlength="40" placeholder="What your group calls you" autocomplete="given-name">' +
-      '<label for="' + prefix + 'City">Your city</label><input type="text" id="' + prefix + 'City" maxlength="80" placeholder="City, country" autocomplete="address-level2"><p class="muted" id="' + prefix + 'CityNote" style="margin:6px 0 0"></p><div id="' + prefix + 'CityList"></div>';
+      '<label for="' + prefix + 'City">Your city</label><div class="cityBox"><input type="text" id="' + prefix + 'City" maxlength="80" placeholder="City, country" autocomplete="off"><button type="button" id="' + prefix + 'Here">📍 Locate me</button></div><p class="muted" id="' + prefix + 'CityNote" style="margin:6px 0 0"></p><div id="' + prefix + 'CityList"></div>';
   }
 
   // City filled in like Nearune's sign-up: what this browser used last, or the
@@ -222,6 +229,21 @@ ${head}
         note.textContent = label ? "Our best guess from your internet connection. Not right? Just type over it." : "";
       }, function () { note.textContent = ""; });
     }
+    // Only when tapped. Rounded to about a kilometer, used once, not kept.
+    var here = document.getElementById(prefix + "Here");
+    here.onclick = function () {
+      var before = inp.value;
+      var done = function (label, why) {
+        here.disabled = false; here.textContent = "📍 Locate me";
+        if (inp.value !== before) return;
+        if (label) { touched = true; inp.value = label; list.innerHTML = ""; note.textContent = ""; } else note.textContent = why;
+      };
+      if (!navigator.geolocation) return done("", "Couldn’t find your city. Type it instead.");
+      here.disabled = true; here.textContent = "Finding…"; list.innerHTML = "";
+      navigator.geolocation.getCurrentPosition(function (p) {
+        api("GET", "/api/reverse-geo?lat=" + p.coords.latitude.toFixed(2) + "&lon=" + p.coords.longitude.toFixed(2)).then(function (r) { done((r.ok && r.data.label) || "", "Couldn’t find your city. Type it instead."); });
+      }, function (e) { done("", e && e.code === 1 ? "Location is off for this page. Type your city instead." : "Couldn’t find your city. Type it instead."); }, { timeout: 12000, maximumAge: 3600000 });
+    };
     inp.addEventListener("input", function () {
       touched = true; note.textContent = ""; list.innerHTML = ""; clearTimeout(timer);
       var v = inp.value.trim();
@@ -240,6 +262,25 @@ ${head}
         }, function () {});
       }, 500);
     });
+  }
+  // Tapping a box selects what's in it; Enter goes to the next one, and on the last one presses the button.
+  function wireForm(ids, btn, err) {
+    app.addEventListener("input", function () { var e = document.getElementById(err); if (e) e.textContent = ""; });
+    ids.forEach(function (id, i) {
+      var el = document.getElementById(id);
+      el.setAttribute("enterkeyhint", i < ids.length - 1 ? "next" : "go");
+      el.addEventListener("focus", function () { setTimeout(function () { if (document.activeElement === el) el.select(); }, 0); });
+      el.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter" || e.isComposing) return;
+        e.preventDefault();
+        if (i < ids.length - 1) document.getElementById(ids[i + 1]).focus(); else { el.blur(); document.getElementById(btn).click(); }
+      });
+    });
+  }
+  // What's still empty: says so and goes there.
+  function missing(pairs, err) {
+    for (var i = 0; i < pairs.length; i++) if (!val(pairs[i][0])) { err.textContent = pairs[i][1]; document.getElementById(pairs[i][0]).focus(); return true; }
+    return false;
   }
   // What members wrote and the questions come translated from the server.
   var LANGS = [["en","English"],["es","Español"],["hi","हिन्दी"],["fr","Français"],["de","Deutsch"],["pt","Português"],["it","Italiano"],["zh","中文"],["ja","日本語"],["ko","한국어"],["ar","العربية"],["fa","فارسی"],["ru","Русский"],["bn","বাংলা"],["pa","ਪੰਜਾਬੀ"],["gu","ગુજરાતી"],["mr","मराठी"],["ta","தமிழ்"],["te","తెలుగు"],["ur","اردو"],["nl","Nederlands"],["pl","Polski"],["tr","Türkçe"],["vi","Tiếng Việt"],["th","ไทย"],["id","Bahasa Indonesia"],["tl","Filipino"],["el","Ελληνικά"],["he","עברית"],["sv","Svenska"],["no","Norsk"],["uk","Українська"],["ro","Română"],["cs","Čeština"],["sw","Kiswahili"]];
@@ -269,13 +310,13 @@ ${head}
     app.innerHTML =
       '<header class="top"><a class="back" href="/vicini" data-nav>‹ Vicini</a></header>' +
       '<h1>Start a group</h1><p class="sub">You can invite the others next.</p>' +
-      '<div class="card">' +
+      '<div class="card">' + langField("c") +
       '<label>Who is it for?</label><div class="flag"><span>There’s more fun with three</span></div><div class="types">' +
       '<button class="type" data-t="friends" aria-pressed="true"><b>Friends</b><span>up to 6</span></button>' +
       '<button class="type" data-t="family" aria-pressed="false"><b>Family</b><span>up to 6</span></button>' +
       '<button class="type" data-t="thruple" aria-pressed="false"><b>Thruple</b><span>3 partners</span></button></div><p class="muted" id="adultNote" style="margin:8px 0 0" hidden>For three partners, 18 and older.</p>' +
       '<label for="gName">Group name</label><input type="text" id="gName" maxlength="40" placeholder="e.g. The Sunday crew">' +
-      langField("c") + placeAndNameFields("c") +
+      placeAndNameFields("c") +
       '<div style="margin-top:16px"><button class="btn wide" id="createBtn">Start 30 days free</button></div><div class="err" id="createErr"></div><p class="sub" style="margin-top:14px"><strong>30 days free.</strong> No payment details needed. You won’t be asked to pay until after the 30th day.</p><p class="muted">After that, it’s $4.99 a month for the whole group, paid by one of you. Nothing renews by itself.</p></div>';
     Array.prototype.forEach.call(app.querySelectorAll(".type"), function (b) {
       b.onclick = function () {
@@ -284,12 +325,13 @@ ${head}
         Array.prototype.forEach.call(app.querySelectorAll(".type"), function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
       };
     });
-    wireCity("c"); wireLang("c");
+    wireCity("c"); wireLang("c"); wireForm(["gName", "cName", "cCity"], "createBtn", "createErr");
     document.getElementById("createBtn").onclick = function () {
-      var btn = this; btn.disabled = true;
-      var err = document.getElementById("createErr"); err.textContent = "";
+      var btn = this, err = document.getElementById("createErr"); err.textContent = "";
+      if (missing([["gName", "Give your group a name."], ["cName", "Add the name your group calls you."], ["cCity", "Add your city."]], err)) return;
+      btn.disabled = true; btn.textContent = "Starting…";
       api("POST", "/circle/api/create", { groupType: type, groupName: val("gName"), memberName: val("cName"), location: val("cCity"), lang: myLang }).then(function (r) {
-        btn.disabled = false;
+        btn.disabled = false; btn.textContent = "Start 30 days free";
         if (!r.ok) { err.textContent = r.data.error || "Couldn’t start the group."; return; }
         store.groups[r.data.id] = { mid: r.data.mid, secret: r.data.secret, name: r.data.name, groupType: type };
         saveStore(store);
@@ -338,12 +380,13 @@ ${head}
         '<p class="muted">Already in: ' + p.members.map(esc).join(", ") + '</p>' + (p.groupType === "thruple" ? '<p class="muted">For three partners, 18 and older.</p>' : '') +
         '<div class="card">' + langField("j") + placeAndNameFields("j") +
         '<div style="margin-top:16px"><button class="btn wide" id="joinBtn">Join group</button></div><div class="err" id="joinErr"></div></div>';
-      wireCity("j"); wireLang("j");
+      wireCity("j"); wireLang("j"); wireForm(["jName", "jCity"], "joinBtn", "joinErr");
       document.getElementById("joinBtn").onclick = function () {
-        var btn = this; btn.disabled = true;
-        var err = document.getElementById("joinErr"); err.textContent = "";
+        var btn = this, err = document.getElementById("joinErr"); err.textContent = "";
+        if (missing([["jName", "Add the name your group calls you."], ["jCity", "Add your city."]], err)) return;
+        btn.disabled = true; btn.textContent = "Joining…";
         api("POST", "/circle/api/g/" + id + "/join", { token: token, memberName: val("jName"), location: val("jCity"), lang: myLang }).then(function (r2) {
-          btn.disabled = false;
+          btn.disabled = false; btn.textContent = "Join group";
           if (!r2.ok) { err.textContent = r2.data.error || "Couldn’t join."; return; }
           store.groups[id] = { mid: r2.data.mid, secret: r2.data.secret, name: r2.data.name, groupType: p.groupType };
           saveStore(store); rememberMe("j");

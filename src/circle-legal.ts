@@ -29,7 +29,7 @@ const support = () => shell("Support", `<h1>Vicini Support</h1>
 ${guide()}`);
 
 const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
-<p class="updated">Last updated December 15, 2026</p>
+<p class="updated">Last updated December 16, 2026</p>
 <p>Vicini by Nearune lets a small private group answer one question a day. This page says what we collect and why. Vicini has no ads, no tracking and no accounts, and we don't sell your data.</p>
 <h2>What we store</h2>
 <ul>
@@ -68,7 +68,7 @@ const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
 <li><strong>Apple or Google</strong> takes the payment for a group pass, and <strong>RevenueCat</strong> confirms it to us. RevenueCat receives a random code for you and your group, not your name or your answers.</li>
 </ul>
 <h2>Vicini and Nearune</h2>
-<p>Nearune is our separate app for two people, and you never need it to use Vicini. If you start or join a group from your Nearune room, your name and city are added to the group when you tap. Nothing else from that room is shared. If you connect your Nearune with a code, your group sees your song for today and the city you're traveling in, and your shared photo only if you turn that on. Nothing about the other person in your room is shared. You can disconnect in either app. If you choose to start a Nearune room from Vicini, your name and city are filled in on your own phone.</p>
+<p>Nearune is our separate app for two people, and you never need it to use Vicini. If you start or join a group from your Nearune room, your name and city are added to the group when you tap. Nothing else from that room is shared. If you connect your Nearune with a code, your group sees your song for today and the city you're traveling in, and your shared photo only if you turn that on. Nothing about the other person in your room is shared. You can disconnect in either app. Your partner in that room can see a crown for a group you started or joined from the room, with its name and how many people are in it. For any other group you connect, they see one only if you turn it on. If you choose to start a Nearune room from Vicini, your name and city are filled in on your own phone.</p>
 <h2>Deleting your data</h2>
 <p>Everything you shared in a group is deleted when you tap "Leave group", when the person who started the group removes you, or when the group itself is deleted, which happens when its last member leaves.</p>
 <p>Your name, city, answers, comments, link, guesses and game answers are deleted right away, along with the stored files of your photo, video and puzzle pictures. At the same moment we stop using your voice and ask ElevenLabs to delete it. If that doesn't go through, we keep asking until it does.</p>

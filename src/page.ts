@@ -559,6 +559,19 @@ const RAW = String.raw`<!doctype html>
   .vicini-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 46px; margin: 10px 0 4px; padding: 10px 16px; border-radius: 999px; border: 1px solid #AEB6DD; background: #1B2450; color: #FFFFFF; font: inherit; cursor: pointer; text-align: left; }
   .vicini-link-main { font-weight: 800; font-size: 0.95rem; color: #FFFFFF; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vicini-link-sub { font-weight: 700; font-size: 0.82rem; color: #FFCF66; flex-shrink: 0; }
+  .crown-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  .crown-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 6px 16px; border-radius: 999px; border: 1px solid #AEB6DD; background: #1B2450; color: #FFFFFF; font: inherit; font-weight: 800; font-size: 0.88rem; cursor: pointer; }
+  .crown-pill[aria-expanded=true] { border-color: #FFCF66; }
+  .crown-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crown-marks { flex: none; font-size: 1.05rem; letter-spacing: 1px; }
+  .crown-list { flex: 1 1 100%; margin: 0; padding: 12px 16px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.22); background: #1B2450; color: #FFFFFF; list-style: none; }
+  .crown-list li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 0.92rem; }
+  .crown-list li b { min-width: 0; overflow-wrap: anywhere; }
+  .crown-list li span { flex: none; color: #C8CDEB; }
+  .crown-mine { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,0.18); }
+  .crown-mine b { display: block; overflow-wrap: anywhere; }
+  .crown-mine small { color: #C8CDEB; }
+  .crown-mine .picker-btn { flex: none; min-height: 44px; }
   .vicini-flag { text-align: right; margin-bottom: 9px; }
   .vicini-flag span { position: relative; display: inline-block; background: #FFCF66; color: #1B1F3B; font-weight: 800; font-size: 0.78rem; padding: 5px 10px; border-radius: 10px; }
   .vicini-flag span::after { content: ""; position: absolute; right: 34px; top: 100%; border: 7px solid transparent; border-top: 8px solid #FFCF66; border-bottom: 0; }
@@ -6663,6 +6676,7 @@ const RAW = String.raw`<!doctype html>
     // voice-recording box, per feedback (see its new call site below).
     addPart(app, "travel", travelBlock);
     addPart(app, "status", statusRow);
+    addPart(app, "crowns", crownRow);
     if (activeTab === "today") addPart(app, "viciniLink", viciniLink);
     // SANDBOX EXPERIMENT: the weather badge + blurb now sit here (where the
     // "next question" countdown used to be), right under the status row.
@@ -9850,6 +9864,32 @@ const RAW = String.raw`<!doctype html>
     c.appendChild(viciniBy());
     return c;
   }
+  // Crowns (src/vicini-link.ts): one for each Vicini group a person is in.
+  // Both people see them; tapping shows each group's name and size.
+  var crownOpen = "";
+  function crownRow() {
+    if (!vicini || !vicini.on || !vicini.crowns || (isBlocked && isBlocked())) return null;
+    var row = h("div", { class: "crown-row" }), opened = null;
+    ["mark", "nikita"].forEach(function (key) {
+      var list = vicini.crowns[key] || [];
+      if (!list.length) return;
+      var name = key === viewerKey ? t("You") : personName(key), open = crownOpen === key;
+      var marks = "", i;
+      for (i = 0; i < Math.min(list.length, 5); i++) marks += "\uD83D\uDC51";
+      var b = h("button", { type: "button", class: "crown-pill", "aria-expanded": open ? "true" : "false", "aria-label": name + ": " + t("Vicini groups") + " " + list.length }, [
+        h("span", { class: "crown-name", text: name }),
+        h("span", { class: "crown-marks", "aria-hidden": "true", text: marks + (list.length > 5 ? " " + list.length : "") }),
+      ]);
+      b.addEventListener("click", function () { crownOpen = open ? "" : key; renderApp(); });
+      row.appendChild(b);
+      if (open) opened = list;
+    });
+    if (!row.childNodes.length) return null;
+    if (opened) row.appendChild(h("ul", { class: "crown-list" }, opened.map(function (g) {
+      return h("li", {}, [h("b", { text: g.name }), h("span", { text: tTemplate("{count} of {max}", { count: g.count, max: g.max }) })]);
+    })));
+    return row;
+  }
   // A code for a Vicini group they're already in (src/circle-connect.ts).
   function viciniCodeCard() {
     if (!vicini || !vicini.on) return null;
@@ -9862,6 +9902,14 @@ const RAW = String.raw`<!doctype html>
     } else if (vicini.connected) {
       c.appendChild(h("p", { text: t("Connected.") }));
     }
+    (vicini.groups || []).forEach(function (g) {
+      var b = viciniBtn(g.crown ? t("Hide crown") : t("Show a crown"), !g.crown, function () { viciniAct({ action: "crown", id: g.id, show: !g.crown }); });
+      b.setAttribute("aria-label", b.textContent + ": " + g.name);
+      c.appendChild(h("div", { class: "crown-mine" }, [
+        h("div", {}, [h("b", { text: g.name }), h("small", { text: g.crown ? tTemplate("{name} sees this crown", { name: personName(otherKeyOf(viewerKey)) }) : t("Only you see this") })]), b,
+      ]));
+    });
+    if ((vicini.groups || []).length) c.appendChild(h("p", { text: t("A crown shows the group's name and how many people are in it. Never who they are or what they say.") }));
     var row = h("div", { class: "vicini-row" });
     if (!vicini.code) row.appendChild(viciniBtn(t("Get a code"), !vicini.connected, function () { viciniAct({ action: "code" }); }));
     if (vicini.connected) row.appendChild(viciniBtn(t("Disconnect"), false, function () { viciniAct({ action: "disconnect" }); }));

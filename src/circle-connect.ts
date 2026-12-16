@@ -21,7 +21,7 @@ import { HttpErr, get, post, readBody, type Ctx, type Result } from "./circle-ht
 /** On the member: which connection, and whether their photo shows too. */
 export type Connected = { id: string; photo?: boolean };
 type Who = { room: string; who: PersonKey; at: string };
-type Links = { codes: Record<string, Who>; on: Record<string, Who & { gid: string }> };
+type Links = { codes: Record<string, Who>; on: Record<string, Who & { gid: string; crown?: true }> };
 
 const FILE = "vicini-connect.json", DAYS = 7, HOUR = 3600000;
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L, as in albalink.ts
@@ -68,6 +68,19 @@ export function roomCode(roomId: string, who: PersonKey): Promise<string> {
 }
 export async function roomConnections(roomId: string, who: PersonKey): Promise<number> {
   return Object.values((await links()).on).filter((x) => x.room === keyOf(roomId) && x.who === who).length;
+}
+/** The groups this person connected from the room, newest first. `crown`: they chose to show it to their partner. */
+export async function roomGroups(roomId: string, who: PersonKey): Promise<{ id: string; gid: string; crown: boolean }[]> {
+  return Object.entries((await links()).on).filter(([, x]) => x.room === keyOf(roomId) && x.who === who)
+    .sort(([, a], [, b]) => b.at.localeCompare(a.at)).map(([id, x]) => ({ id, gid: x.gid, crown: !!x.crown }));
+}
+/** Show or hide one group's crown in the room. Only the person it belongs to can. */
+export async function roomCrown(roomId: string, who: PersonKey, id: string, show: boolean): Promise<void> {
+  await change((l) => {
+    const x = Object.hasOwn(l.on, id) ? l.on[id] : null;
+    if (!x || x.room !== keyOf(roomId) || x.who !== who) return;
+    if (show) x.crown = true; else delete x.crown;
+  });
 }
 export async function roomDisconnect(roomId: string, who: PersonKey): Promise<void> {
   const mine = (x: Who) => x.room === keyOf(roomId) && x.who === who;

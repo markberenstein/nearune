@@ -520,7 +520,7 @@ export async function addMember(gid: string, b: { name: string; location: string
 export async function groupSummary(gid: string) {
   const g = await loadGroup(gid);
   if (!g || g.deleted) return null;
-  return { name: g.name, groupType: g.groupType, count: g.order.length, max: g.maxPeople, mids: [...g.order], invitePath: "/c/" + g.id + "/j/" + g.invite.token };
+  return { name: g.name, groupType: g.groupType, count: g.order.length, max: g.maxPeople, mids: [...g.order], connections: g.order.map((m) => g.members[m]?.nearune?.id).filter(Boolean) as string[], invitePath: "/c/" + g.id + "/j/" + g.invite.token };
 }
 
 /** A link that opens the group as this member, good for a week. */

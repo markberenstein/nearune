@@ -10,7 +10,7 @@ import { isPerson } from "./types";
 import { loadState, saveState } from "./storage";
 import { langFromNearune } from "./circle-lang";
 import { addMember, groupSummary, openPath, startGroup, type GroupType } from "./circle";
-import { roomCode, roomConnections, roomDisconnect, viciniInRooms } from "./circle-connect";
+import { roomCode, roomConnections, roomCrown, roomDisconnect, roomGroups, viciniInRooms } from "./circle-connect";
 
 export type ViciniLink = { gid: string; by: PersonKey; at: string; mids: Partial<Record<PersonKey, string>> };
 
@@ -40,6 +40,39 @@ async function view(roomId: string, s: State, who: PersonKey, origin: string) {
   };
 }
 
+// Crowns (Mark, Dec 16): one for each Vicini group a person is in, seen by both
+// people in the room. The group started from this room always has one, because
+// the partner is already told about it. Any other group shows only after the
+// person turns it on (off until then), so nobody learns of a group by
+// surprise. Only the group's name and how many are in it, never who or what.
+export type Crown = { name: string; count: number; max: number };
+type MyGroup = Crown & { id: string; crown: boolean };
+const BOTH: PersonKey[] = ["mark", "nikita"];
+
+async function crowns(roomId: string, s: State, who: PersonKey): Promise<{ crowns: Record<PersonKey, Crown[]>; groups: MyGroup[] }> {
+  const link = (s as any).vicini as ViciniLink | undefined;
+  const roomGroup = link ? await groupSummary(link.gid).catch(() => null) : null;
+  const all = { mark: [], nikita: [] } as Record<PersonKey, Crown[]>, groups: MyGroup[] = [];
+  const size = (x: { name: string; count: number; max: number }): Crown => ({ name: x.name, count: x.count, max: x.max });
+  // Someone who blocked the other sees, and shows, nothing.
+  const blocked = BOTH.some((p) => !!(s as any).blocked?.[p]);
+  for (const p of BOTH) {
+    if (p !== who && blocked) continue;
+    const inRoomGroup = !!roomGroup && roomGroup.mids.includes(link!.mids[p] || "");
+    if (inRoomGroup) all[p].push(size(roomGroup!));
+    for (const c of await roomGroups(roomId, p)) {
+      if (inRoomGroup && c.gid === link!.gid) continue;
+      if (p !== who && !c.crown) continue;
+      const sum = await groupSummary(c.gid).catch(() => null);
+      // Gone, or they've left it.
+      if (!sum || !sum.connections.includes(c.id)) continue;
+      if (c.crown) all[p].push(size(sum));
+      if (p === who) groups.push({ id: c.id, ...size(sum), crown: c.crown });
+    }
+  }
+  return { crowns: all, groups };
+}
+
 // One change at a time per room, so two quick taps can't make two groups.
 const busy = new Map<string, Promise<unknown>>();
 function inTurn<T>(roomId: string, fn: () => Promise<T>): Promise<T> {
@@ -49,7 +82,7 @@ function inTurn<T>(roomId: string, fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
-/** POST <room>/api/vicini { who, action?: "start" | "join" | "code" | "disconnect", groupType?, groupName? } */
+/** POST <room>/api/vicini { who, action?: "start" | "join" | "code" | "disconnect" | "crown", groupType?, groupName? } */
 export async function handleViciniRoom(roomId: string, body: any, origin: string): Promise<{ status: number; body: any }> {
   const who = body?.who as PersonKey;
   if (!isPerson(who)) return { status: 400, body: { error: "invalid" } };
@@ -77,8 +110,9 @@ export async function handleViciniRoom(roomId: string, body: any, origin: string
     // A code that shows this person's song and travel city on their card in a
     // group they're already in (src/circle-connect.ts).
     if (body.action === "disconnect") await roomDisconnect(roomId, who);
+    if (body.action === "crown") await roomCrown(roomId, who, String(body.id || ""), body.show === true);
     const code = body.action === "code" ? await roomCode(roomId, who) : null;
     const connected = await roomConnections(roomId, who).catch(() => 0);
-    return { status: 200, body: { ...(await view(roomId, s, who, origin)), connected, code } };
+    return { status: 200, body: { ...(await view(roomId, s, who, origin)), ...(await crowns(roomId, s, who)), connected, code } };
   });
 }

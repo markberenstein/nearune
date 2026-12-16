@@ -595,7 +595,7 @@ ${head}
   }
 
   function legalLinks(id) {
-    return '<p style="margin:24px 0 0"><a class="btn ghost" href="/vicini/faq">How Vicini works (FAQ)</a></p><p class="muted" style="margin-top:14px">' + (id ? '<a style="color:inherit" href="mailto:support@nearune.ai?subject=' + encodeURIComponent("Vicini: report a concern (group " + id + ")") + '">Report a concern</a> · <a style="color:inherit" href="https://weatherkit.apple.com/legal-attribution.html">Weather: Apple Weather</a> · ' : '') +
+    return '<p style="margin:24px 0 0"><a class="btn ghost" href="/vicini/faq">How Vicini works (FAQ)</a></p><p style="margin:10px 0 0"><a class="btn ghost" href="/start">Nearune, for just two</a></p><p class="muted" style="margin-top:14px">' + (id ? '<a style="color:inherit" href="mailto:support@nearune.ai?subject=' + encodeURIComponent("Vicini: report a concern (group " + id + ")") + '">Report a concern</a> · <a style="color:inherit" href="https://weatherkit.apple.com/legal-attribution.html">Weather: Apple Weather</a> · ' : '') +
       '<a style="color:inherit" href="/vicini/support">Support</a> · <a style="color:inherit" href="/vicini/privacy">Privacy</a> · <a style="color:inherit" href="/vicini/terms">Terms</a></p>';
   }
 

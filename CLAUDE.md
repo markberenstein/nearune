@@ -188,6 +188,8 @@ something here changes, update this file in the same commit.
   `circle/<group>/` in storage, only sent to members, deleted when they leave); complete days and
   streak `circle-days.ts`; notifications, icon number and group Slack news `circle-notify.ts` (nudge at 6 PM each person's time,
   stops after 5 unanswered; pushes go out as `ai.nearune.vicini`, Android channel `vicini`). Puzzle `circle-puzzle.ts` (anyone adds, everyone but the uploader guesses once a day).
+  Never Have I Ever `circle-nhie.ts` (Nearune's lists minus lines that say "you"), own voice `circle-voice.ts` (only ever reads what
+  its owner wrote; deleted at ElevenLabs when they leave), comments `circle-comments.ts`, photo turns in `circle-days.ts`.
   Group joins never count toward the
   join goal. Tests: `bun test tests/circle-pass tests/circle-features`
   (simulated phones, outside services faked).

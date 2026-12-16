@@ -27,7 +27,10 @@ import { PER_ROUND, curtainOpen, ensureRound, gameView, nextRound, play, validPi
 import { HttpErr, type Ctx } from "./circle-http";
 import { localAction } from "./circle-local";
 import { MEDIA_ACTIONS, deleteMemberFiles, forgetMember, isBlocked, mediaAction, shareView, type LinkShare, type Report, type Share } from "./circle-media";
-import { daysView, markDay } from "./circle-days";
+import { daysView, leaveTurn, markDay, settleTurn, turnOf, type Turn } from "./circle-days";
+import { NHIE_ACTIONS, forgetNhie, nhieAction, type Nhie } from "./circle-nhie";
+import { VOICE_ACTIONS, dropVoice, voiceAction, type Voice } from "./circle-voice";
+import { COMMENT_ACTIONS, commentAction, commentsView, forgetComments, trimComments, type Comments } from "./circle-comments";
 import { PUZZLE_ACTIONS, forgetPuzzle, puzzleAction, type Puzzle } from "./circle-puzzle";
 import { afterAnswer, groupNews, notifyAction, type Nudge, type PushSub } from "./circle-notify";
 
@@ -48,6 +51,8 @@ export type Member = {
   blocked?: string[];   // members this person hid from their own screens
   push?: PushSub[];     // phones that said yes to notifications (src/circle-notify.ts)
   nudge?: Nudge;        // the last daily nudge
+  turnDay?: string;     // the last day they were asked to show their day
+  voice?: Voice;        // their own voice, at ElevenLabs (src/circle-voice.ts)
 };
 
 export type Group = {
@@ -68,6 +73,9 @@ export type Group = {
   game?: Game;  // Thruple game show (src/circle-game.ts)
   days?: string[];    // complete days (src/circle-days.ts)
   puzzle?: Puzzle;    // src/circle-puzzle.ts
+  nhie?: Nhie;        // Never Have I Ever (src/circle-nhie.ts)
+  comments?: Comments;
+  turn?: Turn;        // whose day it is to share a photo
   reports?: Report[]; // never sent to phones
 };
 
@@ -247,6 +255,9 @@ function activeDay(g: Group): string {
   return isPaused(g) ? dayKeyIn(g.tz, new Date(Math.max(Date.parse(g.createdAt), coveredUntil(g) - 1))) : dayKeyIn(g.tz);
 }
 
+/** The day on screen: today, or the last covered day while paused. */
+export function currentDay(g: Group): string { return activeDay(g); }
+
 function passView(g: Group, me: Member) {
   if (!billingOn(g)) return null;
   const paused = isPaused(g);
@@ -307,14 +318,15 @@ async function viewOf(req: Request, url: URL, g: Group, me: Member) {
   const weathers = await Promise.all(g.order.map((mid) => weatherOf(g.members[mid].location)));
   const members = g.order.map((mid, i) => {
     const m = g.members[mid];
-    return { id: m.id, name: m.name, location: m.location, tz: m.tz, joinedAt: m.joinedAt, answered: !!today[mid], isCreator: mid === g.createdBy, weather: weathers[i], ...shareView(m, me) };
+    return { id: m.id, name: m.name, location: m.location, tz: m.tz, joinedAt: m.joinedAt, answered: !!today[mid], isCreator: mid === g.createdBy, weather: weathers[i], hasVoice: !!m.voice && !isBlocked(me, mid), ...shareView(m, me) };
   });
   const full = g.order.length >= g.maxPeople;
   const lang = me.lang || "en", game = gameView(g, me.id), question = questionFor(g, key);
   // Everyone's answers only once you've answered yourself.
   const shown = iAnswered ? g.order.filter((mid) => today[mid] && !isBlocked(me, mid)).map((mid) => ({ mid, name: g.members[mid].name, text: today[mid].text, at: today[mid].at })) : null;
   const langOf = (mid: string) => g.members[mid]?.lang || "en";
-  const [loc, caps, notes] = await Promise.all([
+  const [com, loc, caps, notes] = await Promise.all([
+    iAnswered ? commentsView(g, me, key) : null,
     localize(lang, question, shown, langOf, me.id, game && game.open ? game.questions : null),
     localizeSaid(lang, members.map((m) => ({ mid: m.id, text: m.photoCaption })), langOf, me.id),
     localizeSaid(lang, members.map((m) => ({ mid: m.id, text: m.link?.note })), langOf, me.id),
@@ -323,19 +335,23 @@ async function viewOf(req: Request, url: URL, g: Group, me: Member) {
     id: g.id, name: g.name, groupType: g.groupType, max: g.maxPeople, count: g.order.length,
     me: me.id, isCreator: me.id === g.createdBy,
     invite: full ? null : inviteUrl(req, url, g),
-    dayKey: key, lang, question: loc.question, questionEn: question, pending: loc.pending || caps.pending || notes.pending,
+    dayKey: key, lang, question: loc.question, questionEn: question, pending: loc.pending || caps.pending || notes.pending || !!com?.pending,
     members: members.map((m, i) => ({ ...m, photoCaptionTr: caps.trs[i], linkNoteTr: notes.trs[i] })),
     pass: passView(g, me),
     game: game && game.open && loc.game ? { ...game, questions: loc.game } : game,
     answeredCount: Object.keys(today).filter((mid) => g.members[mid]).length,
     myAnswer: iAnswered ? today[me.id].text : null,
-    answers: loc.answers,
+    answers: loc.answers && loc.answers.map((a) => ({ ...a, comments: com?.by[a.mid] || [] })),
     days: daysView(g, key),
+    turn: turnOf(g, key),
   };
 }
 
 // Leaving or being removed deletes the person's name, city and answers.
 function dropMember(g: Group, mid: string) {
+  leaveTurn(g, mid, dayOf(g));
+  forgetNhie(g, mid);
+  forgetComments(g, mid);
   delete g.members[mid];
   g.order = g.order.filter((x) => x !== mid);
   for (const day of Object.keys(g.answers)) delete g.answers[day][mid];
@@ -346,8 +362,10 @@ function dropMember(g: Group, mid: string) {
 }
 /** Out of the group, with everything they shared. */
 async function removeMember(g: Group, mid: string) {
+  const voice = g.members[mid].voice;
   dropMember(g, mid);
   await deleteMemberFiles(g.id, mid, forgetPuzzle(g, mid));
+  await dropVoice(voice);
 }
 
 // ---- demo groups for the store reviewers --------------------------------
@@ -413,6 +431,7 @@ export async function addMember(gid: string, b: { name: string; location: string
     if (g.order.length >= g.maxPeople) return null;
     const mid = randId(8);
     g.members[mid] = { id: mid, name: clean(b.name, 40), location: place.location, tz: place.tz, keyHash: "", joinedAt: new Date().toISOString(), lang: cleanLang(b.lang) || undefined };
+    settleTurn(g, dayOf(g));
     g.order.push(mid);
     groupNews(g, "joined", b.name);
     return mid;
@@ -449,7 +468,7 @@ async function body(req: Request): Promise<any> {
 // ---- requests ----------------------------------------------------------
 
 // Handled in their own files; the member's key is checked first.
-const FEATURE_ACTIONS = ["local", "push", MEDIA_ACTIONS, PUZZLE_ACTIONS].join("|");
+const FEATURE_ACTIONS = ["local", "push", MEDIA_ACTIONS, PUZZLE_ACTIONS, NHIE_ACTIONS, VOICE_ACTIONS, COMMENT_ACTIONS].join("|");
 const FEATURES = new RegExp("^(" + FEATURE_ACTIONS + ")$");
 const ACTIONS = new RegExp("^(state|preview|join|answer|leave|remove|newlink|spin|paid|open|game|lang|" + FEATURE_ACTIONS + ")$");
 const PAGE_RE = /^\/(circle\/?|vicini\/?|c\/[a-z0-9]{10}(\/[jk]\/[a-z0-9]{16})?\/?)$/;
@@ -555,6 +574,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
         if (g.order.length >= g.maxPeople) throw new HttpErr(409, "This group is full (" + g.maxPeople + " of " + g.maxPeople + ").", { full: true });
         const mid = randId(8);
         g.members[mid] = { id: mid, name: memberName, location: place.location, tz: place.tz, keyHash, joinedAt: new Date().toISOString(), lang: cleanLang(b.lang) || undefined };
+        settleTurn(g, dayOf(g));
         g.order.push(mid);
         groupNews(g, "joined", memberName);
         return { mid, count: g.order.length, max: g.maxPeople, name: g.name };
@@ -573,14 +593,16 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       return json(await viewOf(req, url, g, await auth(req, g)));
     }
 
-    // Local page, notifications, photos, videos, links, report, block, puzzle.
+    // Local page, notifications, photos, videos, links, report, block, puzzle,
+    // Never Have I Ever, voice and comments.
     if (FEATURES.test(action)) {
       const me = await auth(req, g0);
       const c: Ctx = {
         id, action, req, url, g: g0, me, paused: isPaused(g0), origin: originOf(req, url),
         change: (fn) => mutate(id, async (g) => fn(g, await auth(req, g))),
       };
-      const out = (await localAction(c)) || (await notifyAction(c)) || (await mediaAction(c)) || (await puzzleAction(c));
+      const out = (await localAction(c)) || (await notifyAction(c)) || (await mediaAction(c)) || (await puzzleAction(c)) ||
+        (await nhieAction(c)) || (await voiceAction(c)) || (await commentAction(c));
       if (out instanceof Response) return out;
       if (!out) throw new HttpErr(405, "Not allowed");
       const g = (await loadGroup(id)) as Group;
@@ -600,6 +622,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
         // Keep 60 days of answers.
         const keys = Object.keys(g.answers).sort();
         while (keys.length > 60) delete g.answers[keys.shift() as string];
+        trimComments(g);
         const was = !!g.days?.includes(key);
         tidy(g);
         return !was && !!g.days?.includes(key);

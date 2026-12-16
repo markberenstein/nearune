@@ -3,6 +3,7 @@ import { sendPush } from "./push";
 import { uiTranslateBatch } from "./ui-translate";
 import { listGroupIds } from "./storage";
 import { changeGroup, dayOf, groupPaused, readGroup, type Group, type Member } from "./circle";
+import { turnOf } from "./circle-days";
 import { HttpErr, post, readBody, type Ctx, type Result } from "./circle-http";
 
 export type PushSub = { kind: "apns" | "fcm"; token: string; at: string };
@@ -148,6 +149,19 @@ async function nudge(g: Group, m: Member, now: number): Promise<void> {
   console.log("[circle-push] nudge id=" + g.id + " " + (ok ? "sent" : "failed") + " n=" + (count + 1));
 }
 
+const TURN_FROM = 9, TURN_TO = 12; // their morning
+/** "It's your turn to show the group your day", once, unless they already shared something today. */
+async function photoTurn(g: Group, m: Member, now: number): Promise<void> {
+  const day = dayOf(g, now);
+  if (!m.push?.length || m.turnDay === day || turnOf(g, day)?.today !== m.id) return;
+  const h = hourIn(m.tz, now);
+  if (h < TURN_FROM || h >= TURN_TO || (m.share && dayOf(g, Date.parse(m.share.at)) === day)) return;
+  const go = await changeGroup(g.id, (x) => { const y = x.members[m.id]; if (!y || y.turnDay === day) return false; y.turnDay = day; return true; });
+  if (!go) return;
+  const sent = await notify(g.id, m.id, { title: "It's your turn to show the group your day", body: "Share a photo or video with {0}.", bodySlot: g.name, tag: "photo" });
+  console.log("[circle-push] photo turn id=" + g.id + " " + (sent ? "sent" : "failed"));
+}
+
 let sweeping = false;
 /** Every 10 minutes (server.ts): nudges, and icon numbers after a new day starts. */
 export async function viciniSweep(now = Date.now()): Promise<void> {
@@ -159,7 +173,7 @@ export async function viciniSweep(now = Date.now()): Promise<void> {
       try {
         const g = await readGroup(id);
         if (!g || g.deleted || groupPaused(g)) continue;
-        for (const mid of [...g.order]) if (g.members[mid]) await nudge(g, g.members[mid], now);
+        for (const mid of [...g.order]) if (g.members[mid]) { await photoTurn(g, g.members[mid], now); await nudge(g, g.members[mid], now); }
         await syncBadges(g);
       } catch (e: any) { console.error("[circle-push] sweep failed id=" + id + " " + (e && e.message)); }
     }

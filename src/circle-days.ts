@@ -27,6 +27,29 @@ export function streakAt(days: string[], key: string): number {
   for (let d = key; days.includes(d); d = shiftDay(d, -1)) n++;
   return n;
 }
+// Whose turn it is to show the group their day. It moves on one person every
+// day, whether or not they shared anything. Only a starting point is saved;
+// settle() moves that point to today before anyone joins or leaves, so nobody
+// is skipped or asked twice because the group changed.
+export type Turn = { day: string; mid: string };
+type TurnGroup = { order: string[]; turn?: Turn };
+export function turnOf(g: TurnGroup, day: string): { today: string; next: string } | null {
+  const n = g.order.length;
+  if (n < 2) return null;
+  const from = g.turn && g.order.includes(g.turn.mid) ? g.turn : { day, mid: g.order[0] };
+  const passed = Math.max(0, Math.round((Date.parse(day) - Date.parse(from.day)) / 86400000));
+  const i = (g.order.indexOf(from.mid) + passed) % n;
+  return { today: g.order[i], next: g.order[(i + 1) % n] };
+}
+export function settleTurn(g: TurnGroup, day: string) {
+  g.turn = { day, mid: turnOf(g, day)?.today || g.order[0] };
+}
+/** Call before taking someone out: on their own day, the next person steps in. */
+export function leaveTurn(g: TurnGroup, mid: string, day: string) {
+  settleTurn(g, day);
+  if (g.turn!.mid === mid) g.turn!.mid = turnOf(g, day)?.next || "";
+}
+
 export function daysView(g: DayGroup, key: string) {
   const days = g.days || [], complete = days.includes(key);
   // Today still open: the streak up to yesterday is alive.

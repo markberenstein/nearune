@@ -10,6 +10,7 @@ process.chdir(mkdtempSync(join(tmpdir(), "vicini-test-")));
 for (const k of Object.keys(process.env)) if (/^(S3_|SLACK_|APNS_|APPLE_|FIREBASE|VICINI_|ELEVENLABS|VAPID|TMDB)/.test(k)) delete process.env[k];
 process.env.GROUP_ROOMS = "on";
 process.env.ANTHROPIC_API_KEY = "test";
+process.env.ELEVENLABS_API_KEY = "test";
 process.env.SLACK_ALERTS_WEBHOOK_URL = "https://slack.test/alerts";
 
 // Throwaway keys, so pushes are really signed and go to the fake Apple and Google below.
@@ -32,11 +33,20 @@ mock.module("node:http2", () => ({ default: { connect: () => ({
   },
 }) } }));
 
+/** The fake ElevenLabs: voices that exist, their labels, and what was read aloud. */
+export const eleven = { voices: new Map<string, string>(), read: [] as { voice: string; text: string }[], n: 0 };
 export const net = { asked: "", verdict: "OK", checks: 0, slack: [] as string[], news: [] as string[], translate: true, storyDelay: 0, songs: 0 };
 const news = (q: string) => '<?xml version="1.0"?><rss><channel><item><title>Duck elected honorary mayor of ' + q.split(",")[0].replace(/"/g, "").trim() + ' after parade - Test Times</title><link>https://news.test/duck</link><pubDate>' + new Date().toUTCString() + '</pubDate><source url="https://news.test">Test Times</source></item></channel></rss>';
 globalThis.fetch = (async (u: any, o: any) => {
   const url = new URL(String(u?.url || u));
   const at = (s: string) => url.href.includes(s);
+  if (at("api.elevenlabs.io")) {
+    const p = url.pathname.split("/");
+    if (at("/voices/add")) { const id = "own" + ++eleven.n; eleven.voices.set(id, String(o.body.get("name"))); return Response.json({ voice_id: id }); }
+    if (o?.method === "DELETE") { eleven.voices.delete(p[3]); return Response.json({}); }
+    if (at("/text-to-speech/")) { eleven.read.push({ voice: p[3], text: JSON.parse(o.body).text }); return new Response(new Uint8Array(900)); }
+    return Response.json({ voices: [{ voice_id: "stock", name: "S", category: "premade", labels: { gender: "female" } }] });
+  }
   if (at("oauth.test")) return Response.json({ access_token: "x" });
   if (at("fcm.googleapis.com")) {
     const m = JSON.parse(o.body).message;

@@ -88,6 +88,12 @@ export function buildCirclePageHtml(): string {
   .disc { position: absolute; width: 76px; height: 76px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; overflow: hidden; transform: rotate(calc(-1 * var(--turn, 0deg))); }
   .disc span { padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .disc.on { border: 3px solid var(--friend); }
+  .flag { text-align: right; margin-bottom: 9px; }
+  .flag span { position: relative; display: inline-block; background: #FFD166; color: #3A2600; font-weight: 800; font-size: 12.5px; padding: 5px 10px; border-radius: 10px; }
+  .flag span::after { content: ""; position: absolute; right: 40px; top: 100%; border: 7px solid transparent; border-top: 8px solid #FFD166; border-bottom: 0; }
+  .curtain { position: relative; height: 170px; border-radius: 18px; border: 2px solid #FFD166; margin-top: 12px; display: flex; align-items: center; justify-content: center; background: repeating-linear-gradient(90deg, #6B1533 0 18px, #8C2046 18px 36px); font-size: 64px; font-weight: 800; color: #FFD166; width: 100%; cursor: pointer; font-family: inherit; }
+  .gchoice { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+  .gchoice.truth { background: #FFD166; color: #3A2600; border-color: #FFD166; }
   .wheel.go, .wheel.go .disc { transition: transform 4.2s cubic-bezier(0.22, 0.7, 0.2, 1); }
   [hidden] { display: none !important; }
 </style>
@@ -231,16 +237,17 @@ export function buildCirclePageHtml(): string {
       '<header class="top"><a class="back" href="/vicini" data-nav>‹ Vicini</a></header>' +
       '<h1>Start a group</h1><p class="sub">You can invite the others next.</p>' +
       '<div class="card">' +
-      '<label>Who is it for?</label><div class="types">' +
+      '<label>Who is it for?</label><div class="flag"><span>There’s more fun with three</span></div><div class="types">' +
       '<button class="type" data-t="friends" aria-pressed="true"><b>Friends</b><span>up to 6</span></button>' +
       '<button class="type" data-t="family" aria-pressed="false"><b>Family</b><span>up to 6</span></button>' +
-      '<button class="type" data-t="thruple" aria-pressed="false"><b>Thruple</b><span>3 partners</span></button></div>' +
+      '<button class="type" data-t="thruple" aria-pressed="false"><b>Thruple</b><span>3 partners</span></button></div><p class="muted" id="adultNote" style="margin:8px 0 0" hidden>For three partners, 18 and older.</p>' +
       '<label for="gName">Group name</label><input type="text" id="gName" maxlength="40" placeholder="e.g. The Sunday crew">' +
       placeAndNameFields("c") +
       '<div style="margin-top:16px"><button class="btn wide" id="createBtn">Start 30 days free</button></div><div class="err" id="createErr"></div><p class="sub" style="margin-top:14px"><strong>30 days free.</strong> No payment details needed. You won’t be asked to pay until after the 30th day.</p><p class="muted">After that, it’s $4.99 a month for the whole group, paid by one of you. Nothing renews by itself.</p></div>';
     Array.prototype.forEach.call(app.querySelectorAll(".type"), function (b) {
       b.onclick = function () {
         type = b.getAttribute("data-t");
+        document.getElementById("adultNote").hidden = type !== "thruple";
         Array.prototype.forEach.call(app.querySelectorAll(".type"), function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
       };
     });
@@ -295,7 +302,7 @@ export function buildCirclePageHtml(): string {
       app.innerHTML = head +
         '<h1>Join ' + esc(p.name) + '</h1>' +
         '<p class="sub">' + esc(p.from) + ' invited you · ' + esc(label) + ' · ' + p.count + ' of ' + p.max + '</p>' +
-        '<p class="muted">Already in: ' + p.members.map(esc).join(", ") + '</p>' +
+        '<p class="muted">Already in: ' + p.members.map(esc).join(", ") + '</p>' + (p.groupType === "thruple" ? '<p class="muted">For three partners, 18 and older.</p>' : '') +
         '<div class="card">' + placeAndNameFields("j") +
         '<div style="margin-top:16px"><button class="btn wide" id="joinBtn">Join group</button></div><div class="err" id="joinErr"></div></div>';
       wireCity("j");
@@ -394,6 +401,72 @@ export function buildCirclePageHtml(): string {
     setTimeout(done, 4300);
   }
 
+  // ---- "The Third Degree", the surprise game in Thruple groups (rules in src/circle-game.ts) ----
+  var gameUi = {};
+  function gameBlock(s) { return s.game && !(s.pass && s.pass.paused) ? '<div class="card" id="gameCard" style="margin-top:16px"></div>' : ""; }
+  function wireGame(id, s) {
+    var box = document.getElementById("gameCard"), g = s.game;
+    if (!box) return;
+    function nameOf(mid) { var m = s.members.filter(function (x) { return x.id === mid; })[0]; return m ? m.name : ""; }
+    function seen(k) { try { return localStorage.getItem("vicini" + k + ":" + id); } catch (e) { return null; } }
+    function mark(k, v) { try { localStorage.setItem("vicini" + k + ":" + id, v); } catch (e) {} }
+    if (!g.open) {
+      box.innerHTML = '<button class="curtain" aria-label="A closed curtain">?</button><p class="muted center" id="gHint">A simple game of trivia to keep you thinking the same.</p>';
+      box.querySelector(".curtain").onclick = function () { document.getElementById("gHint").textContent = "Not yet. It needs all three of you."; };
+      return;
+    }
+    if (!seen("Curtain")) {
+      box.innerHTML = '<button class="curtain" aria-label="Open the curtain">!</button><div style="margin-top:12px"><button class="btn wide">Open the curtain</button></div>';
+      Array.prototype.forEach.call(box.querySelectorAll("button"), function (b) { b.onclick = function () { mark("Curtain", "1"); wireGame(id, s); }; });
+      return;
+    }
+    var ui = gameUi[id]; if (!ui || ui.n !== g.round) ui = gameUi[id] = { n: g.round, picks: [], step: seen("Reveal") === String(g.round) ? 5 : 0 };
+    var isStar = g.star === s.me, star = esc(nameOf(g.star));
+    var head = '<h2 style="margin-top:0">The Third Degree</h2><p class="muted">Round ' + g.part + ' of 3 · ' + (isStar ? "You’re in the spotlight" : star + " is in the spotlight") + '</p>';
+    function send(b, btn) {
+      if (btn) btn.disabled = true;
+      api("POST", "/circle/api/g/" + id + "/game", b, id).then(function (r) {
+        if (r.ok) return renderGroup(id, r.data);
+        if (btn) btn.disabled = false;
+        ui.err = r.data.error || "That didn’t work. Try again."; draw();
+      });
+    }
+    function draw() {
+      if (g.reveal) {
+        if (ui.step < 5) {
+          var q = g.questions[ui.step], t = g.reveal.picks[g.star][ui.step];
+          box.innerHTML = head + '<div class="q">' + esc((isStar ? q.you : q.them.replace("{star}", nameOf(g.star)))) + '</div><div class="gchoice truth">' + star + ": " + esc(q.choices[t]) + '</div>' +
+            s.members.filter(function (m) { return m.id !== g.star; }).map(function (m) { var p = g.reveal.picks[m.id][ui.step]; return '<div class="gchoice">' + (p === t ? "✓ " : "✗ ") + esc(m.name) + ": " + esc(q.choices[p]) + '</div>'; }).join("") +
+            '<div style="margin-top:14px"><button class="btn wide" id="gNext">' + (ui.step < 4 ? "Next answer" : "See the score") + '</button></div>';
+          document.getElementById("gNext").onclick = function () { ui.step++; if (ui.step === 5) mark("Reveal", String(g.round)); draw(); };
+          return;
+        }
+        box.innerHTML = head + (g.winners ? '<div class="q">🏆 ' + g.winners.map(function (w) { return esc(nameOf(w)); }).join(" and ") + (g.winners.length > 1 ? " know" : " knows") + ' you all best!</div>' : "") +
+          s.members.map(function (m) { var p = g.reveal.points[m.id]; return '<div class="gchoice">' + esc(m.name) + ' · ' + (g.totals[m.id] || 0) + (p == null ? " · spotlight" : " (+" + p + ")") + '</div>'; }).join("") +
+          '<div style="margin-top:14px"><button class="btn wide" id="gNext">' + (g.winners ? "Start a new show" : "Next round") + '</button></div><div class="err">' + esc(ui.err || "") + '</div>';
+        document.getElementById("gNext").onclick = function () { send({ next: true, round: g.round }, this); };
+        return;
+      }
+      if (g.mine) {
+        var wait = s.members.filter(function (m) { return g.played.indexOf(m.id) < 0; }).map(function (m) { return esc(m.name); });
+        box.innerHTML = head + '<p class="sub">You’re in. Waiting for ' + wait.join(" and ") + '.</p>';
+        return;
+      }
+      var i = ui.picks.length;
+      if (i === 5) {
+        box.innerHTML = head + '<p class="sub">All five picked. Once you lock them in, they can’t be changed.</p><button class="btn wide" id="gSend">Lock in my answers</button><div style="margin-top:8px"><button class="btn ghost wide" id="gRedo">Start over</button></div><div class="err">' + esc(ui.err || "") + '</div>';
+        document.getElementById("gSend").onclick = function () { send({ round: g.round, picks: ui.picks }, this); };
+        document.getElementById("gRedo").onclick = function () { ui.picks = []; draw(); };
+        return;
+      }
+      var qq = g.questions[i];
+      box.innerHTML = head + '<p class="muted">Question ' + (i + 1) + ' of 5 · ' + (isStar ? "Tell the truth. They’re guessing." : "What would " + star + " say?") + '</p><div class="q">' + esc(isStar ? qq.you : qq.them.replace("{star}", nameOf(g.star))) + '</div>' +
+        qq.choices.map(function (c, k) { return '<button class="gchoice" data-k="' + k + '">' + esc(c) + '</button>'; }).join("");
+      Array.prototype.forEach.call(box.querySelectorAll(".gchoice"), function (b) { b.onclick = function () { ui.picks.push(Number(b.getAttribute("data-k"))); draw(); }; });
+    }
+    draw();
+  }
+
   function renderGroup(id, s, isNew) {
     var paused = !!(s.pass && s.pass.paused);
     var local = store.groups[id];
@@ -443,9 +516,11 @@ export function buildCirclePageHtml(): string {
       '<h2>Your circle</h2><div class="carousel" id="car">' + cards + '</div>' +
       (s.members.length > 1 ? '<div class="dots" id="dots">' + s.members.map(function (m, i) { return '<i' + (i === 0 ? ' class="on"' : '') + '></i>'; }).join("") + '</div>' : '') +
       '<div id="removeConfirm"></div>' +
+      gameBlock(s) +
       '<h2>Group</h2><button class="btn danger" id="leaveBtn">Leave group</button><div id="leaveConfirm"></div>' + legalLinks(id);
 
     wirePass(id, s);
+    wireGame(id, s);
     var ansBtn = document.getElementById("ansBtn");
     if (ansBtn) ansBtn.onclick = function () {
       var t = val("ansIn");

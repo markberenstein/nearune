@@ -559,6 +559,9 @@ const RAW = String.raw`<!doctype html>
   .vicini-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 46px; margin: 10px 0 4px; padding: 10px 16px; border-radius: 999px; border: 1px solid #AEB6DD; background: #1B2450; color: #FFFFFF; font: inherit; cursor: pointer; text-align: left; }
   .vicini-link-main { font-weight: 800; font-size: 0.95rem; color: #FFFFFF; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vicini-link-sub { font-weight: 700; font-size: 0.82rem; color: #FFCF66; flex-shrink: 0; }
+  .vicini-flag { text-align: right; margin-bottom: 9px; }
+  .vicini-flag span { position: relative; display: inline-block; background: #FFCF66; color: #1B1F3B; font-weight: 800; font-size: 0.78rem; padding: 5px 10px; border-radius: 10px; }
+  .vicini-flag span::after { content: ""; position: absolute; right: 34px; top: 100%; border: 7px solid transparent; border-top: 8px solid #FFCF66; border-bottom: 0; }
   .vicini-types { display: flex; gap: 6px; }
   .vicini-types .picker-btn { flex: 1; padding: 12px 4px; font-size: 0.88rem; }
   .vicini-form .picker-btn { background: #FFFFFF; color: #1B1F3B; border-color: #8A8FA8; }
@@ -9847,13 +9850,14 @@ const RAW = String.raw`<!doctype html>
     var f = viciniForm, wrap = h("div", { class: "picker-overlay" }), c = h("div", { class: "picker-card vicini-form" });
     c.appendChild(h("h2", { text: t("Start a group") }));
     c.appendChild(h("p", { text: t("It's separate from this room. New people never see your answers, photos or voice here.") }));
+    c.appendChild(h("div", { class: "vicini-flag" }, [h("span", { text: t("There's more fun with three") })]));
     var types = h("div", { class: "vicini-types" });
     [["friends", "Friends"], ["family", "Family"], ["thruple", "Thruple"]].forEach(function (o) {
       var b = h("button", { type: "button", class: "picker-btn" + (f.type === o[0] ? " on" : ""), "aria-pressed": f.type === o[0] ? "true" : "false", text: t(o[1]) });
       b.addEventListener("click", function () { f.type = o[0]; renderApp(); }); types.appendChild(b);
     });
     c.appendChild(types);
-    c.appendChild(h("p", { class: "vicini-note", text: f.type === "thruple" ? t("Up to 3 people") : t("Up to 6 people") }));
+    c.appendChild(h("p", { class: "vicini-note", text: f.type === "thruple" ? t("For three partners, 18 and older") : t("Up to 6 people") }));
     var inp = h("input", { type: "text", class: "vicini-name", maxlength: "40", placeholder: t("Name your group"), "aria-label": t("Name your group") });
     inp.value = f.name; inp.addEventListener("input", function () { f.name = inp.value; });
     c.appendChild(inp);

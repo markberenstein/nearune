@@ -180,6 +180,9 @@ something here changes, update this file in the same commit.
   two "world right now" buttons opens the card on Local Feel; the partner's Join card is on Today. Unset/off by default; `on`
   for all, or a comma list of room ids to test. Never in Make a friend rooms or before both joined.
   It makes a separate Vicini group; the room stays two people. Turn on once Vicini is live in both stores.
+- `VICINI_DEMO_GROUPS` = `<group id>:<number of sample members>`, comma separated: store reviewers' demo
+  groups. The sample members answer daily and play the game by themselves; a full one makes room for the
+  next reviewer. The Thruple game's rules are in `src/circle-game.ts`.
 - `/start` (`src/vicini-start.ts`): where Vicini's "Want something just for two?" lands. Name and city
   travel after the `#`, so they never reach the server.
 

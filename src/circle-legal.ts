@@ -21,6 +21,7 @@ const support = () => shell("Support", `<h1>Vicini Support</h1>
 <li><strong>How do I join a group?</strong> Open the invite link you were sent, or copy it and paste it under "Got an invite?" on Vicini's first screen.</li>
 <li><strong>How many people can be in a group?</strong> Friends and Family groups hold up to 6 people. A Thruple holds 3.</li>
 <li><strong>Why can't I see the answers?</strong> You see everyone's answers once you've answered today's question yourself.</li>
+<li><strong>What's behind the curtain in a Thruple?</strong> A game about the three of you. It opens once all three of you have answered the same day's question. One person answers five questions about themselves and the other two guess. There are no prizes and nothing to buy.</li>
 <li><strong>What does it cost?</strong> Each group is free for 30 days. After that it's $4.99 a month in the US for the whole group (prices vary by country), paid by one member. Nothing renews by itself.</li>
 <li><strong>Who pays?</strong> The sky spin picks one member each month. Whoever pays sits out until everyone has had a turn. If it isn't paid within 3 days, anyone in the group can pay, and the person picked has the next month instead.</li>
 <li><strong>What happens if nobody pays?</strong> The group is paused. Your last question, its answers and everyone's cards stay visible, and new questions start again when someone pays.</li>
@@ -37,6 +38,7 @@ const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
 <ul>
 <li>The name and city you type when you start or join a group, and the time zone for that city.</li>
 <li>Your answers to the daily questions. We keep the 60 most recent days with answers.</li>
+<li>In a Thruple, your picks and points in the group's game, until the next round or show starts.</li>
 <li>The group's name and type, who started it and when people joined.</li>
 <li>If you buy a group pass: the store's transaction number, the date, and the name you use in the group, so the group can see it's paid. We never see your card or your store account.</li>
 </ul>
@@ -58,7 +60,7 @@ const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
 <h2>Reporting</h2>
 <p>"Report a concern" in the app opens an email to us. We read it only to look into what you reported.</p>
 <h2>Children</h2>
-<p>Vicini isn't directed at children and isn't intended for anyone under 16.</p>
+<p>Vicini isn't directed at children and isn't intended for anyone under 16. Thruple groups are for adults 18 and older.</p>
 <h2>Contact</h2>
 <p>${MAIL}</p>`);
 
@@ -67,6 +69,8 @@ const terms = () => shell("Terms of Service", `<h1>Vicini Terms of Service</h1>
 <p>These terms cover Vicini by Nearune. By starting or joining a group, you agree to them.</p>
 <h2>Your group and its link</h2>
 <p>Anyone with the invite link can join until the group is full. Share it only with people you know.</p>
+<h2>Age</h2>
+<p>You must be 16 or older to use Vicini, and 18 or older to start or join a Thruple group.</p>
 <h2>Acceptable use</h2>
 <p>There is no tolerance for abusive or objectionable content. Don't post anything unlawful, harassing, threatening, hateful or sexually exploitative, or anything that isn't yours to share. We review reports and can remove content, people or whole groups that break these terms.</p>
 <h2>The group pass</h2>

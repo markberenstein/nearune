@@ -22,6 +22,7 @@ import {
   applyPayment, backupOpensAt, billingOn, canPay, confirmedPasses, coveredUntil, currentSpin, customerId, eligible, isDueGroup,
   isPaused, parseCustomer, spin, PASS_PRODUCT, type Billing,
 } from "./circle-billing";
+import { PER_ROUND, curtainOpen, ensureRound, gameView, nextRound, play, validPicks, type Game } from "./circle-game";
 
 export type GroupType = "friends" | "family" | "thruple";
 
@@ -51,6 +52,7 @@ type Group = {
   answers: Record<string, Record<string, { text: string; at: string }>>;
   deleted?: boolean;
   billing?: Billing;
+  game?: Game;  // Thruple game show (src/circle-game.ts)
 };
 
 const MAX_BY_TYPE: Record<GroupType, number> = { friends: 6, family: 6, thruple: 3 };
@@ -294,6 +296,7 @@ async function viewOf(req: Request, url: URL, g: Group, me: Member) {
     dayKey: key, question: questionFor(g, key),
     members,
     pass: passView(g, me),
+    game: gameView(g, me.id),
     answeredCount: Object.keys(today).filter((mid) => g.members[mid]).length,
     myAnswer: iAnswered ? today[me.id].text : null,
     // Everyone's answers only once you've answered yourself.
@@ -307,6 +310,42 @@ function dropMember(g: Group, mid: string) {
   g.order = g.order.filter((x) => x !== mid);
   for (const day of Object.keys(g.answers)) delete g.answers[day][mid];
   for (const p of g.billing?.payments || []) if (p.mid === mid) p.name = "a past member";
+  // Their game picks and points go too; whoever is left starts a fresh show.
+  if (g.game) g.game = { open: g.game.open, totals: {}, starred: [], deck: g.game.deck };
+}
+
+// ---- demo groups for the store reviewers --------------------------------
+//
+// VICINI_DEMO_GROUPS = "<group id>:<how many sample members>", comma separated.
+// The sample members (the first ones in the group) answer every day and play
+// the game by themselves, and a full group makes room for the next reviewer,
+// so one person can see everything on any day.
+function demoMembers(g: Group): string[] {
+  for (const x of (process.env.VICINI_DEMO_GROUPS || "").split(",")) {
+    const [gid, n] = x.trim().split(":");
+    if (gid === g.id) return g.order.slice(0, Math.max(0, Math.min(5, Number(n) || 0)));
+  }
+  return [];
+}
+const SAMPLE = ["Ooh, good one. I'd say a slow Sunday with all of you.", "I have to think about it, but probably my grandmother's kitchen.", "Easy: anything that makes the two of you laugh.", "Honestly? A long walk and no phone."];
+/** Keeps the game (and a demo group's sample members) up to date. Returns true if anything changed. */
+function tidy(g: Group): boolean {
+  if (isPaused(g)) return false;
+  let changed = false;
+  const demo = demoMembers(g), key = dayKeyIn(g.tz);
+  demo.forEach((m, i) => {
+    g.answers[key] = g.answers[key] || {};
+    if (!g.answers[key][m]) { g.answers[key][m] = { text: SAMPLE[i % SAMPLE.length], at: new Date().toISOString() }; changed = true; }
+  });
+  if (ensureRound(g)) changed = true;
+  const r = g.game?.round;
+  if (r && curtainOpen(g)) for (const m of demo) if (!r.picks[m] && play(g, m, r.n, Array.from({ length: PER_ROUND }, () => crypto.getRandomValues(new Uint8Array(1))[0] % 4))) changed = true;
+  return changed;
+}
+async function freshen(id: string): Promise<void> {
+  const g = await loadGroup(id);
+  // Try on a copy first, so an ordinary refresh never writes to storage.
+  if (g && !g.deleted && tidy(structuredClone(g))) await mutate(id, (g) => { tidy(g); });
 }
 
 // ---- started from a Nearune room (src/vicini-link.ts) ------------------
@@ -430,7 +469,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
     }
 
     // Everything else: /circle/api/g/<id>/<action>
-    const m = p.match(/^\/circle\/api\/g\/([a-z0-9]{10})\/(state|preview|join|answer|leave|remove|newlink|spin|paid|open)$/);
+    const m = p.match(/^\/circle\/api\/g\/([a-z0-9]{10})\/(state|preview|join|answer|leave|remove|newlink|spin|paid|open|game)$/);
     if (!m) throw new HttpErr(404, "Not found");
     const [, id, action] = m;
 
@@ -440,7 +479,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       const tok = url.searchParams.get("token") || "";
       if (tok !== g.invite.token) throw new HttpErr(410, "This invite link was replaced. Ask for a new one.", { expired: true });
       const creator = g.members[g.createdBy];
-      return json({ name: g.name, groupType: g.groupType, count: g.order.length, max: g.maxPeople, full: g.order.length >= g.maxPeople, from: creator ? creator.name : "", members: g.order.map((x) => g.members[x].name) });
+      return json({ name: g.name, groupType: g.groupType, count: g.order.length, max: g.maxPeople, full: g.order.length >= g.maxPeople && !demoMembers(g).length, from: creator ? creator.name : "", members: g.order.map((x) => g.members[x].name) });
     }
 
     // Opened from a Nearune room: this device gets its own key as that member.
@@ -465,6 +504,9 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       const keyHash = await sha(secret);
       const out = await mutate(id, (g) => {
         if (String(b.token || "") !== g.invite.token) throw new HttpErr(410, "This invite link was replaced. Ask for a new one.", { expired: true });
+        // A full demo group makes room: the last reviewer steps out.
+        const demo = demoMembers(g);
+        if (demo.length && g.order.length >= g.maxPeople) dropMember(g, g.order.filter((x) => !demo.includes(x))[0]);
         if (g.order.length >= g.maxPeople) throw new HttpErr(409, "This group is full (" + g.maxPeople + " of " + g.maxPeople + ").", { full: true });
         const mid = randId(8);
         g.members[mid] = { id: mid, name: memberName, location: place.location, tz: place.tz, keyHash, joinedAt: new Date().toISOString() };
@@ -479,8 +521,10 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
     if (!g0 || g0.deleted) throw new HttpErr(404, "This group doesn't exist any more.", { gone: true });
 
     if (action === "state" && req.method === "GET") {
-      const me = await auth(req, g0);
-      return json(await viewOf(req, url, g0, me));
+      await auth(req, g0);
+      await freshen(id);
+      const g = (await loadGroup(id)) as Group;
+      return json(await viewOf(req, url, g, await auth(req, g)));
     }
 
     if (action === "answer" && req.method === "POST") {
@@ -496,12 +540,32 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
         // Keep 60 days of answers.
         const keys = Object.keys(g.answers).sort();
         while (keys.length > 60) delete g.answers[keys.shift() as string];
+        tidy(g);
       });
       const g = (await loadGroup(id)) as Group;
       const me = await auth(req, g);
       const v = await viewOf(req, url, g, me);
       console.log("[circle] answered id=" + id + " " + v.answeredCount + "/" + v.count);
       return json(v);
+    }
+
+    // The Thruple game show: send your five picks, or deal the next round.
+    if (action === "game" && req.method === "POST") {
+      const b = await body(req);
+      const out = await mutate(id, async (g) => {
+        const me = await auth(req, g);
+        if (isPaused(g)) throw new HttpErr(402, "The group is paused until this month's pass is paid.", { paused: true });
+        if (!curtainOpen(g)) throw new HttpErr(409, "The curtain isn't open yet.");
+        const n = Number(b.round);
+        if (b.next === true) nextRound(g, n);
+        else if (!validPicks(b.picks)) throw new HttpErr(400, "Pick an answer for all five.");
+        else play(g, me.id, n, b.picks);
+        tidy(g);
+        return g.game?.round ? g.game.round.n + " " + Object.keys(g.game.round.picks).length + "/3" : "";
+      });
+      console.log("[circle] game id=" + id + " round " + out);
+      const g = (await loadGroup(id)) as Group;
+      return json(await viewOf(req, url, g, await auth(req, g)));
     }
 
     // The sky spin: the first tap decides, everyone else gets the same result.

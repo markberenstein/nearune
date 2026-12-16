@@ -1,0 +1,70 @@
+// Simulated phones for Vicini's group routes. Everything runs on local files in
+// a throwaway folder, and every outside service is faked: nothing leaves the PC.
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+process.chdir(mkdtempSync(join(tmpdir(), "vicini-test-")));
+for (const k of Object.keys(process.env)) if (/^(S3_|SLACK_|APNS_|APPLE_|FIREBASE|VICINI_|ELEVENLABS|VAPID|TMDB)/.test(k)) delete process.env[k];
+process.env.GROUP_ROOMS = "on";
+process.env.ANTHROPIC_API_KEY = "test";
+process.env.SLACK_ALERTS_WEBHOOK_URL = "https://slack.test/alerts";
+
+export const net = { verdict: "OK", checks: 0, slack: [] as string[], translate: true, storyDelay: 0, songs: 0 };
+const news = (q: string) => '<?xml version="1.0"?><rss><channel><item><title>Duck elected honorary mayor of ' + q.split(",")[0].replace(/"/g, "").trim() + ' after parade - Test Times</title><link>https://news.test/duck</link><pubDate>' + new Date().toUTCString() + '</pubDate><source url="https://news.test">Test Times</source></item></channel></rss>';
+globalThis.fetch = (async (u: any, o: any) => {
+  const url = new URL(String(u?.url || u));
+  const at = (s: string) => url.href.includes(s);
+  if (at("slack.test")) { net.slack.push(JSON.parse(o.body).text); return new Response("ok"); }
+  if (at("geocoding-api")) {
+    const name = url.searchParams.get("name") || "", lisbon = /lisbon/i.test(name);
+    return Response.json({ results: [{ name: name.split(",")[0], latitude: 37.5, longitude: -122.3, country: lisbon ? "Portugal" : "United States", country_code: lisbon ? "PT" : "US", admin1: lisbon ? "Lisbon" : "California", timezone: lisbon ? "Europe/Lisbon" : "America/Los_Angeles", feature_code: "PPL", population: 100000 }] });
+  }
+  if (at("anthropic")) {
+    const b = JSON.parse(o.body), sys = JSON.stringify(b.system || "");
+    if (sys.includes("content-safety screen")) { net.checks++; return Response.json({ content: [{ text: net.verdict }] }); }
+    if (sys.includes("on-screen wording")) { const lines = JSON.parse(b.messages[0].content.split("Lines:\n")[1]); return Response.json({ content: [{ text: JSON.stringify(lines.map((x: string) => "T " + x)) }] }); }
+    return Response.json({ content: [{ text: "1" }] });
+  }
+  if (at("translate")) {
+    if (!net.translate) throw new Error("down");
+    const q = url.searchParams.get("q") || "", tl = url.searchParams.get("tl") || "";
+    return Response.json([[["[" + tl + "] " + q, q]], null, "en"]);
+  }
+  if (at("news.google.com")) { if (net.storyDelay) await new Promise((r) => setTimeout(r, net.storyDelay)); return new Response(news(url.searchParams.get("q") || ""), { headers: { "content-type": "application/rss+xml" } }); }
+  if (at("applemarketingtools")) { net.songs++; return Response.json({ feed: { results: Array.from({ length: 10 }, (_, i) => ({ name: "Song " + (i + 1), artistName: "Artist", url: "https://music.apple.com/us/album/x/1?i=" + (i + 1), artworkUrl100: "https://art.test/a.jpg" })) } }); }
+  if (at("itunes.apple.com")) return Response.json({ feed: { entry: Array.from({ length: 5 }, (_, i) => ({ "im:name": { label: "Movie " + (i + 1) }, link: [], "im:image": [] })) } });
+  if (at("news.test")) return new Response("<html><body>A long free story about a duck.</body></html>");
+  throw new Error("blocked in tests: " + url.host);
+}) as any;
+
+const { handleCircle } = await import("../../src/circle");
+export type Phone = { id: string; mid: string; key: string };
+export async function call(method: string, path: string, body?: any, phone?: Phone, headers: Record<string, string> = {}): Promise<Response> {
+  const form = body instanceof FormData;
+  const req = new Request("https://nearune.test" + path, { method, body: body === undefined ? undefined : form ? body : JSON.stringify(body), headers: { ...(form || body === undefined ? {} : { "content-type": "application/json" }), ...(phone ? { "x-circle-key": phone.key } : {}), ...headers } });
+  const r = await handleCircle(req, new URL(req.url));
+  if (!r) throw new Error("not a Vicini address: " + path);
+  return r;
+}
+/** One action in the phone's group. */
+export async function act(p: Phone, action: string, body?: any, method = "POST"): Promise<{ status: number; d: any }> {
+  const r = await call(method, "/circle/api/g/" + p.id + "/" + action, method === "GET" ? undefined : body ?? {}, p);
+  return { status: r.status, d: await r.json() };
+}
+export const state = async (p: Phone) => (await act(p, "state", undefined, "GET")).d;
+export async function makeGroup(names: string[], groupType = "friends", langs: string[] = [], cities: string[] = []): Promise<Phone[]> {
+  const c: any = await (await call("POST", "/circle/api/create", { groupType, groupName: "Test crew", memberName: names[0], location: cities[0] || "San Mateo, CA, US", lang: langs[0] })).json();
+  const out: Phone[] = [{ id: c.id, mid: c.mid, key: c.mid + ":" + c.secret }];
+  const token = (await state(out[0])).invite.split("/j/")[1];
+  for (let i = 1; i < names.length; i++) out.push(await joinGroup(c.id, token, names[i], langs[i], cities[i]));
+  return out;
+}
+export async function joinGroup(id: string, token: string, memberName: string, lang?: string, location = "San Mateo, CA, US"): Promise<Phone> {
+  const j: any = await (await call("POST", "/circle/api/g/" + id + "/join", { token, memberName, location, lang })).json();
+  if (!j.mid) throw new Error("join failed: " + JSON.stringify(j));
+  return { id, mid: j.mid, key: j.mid + ":" + j.secret };
+}
+export const jpeg = (fill = 1, size = 1000) => { const b = Buffer.alloc(size, fill); b[0] = 0xff; b[1] = 0xd8; b[2] = 0xff; return b; };
+export const dataUrl = (b: Buffer) => "data:image/jpeg;base64," + b.toString("base64");
+export const member = (s: any, p: Phone) => s.members.find((m: any) => m.id === p.mid);

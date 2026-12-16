@@ -22,12 +22,15 @@ import {
   applyPayment, backupOpensAt, billingOn, canPay, confirmedPasses, coveredUntil, currentSpin, customerId, eligible, isDueGroup,
   isPaused, parseCustomer, spin, PASS_PRODUCT, type Billing,
 } from "./circle-billing";
-import { cleanLang, localize } from "./circle-lang";
+import { cleanLang, localize, localizeSaid } from "./circle-lang";
 import { PER_ROUND, curtainOpen, ensureRound, gameView, nextRound, play, validPicks, type Game } from "./circle-game";
+import { HttpErr, type Ctx } from "./circle-http";
+import { localAction } from "./circle-local";
+import { MEDIA_ACTIONS, deleteMemberFiles, forgetMember, isBlocked, mediaAction, shareView, type LinkShare, type Report, type Share } from "./circle-media";
 
 export type GroupType = "friends" | "family" | "thruple";
 
-type Member = {
+export type Member = {
   id: string;
   name: string;
   location: string;
@@ -37,9 +40,12 @@ type Member = {
   moreKeys?: string[];                  // other devices this member opened the group on
   open?: { code: string; at: string };  // lets a Nearune room open the group as this member
   joinedAt: string;
+  share?: Share;        // their one photo or video (src/circle-media.ts)
+  link?: LinkShare;     // their one link
+  blocked?: string[];   // members this person hid from their own screens
 };
 
-type Group = {
+export type Group = {
   id: string;
   kind: "group";
   name: string;
@@ -55,6 +61,7 @@ type Group = {
   deleted?: boolean;
   billing?: Billing;
   game?: Game;  // Thruple game show (src/circle-game.ts)
+  reports?: Report[]; // never sent to phones
 };
 
 const MAX_BY_TYPE: Record<GroupType, number> = { friends: 6, family: 6, thruple: 3 };
@@ -126,8 +133,6 @@ async function createGroup(g: Group) {
   cache.set(g.id, g);
   await writeSideFile(sideKey(g.id), JSON.stringify(g));
 }
-
-class HttpErr extends Error { constructor(public status: number, msg: string, public extra: any = {}) { super(msg); } }
 
 // ---- helpers ------------------------------------------------------------
 
@@ -288,19 +293,24 @@ async function viewOf(req: Request, url: URL, g: Group, me: Member) {
   const weathers = await Promise.all(g.order.map((mid) => weatherOf(g.members[mid].location)));
   const members = g.order.map((mid, i) => {
     const m = g.members[mid];
-    return { id: m.id, name: m.name, location: m.location, tz: m.tz, joinedAt: m.joinedAt, answered: !!today[mid], isCreator: mid === g.createdBy, weather: weathers[i] };
+    return { id: m.id, name: m.name, location: m.location, tz: m.tz, joinedAt: m.joinedAt, answered: !!today[mid], isCreator: mid === g.createdBy, weather: weathers[i], ...shareView(m, me) };
   });
   const full = g.order.length >= g.maxPeople;
   const lang = me.lang || "en", game = gameView(g, me.id), question = questionFor(g, key);
   // Everyone's answers only once you've answered yourself.
-  const shown = iAnswered ? g.order.filter((mid) => today[mid]).map((mid) => ({ mid, name: g.members[mid].name, text: today[mid].text, at: today[mid].at })) : null;
-  const loc = await localize(lang, question, shown, (mid) => g.members[mid]?.lang || "en", me.id, game && game.open ? game.questions : null);
+  const shown = iAnswered ? g.order.filter((mid) => today[mid] && !isBlocked(me, mid)).map((mid) => ({ mid, name: g.members[mid].name, text: today[mid].text, at: today[mid].at })) : null;
+  const langOf = (mid: string) => g.members[mid]?.lang || "en";
+  const [loc, caps, notes] = await Promise.all([
+    localize(lang, question, shown, langOf, me.id, game && game.open ? game.questions : null),
+    localizeSaid(lang, members.map((m) => ({ mid: m.id, text: m.photoCaption })), langOf, me.id),
+    localizeSaid(lang, members.map((m) => ({ mid: m.id, text: m.link?.note })), langOf, me.id),
+  ]);
   return {
     id: g.id, name: g.name, groupType: g.groupType, max: g.maxPeople, count: g.order.length,
     me: me.id, isCreator: me.id === g.createdBy,
     invite: full ? null : inviteUrl(req, url, g),
-    dayKey: key, lang, question: loc.question, questionEn: question, pending: loc.pending,
-    members,
+    dayKey: key, lang, question: loc.question, questionEn: question, pending: loc.pending || caps.pending || notes.pending,
+    members: members.map((m, i) => ({ ...m, photoCaptionTr: caps.trs[i], linkNoteTr: notes.trs[i] })),
     pass: passView(g, me),
     game: game && game.open && loc.game ? { ...game, questions: loc.game } : game,
     answeredCount: Object.keys(today).filter((mid) => g.members[mid]).length,
@@ -317,6 +327,12 @@ function dropMember(g: Group, mid: string) {
   for (const p of g.billing?.payments || []) if (p.mid === mid) p.name = "a past member";
   // Their game picks and points go too; whoever is left starts a fresh show.
   if (g.game) g.game = { open: g.game.open, totals: {}, starred: [], deck: g.game.deck };
+  forgetMember(g, mid);
+}
+/** Out of the group, with everything they shared. */
+async function removeMember(g: Group, mid: string) {
+  dropMember(g, mid);
+  await deleteMemberFiles(g.id, mid);
 }
 
 // ---- demo groups for the store reviewers --------------------------------
@@ -413,6 +429,8 @@ async function body(req: Request): Promise<any> {
 
 // ---- requests ----------------------------------------------------------
 
+const ACTIONS = new RegExp("^(state|preview|join|answer|leave|remove|newlink|spin|paid|open|game|lang|local|" + MEDIA_ACTIONS + ")$");
+const FEATURES = new RegExp("^(" + MEDIA_ACTIONS + ")$");
 const PAGE_RE = /^\/(circle\/?|vicini\/?|c\/[a-z0-9]{10}(\/[jk]\/[a-z0-9]{16})?\/?)$/;
 
 export async function handleCircle(req: Request, url: URL): Promise<Response | null> {
@@ -474,8 +492,8 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
     }
 
     // Everything else: /circle/api/g/<id>/<action>
-    const m = p.match(/^\/circle\/api\/g\/([a-z0-9]{10})\/(state|preview|join|answer|leave|remove|newlink|spin|paid|open|game|lang)$/);
-    if (!m) throw new HttpErr(404, "Not found");
+    const m = p.match(/^\/circle\/api\/g\/([a-z0-9]{10})\/([a-z-]+)$/);
+    if (!m || !ACTIONS.test(m[2])) throw new HttpErr(404, "Not found");
     const [, id, action] = m;
 
     if (action === "preview" && req.method === "GET") {
@@ -507,11 +525,11 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       const place = await checkPlace(clean(b.location, 80));
       const secret = randId(24);
       const keyHash = await sha(secret);
-      const out = await mutate(id, (g) => {
+      const out = await mutate(id, async (g) => {
         if (String(b.token || "") !== g.invite.token) throw new HttpErr(410, "This invite link was replaced. Ask for a new one.", { expired: true });
         // A full demo group makes room: the last reviewer steps out.
         const demo = demoMembers(g);
-        if (demo.length && g.order.length >= g.maxPeople) dropMember(g, g.order.filter((x) => !demo.includes(x))[0]);
+        if (demo.length && g.order.length >= g.maxPeople) await removeMember(g, g.order.filter((x) => !demo.includes(x))[0]);
         if (g.order.length >= g.maxPeople) throw new HttpErr(409, "This group is full (" + g.maxPeople + " of " + g.maxPeople + ").", { full: true });
         const mid = randId(8);
         g.members[mid] = { id: mid, name: memberName, location: place.location, tz: place.tz, keyHash, joinedAt: new Date().toISOString(), lang: cleanLang(b.lang) || undefined };
@@ -528,6 +546,20 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
     if (action === "state" && req.method === "GET") {
       await auth(req, g0);
       await freshen(id);
+      const g = (await loadGroup(id)) as Group;
+      return json(await viewOf(req, url, g, await auth(req, g)));
+    }
+
+    // Local page, photos, videos, links, report and block.
+    if (action === "local" || FEATURES.test(action)) {
+      const me = await auth(req, g0);
+      const c: Ctx = {
+        id, action, req, url, g: g0, me, paused: isPaused(g0), origin: originOf(req, url),
+        change: (fn) => mutate(id, async (g) => fn(g, await auth(req, g))),
+      };
+      const out = (await localAction(c)) || (await mediaAction(c));
+      if (out instanceof Response) return out;
+      if (!out) throw new HttpErr(405, "Not allowed");
       const g = (await loadGroup(id)) as Group;
       return json(await viewOf(req, url, g, await auth(req, g)));
     }
@@ -608,7 +640,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
     if (action === "leave" && req.method === "POST") {
       await mutate(id, async (g) => {
         const me = await auth(req, g);
-        dropMember(g, me.id);
+        await removeMember(g, me.id);
         if (!g.order.length) { g.deleted = true; g.name = ""; g.answers = {}; }
         else if (g.createdBy === me.id) g.createdBy = g.order[0];
       });
@@ -623,7 +655,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
         if (me.id !== g.createdBy) throw new HttpErr(403, "Only the person who started the group can remove someone.");
         const who = String(b.mid || "");
         if (!g.members[who] || who === me.id) throw new HttpErr(400, "That person isn't in the group.");
-        dropMember(g, who);
+        await removeMember(g, who);
       });
       console.log("[circle] removed id=" + id);
       const g = (await loadGroup(id)) as Group;

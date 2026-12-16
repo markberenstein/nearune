@@ -183,6 +183,10 @@ something here changes, update this file in the same commit.
 - `VICINI_DEMO_GROUPS` = `<group id>:<number of sample members>`, comma separated: store reviewers' demo
   groups. The sample members answer daily and play the game by themselves; a full one makes room for the
   next reviewer. The Thruple game's rules are in `src/circle-game.ts`.
+- **Vicini features** (from Dec 15, for app build 4): each lives in its own file, gets a `Ctx` (`src/circle-http.ts`) and is
+  called from `src/circle.ts`. Local page `circle-local.ts`; photo, video, link, report and block `circle-media.ts` (files under
+  `circle/<group>/` in storage, only sent to members, deleted when they leave). Tests: `bun test tests/circle-pass tests/circle-features`
+  (simulated phones, outside services faked).
 - `/start` (`src/vicini-start.ts`): where Vicini's "Want something just for two?" lands. Name and city
   travel after the `#`, so they never reach the server.
 

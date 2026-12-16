@@ -19,7 +19,8 @@ const soon = <T>(p: Promise<T>, ms: number, late: T) => Promise.race([p.catch(()
 
 // What members wrote. Only in memory, never saved: a restart just asks again.
 const said = new Map<string, string>(); // "" = already in that language
-async function translateAnswer(text: string, to: string, from: string): Promise<string | null> {
+/** What a member wrote, in another language. "" = already in it, null = couldn't. */
+export async function translateSaid(text: string, to: string, from: string): Promise<string | null> {
   const key = to + "::" + text;
   if (said.has(key)) return said.get(key)!;
   let out: string | null = null;
@@ -32,6 +33,12 @@ async function translateAnswer(text: string, to: string, from: string): Promise<
   if (said.size > 5000) said.clear();
   said.set(key, out);
   return out;
+}
+
+/** Short things members wrote (photo comments, notes) for one reader. Mine and empty ones are left alone. */
+export async function localizeSaid(lang: string, items: { mid: string; text: string | null | undefined }[], langOf: (mid: string) => string, me: string) {
+  const trs = await Promise.all(items.map((x) => (!x.text || x.mid === me ? "" : soon(translateSaid(x.text, lang, langOf(x.mid)), 6000, null))));
+  return { trs: trs.map((x) => x || null), pending: trs.some((x) => x === null) };
 }
 
 type Answer = { mid: string; name: string; text: string; at: string; tr?: string };
@@ -49,7 +56,7 @@ export async function localize(lang: string, question: string, answers: Answer[]
   const lines = lang === "en" ? [] : [question, ...(game || []).flatMap((q) => [q.you, q.them.replace("{star}", "{0}"), ...q.choices])];
   const [words, trs] = await Promise.all([
     lines.length ? soon(uiTranslateBatch(lines, lang), 6000, [] as string[]) : Promise.resolve([] as string[]),
-    Promise.all((answers || []).map((a) => (a.mid === me ? Promise.resolve("") : soon(translateAnswer(a.text, lang, langOf(a.mid)), 6000, null)))),
+    Promise.all((answers || []).map((a) => (a.mid === me ? Promise.resolve("") : soon(translateSaid(a.text, lang, langOf(a.mid)), 6000, null)))),
   ]);
   const w = (i: number) => words[i] || lines[i];
   if (lines.some((_, i) => !words[i])) pending = true;

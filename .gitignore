@@ -1,5 +1,6 @@
 node_modules/
 local-state*.json
 local-puzzle-*.jpg
+local-circle*
 local-icon-*.png
 .env

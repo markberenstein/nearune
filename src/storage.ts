@@ -88,6 +88,11 @@ export function localVideoPath(roomId: string, who: PersonKey): string {
   return roomId ? `./local-video-${roomId}-${who}` : `./local-video-${who}`;
 }
 
+// Vicini groups (src/circle.ts): photos, videos and puzzle pictures of one
+// group. Under circle/<id>/, next to the group's own circle/<id>.json.
+export function groupFileKey(gid: string, name: string): string { return `circle/${gid}/${name}`; }
+export function localGroupFilePath(gid: string, name: string): string { return `./local-circle-${gid}-${name}`; }
+
 export const useS3 = !!(Bun.env.S3_BUCKET && Bun.env.S3_ACCESS_KEY_ID);
 
 export const s3 = useS3

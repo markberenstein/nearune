@@ -87,7 +87,7 @@ home-page.ts 10, util.ts 9, qa.ts 3.
 | Comments | Per answer, any member. |
 | Photo of the day (Local tab) | **Rotating invitation** (Mark, Dec 14): each day one member, in turn, is invited to post a picture on the Local tab ("It's your turn to show the group your day"). One gentle notification in their morning; the turn moves to the next member the next day, whether or not they posted. Everyone else can still post any time. The Local tab shows whose turn it is today and who's next. |
 | Leave and remove | Any member can leave; creator can remove a member; room continues while ≥2 members; creator leaving passes creator to the longest member. |
-| Admin, Slack, join goal | Rooms list shows "Group (n/6)"; Slack alerts name the group; each person who joins a group from an invite counts toward the join goal. |
+| Admin, Slack, join goal | Rooms list shows "Group (n/6)"; Slack alerts name the group. Group joins do **not** count toward Nearune's join (blitz) goal (Mark, Dec 15). |
 | QA | Daily check renders a test group room with 3 and 6 members (contrast, layout at phone width, no script errors). |
 
 ## Stages

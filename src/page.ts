@@ -9886,8 +9886,8 @@ const RAW = String.raw`<!doctype html>
     c.appendChild(inp);
     c.appendChild(h("div", { class: "vicini-trial" }, [
       h("strong", { text: t("30 days free") }),
-      h("span", { text: t("No payment details needed. You won't be asked to pay until after the 30th day.") }),
-      h("span", { class: "vicini-after", text: t("After that, it's $4.99 a month for the whole group, paid by one of you. Nothing renews by itself.") }),
+      h("span", { text: t("No payment details needed. Nobody is asked to pay until after the 30th day.") }),
+      h("span", { class: "vicini-after", text: t("After that, a group pass is $4.99 a month in the US for the whole group, paid by one member. Prices vary by country. Nothing renews by itself. If nobody pays, the group pauses.") }),
     ]));
     c.appendChild(h("p", { class: "vicini-note", text: t("Your name and city are shared with the group.") }));
     if (viciniErr) c.appendChild(h("p", { class: "vicini-err", text: viciniErr }));

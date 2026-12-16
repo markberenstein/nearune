@@ -67,7 +67,7 @@ export type Round = { n: number; star: string; qs: number[]; picks: Record<strin
 export type Game = { open?: boolean; round?: Round; totals: Record<string, number>; deck: number[]; starred: string[] };
 type GameGroup = { groupType: string; order: string[]; answers: Record<string, Record<string, unknown>>; game?: Game };
 
-function randInt(n: number): number {
+export function randInt(n: number): number {
   const limit = Math.floor(0x100000000 / n) * n;
   for (;;) { const x = crypto.getRandomValues(new Uint32Array(1))[0]; if (x < limit) return x % n; }
 }
@@ -123,6 +123,13 @@ export function score(r: Round, mid: string): number {
   return right * POINTS + (right === PER_ROUND ? PERFECT : 0);
 }
 const finale = (g: GameGroup) => roundDone(g) && g.order.every((m) => g.game!.starred.includes(m));
+
+/** Points won outside the show (circle-voice-game.ts). False while there's no show they can count in: before it opens, or once its winner is announced. */
+export function addPoints(g: GameGroup, points: Record<string, number>): boolean {
+  if (!curtainOpen(g) || !g.game?.round || finale(g)) return false;
+  for (const [m, p] of Object.entries(points)) if (g.order.includes(m)) g.game.totals[m] = (g.game.totals[m] || 0) + p;
+  return true;
+}
 
 /** Deals the next round. Two taps at once deal only one. */
 export function nextRound(g: GameGroup, n: number): boolean {

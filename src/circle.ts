@@ -30,6 +30,7 @@ import { MEDIA_ACTIONS, deleteMemberFiles, forgetMember, isBlocked, mediaAction,
 import { daysView, leaveTurn, markDay, settleTurn, turnOf, type Turn } from "./circle-days";
 import { NHIE_ACTIONS, forgetNhie, nhieAction, type Nhie } from "./circle-nhie";
 import { VOICE_ACTIONS, dropVoice, voiceAction, type Voice } from "./circle-voice";
+import { ensureVoiceDay, voiceGameView, type VoiceGame } from "./circle-voice-game";
 import { COMMENT_ACTIONS, commentAction, commentsView, forgetComments, trimComments, type Comments } from "./circle-comments";
 import { PUZZLE_ACTIONS, ensureLoader, forgetPuzzle, puzzleAction, type Puzzle } from "./circle-puzzle";
 import { circleCard, circleIcon, linkPreview } from "./circle-card";
@@ -75,6 +76,7 @@ export type Group = {
   deleted?: boolean;
   billing?: Billing;
   game?: Game;  // Thruple game show (src/circle-game.ts)
+  voiceGame?: VoiceGame; // Thruple voice of the day (src/circle-voice-game.ts)
   days?: string[];    // complete days (src/circle-days.ts)
   puzzle?: Puzzle;    // src/circle-puzzle.ts
   nhie?: Nhie;        // Never Have I Ever (src/circle-nhie.ts)
@@ -205,7 +207,7 @@ function pools(): Record<GroupType, string[]> {
   return POOLS;
 }
 // Day 1 of a group gets question 1.
-function questionFor(g: Group, key: string) {
+export function questionFor(g: Group, key: string) {
   const pool = pools()[g.groupType] || pools().friends;
   const n = Math.max(0, Math.floor((keyMs(key) - keyMs(dayKeyIn(g.tz, new Date(g.createdAt)))) / DAY_MS));
   return pool[n % pool.length];
@@ -396,6 +398,7 @@ async function viewOf(req: Request, url: URL, g: Group, me: Member) {
     members: members.map((m, i) => ({ ...m, photoCaptionTr: caps.trs[i], linkNoteTr: notes.trs[i] })),
     pass: passView(g, me), freeUntil: freeUntil(g),
     game: game && game.open && loc.game ? { ...game, questions: loc.game } : game,
+    voiceGame: voiceGameView(g, me.id, demoMembers(g), isPaused(g) || g.order.some((mid) => isBlocked(me, mid))),
     answeredCount: Object.keys(today).filter((mid) => g.members[mid]).length,
     myAnswer: iAnswered ? today[me.id].text : null,
     answers: loc.answers && loc.answers.map((a) => ({ ...a, comments: com?.by[a.mid] || [] })),
@@ -420,6 +423,7 @@ function dropMember(g: Group, mid: string) {
   forgetCount(g, mid);
   // Their game picks and points go too; whoever is left starts a fresh show.
   if (g.game) g.game = { open: g.game.open, totals: {}, starred: [], deck: g.game.deck };
+  delete g.voiceGame;
   forgetMember(g, mid);
 }
 /** Out of the group, with everything they shared. */
@@ -465,6 +469,7 @@ function tidy(g: Group): boolean {
   const known = g.days?.length;
   if (markDay(g, key) || g.days!.length !== known) changed = true;
   if (ensureRound(g)) changed = true;
+  if (ensureVoiceDay(g, key, demo)) changed = true;
   if (ensureLoader(g)) changed = true;
   const r = g.game?.round;
   if (r && curtainOpen(g)) for (const m of demo) if (!r.picks[m] && play(g, m, r.n, Array.from({ length: PER_ROUND }, () => crypto.getRandomValues(new Uint8Array(1))[0] % 4))) changed = true;

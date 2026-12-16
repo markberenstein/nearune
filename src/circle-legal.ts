@@ -39,10 +39,10 @@ const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
 <li>The photo or video you share, its comment, and one link with its note, until you replace or delete it, or leave.</li>
 <li>Puzzle pictures with their questions and answers, until the group moves on to the next picture, and guesses.</li>
 <li>Your Never Have I Ever answers, for the 30 most recent rounds.</li>
-<li>If you record your voice: a code for the voice made from it. We don't keep the recording.</li>
+<li>If you record your voice: a code for the voice made from it, and when you agreed. We don't keep the recording.</li>
 <li>If you turn on notifications: your phone's notification code.</li>
 <li>If you block someone: that you did. If you report someone: the report, so we can look into it. We keep reports even after one of you leaves.</li>
-<li>In a Thruple, your picks and points in the group's game, until the next round or show starts.</li>
+<li>In a Thruple, your picks and points in the group's game, until the next round or show starts, and your guesses in the voice game, until the second day after.</li>
 <li>The group's name and type, who started it and when people joined.</li>
 <li>If you buy a group pass: the store's transaction number, the date, and the name you use in the group, so the group can see it's paid. We never see your card or your store account.</li>
 </ul>
@@ -57,7 +57,7 @@ const privacy = () => shell("Privacy Policy", `<h1>Vicini Privacy Policy</h1>
 <li><strong>ipapi.co</strong> receives your IP address when you open the start or join form, to suggest your city. We don't save the address, and you can type a different city.</li>
 <li><strong>Google Translate</strong>, with <strong>MyMemory</strong> as a backup, receives the text of answers, comments, photo and link notes, puzzle questions and answers, and story headlines, to translate them for a member who reads in another language. We don't add anyone's name to it, and we don't save the translation.</li>
 <li><strong>Anthropic</strong> (maker of Claude) runs our safety check: it receives photos, still pictures from videos, their comments, links with their notes, and puzzle pictures with their questions and answers, before they're shared. It also receives puzzle guesses with the right answer to check them, city names and news headlines to pick local stories, and a city name that looks misspelled. It translates Vicini's own wording, such as buttons and questions. It doesn't receive your answers to the daily questions. Comments on answers are checked for hurtful words on our own server.</li>
-<li><strong>ElevenLabs</strong> is used only if you choose to record your voice. It receives the recording, after you agree, and makes a voice that reads only what you wrote to your group. When someone taps to hear it, it receives the text being read. Everything else is read aloud by the phone's own voice.</li>
+<li><strong>ElevenLabs</strong> is used only if you choose to record your voice. It receives the recording, after you agree, and makes a voice that reads what you wrote to your group and, only if you join the voice game in a Thruple, the day's question. When someone taps to hear it, it receives the text being read. Everything else is read aloud by the phone's own voice.</li>
 <li><strong>Open-Meteo</strong> receives the city you typed, to find its time zone and location, and looks up the weather when Apple's service isn't available.</li>
 <li><strong>OpenStreetMap</strong> receives your rounded position, only when you tap "Locate me".</li>
 <li><strong>Apple WeatherKit</strong> receives the city's location, to show its weather and sky.</li>

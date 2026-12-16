@@ -114,3 +114,11 @@ test("unknown actions, wrong methods and the web page", async () => {
   const page = await call("GET", "/c/" + a.id); expect(page.status).toBe(200); expect(await page.text()).toContain("Vicini");
   process.env.GROUP_ROOMS = "off"; try { expect((await photo(a, a)).status).toBe(404); } finally { process.env.GROUP_ROOMS = "on"; }
 });
+
+test("the app's streamed video: one file, stills as text", async () => {
+  const { act, call, dataUrl, jpeg, makeGroup } = await import("./harness"); const [a] = await makeGroup(["Ana"]);
+  const send = (stills: string[]) => { const f = new FormData(); f.set("video", new Blob([new Uint8Array(5000)], { type: "video/quicktime" }), "v.mov"); stills.forEach((s, i) => f.set("still" + i, s)); f.set("caption", "Hi"); return call("POST", "/circle/api/g/" + a.id + "/video-upload", f, a); };
+  expect((await send([])).status).toBe(400); expect((await send(["nope"])).status).toBe(400);
+  expect((await send([dataUrl(jpeg(1)), dataUrl(jpeg(2))])).status).toBe(200);
+  const m = (await act(a, "state", undefined, "GET")).d.members[0]; expect(m.photoKind).toBe("video"); expect(m.photoCaption).toBe("Hi");
+});

@@ -143,6 +143,8 @@ export async function mediaAction(c: Ctx): Promise<Result> {
     if (video.size > MAX_VIDEO) throw new HttpErr(413, "That video is too big. Try a shorter one.", { tooLarge: true });
     const stills: Uint8Array[] = [];
     for (const f of (form.getAll("frame") as unknown[]).slice(0, 3)) if (f instanceof Blob) stills.push(checkJpeg(new Uint8Array(await f.arrayBuffer())));
+    // The app streams the video from disk, which can carry only one file: its stills come as text.
+    for (const k of ["still0", "still1", "still2"]) { const v = form.get(k) as unknown; if (typeof v === "string" && v && stills.length < 3) stills.push(jpegFrom(v)); }
     if (!stills.length) throw new HttpErr(400, "That video couldn't be read. Try a different one.");
     const caption = captionOf(form.get("caption"));
     for (let i = 0; i < stills.length; i++) await mustBeOk(c, "video", await moderateContentDetail({ image: stills[i], text: i ? "" : caption }));

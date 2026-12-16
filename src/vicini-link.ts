@@ -10,15 +10,9 @@ import { isPerson } from "./types";
 import { loadState, saveState } from "./storage";
 import { langFromNearune } from "./circle-lang";
 import { addMember, groupSummary, openPath, startGroup, type GroupType } from "./circle";
+import { roomCode, roomConnections, roomDisconnect, viciniInRooms } from "./circle-connect";
 
 export type ViciniLink = { gid: string; by: PersonKey; at: string; mids: Partial<Record<PersonKey, string>> };
-
-export function viciniInRooms(roomId: string): boolean {
-  const v = (process.env.VICINI_IN_ROOMS || "").trim().toLowerCase();
-  const groups = (process.env.GROUP_ROOMS || "").trim().toLowerCase();
-  if (groups !== "on" || !v || v === "off") return false;
-  return v === "on" || v.split(",").map((x) => x.trim()).includes(roomId || "main");
-}
 
 function eligible(roomId: string, s: State): boolean {
   const p: any = s.people || {};
@@ -55,7 +49,7 @@ function inTurn<T>(roomId: string, fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
-/** POST <room>/api/vicini { who, action?: "start" | "join", groupType?, groupName? } */
+/** POST <room>/api/vicini { who, action?: "start" | "join" | "code" | "disconnect", groupType?, groupName? } */
 export async function handleViciniRoom(roomId: string, body: any, origin: string): Promise<{ status: number; body: any }> {
   const who = body?.who as PersonKey;
   if (!isPerson(who)) return { status: 400, body: { error: "invalid" } };
@@ -80,6 +74,11 @@ export async function handleViciniRoom(roomId: string, body: any, origin: string
       s = await saveState(roomId, (x: any) => { if (x.vicini && x.vicini.gid === link.gid) x.vicini.mids[who] = mid; });
       console.log("[vicini-link] joined room=" + (roomId || "main") + " group=" + link.gid);
     }
-    return { status: 200, body: await view(roomId, s, who, origin) };
+    // A code that shows this person's song and travel city on their card in a
+    // group they're already in (src/circle-connect.ts).
+    if (body.action === "disconnect") await roomDisconnect(roomId, who);
+    const code = body.action === "code" ? await roomCode(roomId, who) : null;
+    const connected = await roomConnections(roomId, who).catch(() => 0);
+    return { status: 200, body: { ...(await view(roomId, s, who, origin)), connected, code } };
   });
 }

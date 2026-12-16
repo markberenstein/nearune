@@ -190,8 +190,9 @@ something here changes, update this file in the same commit.
   stops after 5 unanswered; pushes go out as `ai.nearune.vicini`, Android channel `vicini`). Puzzle `circle-puzzle.ts` (anyone adds, everyone but the uploader guesses once a day).
   Never Have I Ever `circle-nhie.ts` (Nearune's lists minus lines that say "you"), own voice `circle-voice.ts` (only ever reads what
   its owner wrote; deleted at ElevenLabs when they leave), comments `circle-comments.ts`, photo turns in `circle-days.ts`.
-  Group joins never count toward the
-  join goal. Tests: `bun test tests/circle-pass tests/circle-features`
+  Connect your Nearune `circle-connect.ts`: 6-letter code from the room (only while `VICINI_IN_ROOMS` is on), shows that person's own
+  song and travel city, their photo only if they turn it on; kept in `vicini-connect.json`, the room's record never changes.
+  Group joins never count toward the join goal. Tests: `bun test tests/circle-pass tests/circle-features`
   (simulated phones, outside services faked).
 - `/start` (`src/vicini-start.ts`): where Vicini's "Want something just for two?" lands. Name and city
   travel after the `#`, so they never reach the server.

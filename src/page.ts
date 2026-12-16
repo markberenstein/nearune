@@ -6676,6 +6676,7 @@ const RAW = String.raw`<!doctype html>
     if (activeTab === "puzzle" && friendLimited()) activeTab = "today";
     if (activeTab === "local") {
       addPart(app, "vicini", viciniCard);
+      addPart(app, "viciniCode", viciniCodeCard);
       addPart(app, "themesong", themeSongBlock);
       addPart(app, "news", newsLineBlock);
       addPart(app, "music", musicLineBlock);
@@ -9769,7 +9770,10 @@ const RAW = String.raw`<!doctype html>
   async function loadVicini() {
     if (!viewerKey || !state || state.origin === "friend" || Date.now() - viciniAt < 60000) return;
     viciniAt = Date.now();
+    var had = vicini;
     try { vicini = await viciniCall(); } catch (e) { return; }
+    // A code still waiting to be typed into Vicini stays on screen.
+    if (had && had.code && vicini && vicini.connected === had.connected) vicini.code = had.code;
     if (vicini && vicini.on) backgroundRender();
   }
   function viciniBy() { return h("p", { class: "vicini-by", text: t("Powered by Vicini") }); }
@@ -9780,7 +9784,7 @@ const RAW = String.raw`<!doctype html>
   }
   function viciniAct(body, step) {
     viciniBusy = true; viciniErr = ""; renderApp();
-    return viciniCall(body).then(function (d) { vicini = d; viciniForm = null; funnelPing(step); }, function (e) {
+    return viciniCall(body).then(function (d) { vicini = d; viciniForm = null; if (step) funnelPing(step); }, function (e) {
       viciniErr = e.code === "name" ? t("Give your group a name.") : e.code === "full" ? t("This group is full.") : t("That didn't work. Try again in a minute.");
     }).then(function () { viciniBusy = false; renderApp(); });
   }
@@ -9843,6 +9847,25 @@ const RAW = String.raw`<!doctype html>
       }));
       c.appendChild(row);
     }
+    c.appendChild(viciniBy());
+    return c;
+  }
+  // A code for a Vicini group they're already in (src/circle-connect.ts).
+  function viciniCodeCard() {
+    if (!vicini || !vicini.on) return null;
+    var c = h("div", { class: "vicini-card" });
+    c.appendChild(h("h3", { text: t("Already in a Vicini group?") }));
+    c.appendChild(h("p", { text: t("Show your song for today and the city you're traveling in on your card there. Nothing about the other person here is shared.") }));
+    if (vicini.code) {
+      c.appendChild(h("p", { style: "font-size:1.7rem;font-weight:800;letter-spacing:0.2em;text-align:center;color:#FFCF66", text: vicini.code }));
+      c.appendChild(h("p", { text: t("In Vicini, open your group, tap Connect your Nearune and type this code. It works once, within 7 days.") }));
+    } else if (vicini.connected) {
+      c.appendChild(h("p", { text: t("Connected.") }));
+    }
+    var row = h("div", { class: "vicini-row" });
+    if (!vicini.code) row.appendChild(viciniBtn(t("Get a code"), !vicini.connected, function () { viciniAct({ action: "code" }); }));
+    if (vicini.connected) row.appendChild(viciniBtn(t("Disconnect"), false, function () { viciniAct({ action: "disconnect" }); }));
+    if (row.childNodes.length) c.appendChild(row);
     c.appendChild(viciniBy());
     return c;
   }

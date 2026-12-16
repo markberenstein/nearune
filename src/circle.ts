@@ -32,6 +32,7 @@ import { NHIE_ACTIONS, forgetNhie, nhieAction, type Nhie } from "./circle-nhie";
 import { VOICE_ACTIONS, dropVoice, voiceAction, type Voice } from "./circle-voice";
 import { COMMENT_ACTIONS, commentAction, commentsView, forgetComments, trimComments, type Comments } from "./circle-comments";
 import { PUZZLE_ACTIONS, forgetPuzzle, puzzleAction, type Puzzle } from "./circle-puzzle";
+import { CONNECT_ACTIONS, connectAction, connectView, connectedCard, dropConnection, type Connected } from "./circle-connect";
 import { afterAnswer, groupNews, notifyAction, type Nudge, type PushSub } from "./circle-notify";
 
 export type GroupType = "friends" | "family" | "thruple";
@@ -52,6 +53,7 @@ export type Member = {
   push?: PushSub[];     // phones that said yes to notifications (src/circle-notify.ts)
   nudge?: Nudge;        // the last daily nudge
   turnDay?: string;     // the last day they were asked to show their day
+  nearune?: Connected;  // their own Nearune (src/circle-connect.ts)
   voice?: Voice;        // their own voice, at ElevenLabs (src/circle-voice.ts)
 };
 
@@ -315,10 +317,14 @@ async function viewOf(req: Request, url: URL, g: Group, me: Member) {
   const key = activeDay(g);
   const today = g.answers[key] || {};
   const iAnswered = !!today[me.id];
-  const weathers = await Promise.all(g.order.map((mid) => weatherOf(g.members[mid].location)));
+  const [weathers, cards, connect] = await Promise.all([
+    Promise.all(g.order.map((mid) => weatherOf(g.members[mid].location))),
+    Promise.all(g.order.map((mid) => connectedCard(g, g.members[mid], me))),
+    connectView(g, me),
+  ]);
   const members = g.order.map((mid, i) => {
     const m = g.members[mid];
-    return { id: m.id, name: m.name, location: m.location, tz: m.tz, joinedAt: m.joinedAt, answered: !!today[mid], isCreator: mid === g.createdBy, weather: weathers[i], hasVoice: !!m.voice && !isBlocked(me, mid), ...shareView(m, me) };
+    return { id: m.id, name: m.name, location: m.location, tz: m.tz, joinedAt: m.joinedAt, answered: !!today[mid], isCreator: mid === g.createdBy, weather: weathers[i], hasVoice: !!m.voice && !isBlocked(me, mid), nearune: cards[i], ...shareView(m, me) };
   });
   const full = g.order.length >= g.maxPeople;
   const lang = me.lang || "en", game = gameView(g, me.id), question = questionFor(g, key);
@@ -344,6 +350,7 @@ async function viewOf(req: Request, url: URL, g: Group, me: Member) {
     answers: loc.answers && loc.answers.map((a) => ({ ...a, comments: com?.by[a.mid] || [] })),
     days: daysView(g, key),
     turn: turnOf(g, key),
+    connect,
   };
 }
 
@@ -362,10 +369,11 @@ function dropMember(g: Group, mid: string) {
 }
 /** Out of the group, with everything they shared. */
 async function removeMember(g: Group, mid: string) {
-  const voice = g.members[mid].voice;
+  const { voice, nearune } = g.members[mid];
   dropMember(g, mid);
   await deleteMemberFiles(g.id, mid, forgetPuzzle(g, mid));
   await dropVoice(voice);
+  await dropConnection(nearune).catch((e) => console.error("[circle] disconnect failed id=" + g.id + " " + (e && e.message)));
 }
 
 // ---- demo groups for the store reviewers --------------------------------
@@ -468,7 +476,7 @@ async function body(req: Request): Promise<any> {
 // ---- requests ----------------------------------------------------------
 
 // Handled in their own files; the member's key is checked first.
-const FEATURE_ACTIONS = ["local", "push", MEDIA_ACTIONS, PUZZLE_ACTIONS, NHIE_ACTIONS, VOICE_ACTIONS, COMMENT_ACTIONS].join("|");
+const FEATURE_ACTIONS = ["local", "push", MEDIA_ACTIONS, PUZZLE_ACTIONS, NHIE_ACTIONS, VOICE_ACTIONS, COMMENT_ACTIONS, CONNECT_ACTIONS].join("|");
 const FEATURES = new RegExp("^(" + FEATURE_ACTIONS + ")$");
 const ACTIONS = new RegExp("^(state|preview|join|answer|leave|remove|newlink|spin|paid|open|game|lang|" + FEATURE_ACTIONS + ")$");
 const PAGE_RE = /^\/(circle\/?|vicini\/?|c\/[a-z0-9]{10}(\/[jk]\/[a-z0-9]{16})?\/?)$/;
@@ -594,7 +602,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
     }
 
     // Local page, notifications, photos, videos, links, report, block, puzzle,
-    // Never Have I Ever, voice and comments.
+    // Never Have I Ever, voice, comments and a connected Nearune.
     if (FEATURES.test(action)) {
       const me = await auth(req, g0);
       const c: Ctx = {
@@ -602,7 +610,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
         change: (fn) => mutate(id, async (g) => fn(g, await auth(req, g))),
       };
       const out = (await localAction(c)) || (await notifyAction(c)) || (await mediaAction(c)) || (await puzzleAction(c)) ||
-        (await nhieAction(c)) || (await voiceAction(c)) || (await commentAction(c));
+        (await nhieAction(c)) || (await voiceAction(c)) || (await commentAction(c)) || (await connectAction(c));
       if (out instanceof Response) return out;
       if (!out) throw new HttpErr(405, "Not allowed");
       const g = (await loadGroup(id)) as Group;

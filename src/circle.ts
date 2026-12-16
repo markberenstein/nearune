@@ -19,7 +19,7 @@ import { buildPageHtml } from "./page";
 import { buildCirclePageHtml } from "./circle-page";
 import { circleLegalPage } from "./circle-legal";
 import {
-  applyPayment, backupOpensAt, billingOn, canPay, confirmedPasses, coveredUntil, currentSpin, customerId, eligible, isDueGroup,
+  applyPayment, backupOpensAt, billingOn, canPay, confirmedPasses, coveredUntil, currentSpin, customerId, eligible, freeUntil, isDueGroup,
   isPaused, parseCustomer, spin, PASS_PRODUCT, type Billing,
 } from "./circle-billing";
 import { cleanLang, localize, localizeSaid } from "./circle-lang";
@@ -344,7 +344,7 @@ async function viewOf(req: Request, url: URL, g: Group, me: Member) {
     invite: full ? null : inviteUrl(req, url, g),
     dayKey: key, lang, question: loc.question, questionEn: question, pending: loc.pending || caps.pending || notes.pending || !!com?.pending,
     members: members.map((m, i) => ({ ...m, photoCaptionTr: caps.trs[i], linkNoteTr: notes.trs[i] })),
-    pass: passView(g, me),
+    pass: passView(g, me), freeUntil: freeUntil(g),
     game: game && game.open && loc.game ? { ...game, questions: loc.game } : game,
     answeredCount: Object.keys(today).filter((mid) => g.members[mid]).length,
     myAnswer: iAnswered ? today[me.id].text : null,
@@ -561,7 +561,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       const tok = url.searchParams.get("token") || "";
       if (tok !== g.invite.token) throw new HttpErr(410, "This invite link was replaced. Ask for a new one.", { expired: true });
       const creator = g.members[g.createdBy];
-      return json({ name: g.name, groupType: g.groupType, count: g.order.length, max: g.maxPeople, full: g.order.length >= g.maxPeople && !demoMembers(g).length, from: creator ? creator.name : "", members: g.order.map((x) => g.members[x].name) });
+      return json({ name: g.name, groupType: g.groupType, count: g.order.length, max: g.maxPeople, full: g.order.length >= g.maxPeople && !demoMembers(g).length, from: creator ? creator.name : "", freeUntil: freeUntil(g), members: g.order.map((x) => g.members[x].name) });
     }
 
     // Opened from a Nearune room: this device gets its own key as that member.

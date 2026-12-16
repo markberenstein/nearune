@@ -62,6 +62,12 @@ export function coveredUntil(g: BilledGroup): number {
   return isDueGroup(g.id) ? created : created + TRIAL_DAYS * DAY_MS;
 }
 
+/** When the 30 free days end, for a group still in them. Sent even while the pass is off. */
+export function freeUntil(g: BilledGroup, now = Date.now()): string | null {
+  const end = Date.parse(g.createdAt) + TRIAL_DAYS * DAY_MS;
+  return g.billing?.paidUntil || isDueGroup(g.id) || end <= now ? null : new Date(end).toISOString();
+}
+
 export function isPaused(g: BilledGroup, now = Date.now()): boolean {
   return billingOn(g) && now >= coveredUntil(g);
 }

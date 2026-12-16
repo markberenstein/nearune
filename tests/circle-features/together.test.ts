@@ -48,11 +48,11 @@ test("voice: agree first, no names sent, reads only that member's own words", as
   expect((await speak(b, { who: a.mid, what: "answer" })).status).toBe(404); // not before Ben answers
   await act(b, "answer", { text: "Tortilla" }); eleven.read = [];
   const r = await speak(b, { who: a.mid, what: "answer", text: "Something Ana never said" });
-  expect(r.headers.get("x-vicini-voice")).toBe("own"); expect(eleven.read).toEqual([{ voice: id, text: "Pancakes" }]);
+  expect(r.status).toBe(200); expect(eleven.read).toEqual([{ voice: id, text: "Pancakes" }]);
   await speak(b, { who: a.mid, what: "answer" }); expect(eleven.read.length).toBe(1); // played again, paid once
   await speak(b, { who: a.mid, what: "answer", translated: true }); expect(eleven.read[1]).toEqual({ voice: id, text: "[es] Pancakes" });
-  expect((await speak(b, { who: a.mid, what: "text", text: "A story" })).headers.get("x-vicini-voice")).toBe("stock"); expect(eleven.read[2].voice).toBe("stock");
-  expect((await speak(a, { who: b.mid, what: "answer" })).headers.get("x-vicini-voice")).toBe("stock");
+  // Stories, and people without a recorded voice, never reach ElevenLabs.
+  expect((await speak(b, { who: a.mid, what: "text", text: "A story" })).status).toBe(404); expect((await speak(a, { who: b.mid, what: "answer" })).status).toBe(404); expect(eleven.read.length).toBe(2);
   for (const x of [{ who: "__proto__", what: "answer" }, { who: a.mid, what: "keyHash" }, { what: "text", text: " " }]) expect((await speak(b, x)).status).toBe(404);
 });
 

@@ -9,6 +9,7 @@ import { rateLimit } from "./rate-limit";
 import { HttpErr, get, notPaused, post, readBody, type Ctx, type Result } from "./circle-http";
 import { alertSlack, slackSafe } from "./circle-notify";
 import { demoPicture } from "./circle-demo";
+import { eraseFile, keepFile } from "./circle-cleanup";
 import type { Group, Member } from "./circle";
 
 export type Share = { at: string; kind?: "video"; type?: string; v?: number; caption?: string; demo?: number };
@@ -23,23 +24,21 @@ const MAX_VIDEO = 60 * 1024 * 1024;
 // ---- files ----------------------------------------------------------------
 
 export async function putFile(gid: string, name: string, bytes: Uint8Array, type: string): Promise<void> {
+  await keepFile(gid, name);
   if (useS3 && s3) await s3.file(groupFileKey(gid, name)).write(bytes, { type });
   else await Bun.write(localGroupFilePath(gid, name), bytes);
 }
 export function groupFile(gid: string, name: string): any {
   return useS3 && s3 ? s3.file(groupFileKey(gid, name)) : Bun.file(localGroupFilePath(gid, name));
 }
-export async function dropFile(gid: string, name: string): Promise<void> {
-  const f = groupFile(gid, name);
-  if (await f.exists()) await f.delete();
-}
+export const dropFile = eraseFile;
 export const photoName = (mid: string) => "photo-" + mid + ".jpg";
 export const videoName = (mid: string) => "video-" + mid;
 
 /** Everything this member shared, gone from storage. */
 export async function deleteMemberFiles(gid: string, mid: string, more: string[] = []): Promise<void> {
   for (const n of [photoName(mid), videoName(mid), ...more]) {
-    try { await dropFile(gid, n); } catch (e: any) { console.error("[circle-media] delete failed id=" + gid + " " + n + " " + (e && e.message)); }
+    await dropFile(gid, n);
   }
 }
 

@@ -89,6 +89,18 @@ export async function deleteVoice(voiceId: string): Promise<void> {
   } catch {}
 }
 
+// The same, for Vicini (circle-cleanup.ts): true once the voice is really gone,
+// so a failure can be tried again.
+export async function removeVoice(voiceId: string): Promise<boolean> {
+  const key = Bun.env.ELEVENLABS_API_KEY;
+  if (!voiceId) return true;
+  if (!key) return false;
+  try {
+    const res = await fetch(ELEVENLABS_BASE + "/voices/" + encodeURIComponent(voiceId), { method: "DELETE", headers: { "xi-api-key": key }, signal: AbortSignal.timeout(10000) });
+    return res.ok || res.status === 404 || /voice_not_found|voice_does_not_exist/.test(await res.text());
+  } catch { return false; }
+}
+
 // Synthesizes `text` spoken in the given cloned voice. Returns raw MP3 bytes
 // (ElevenLabs' default output format) or null on any failure — the caller
 // (the /api/speak handler) treats null the same as "no voice configured" so

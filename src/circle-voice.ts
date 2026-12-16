@@ -3,9 +3,11 @@
 // is deleted there when they delete it, record again, leave or are removed.
 //
 // A member's voice only ever reads words that member wrote in this group: the
-// phone says which line, and the server looks up the words.
-import { cloneVoice, defaultVoiceId, deleteVoice, parseVoiceSample, synthesizeSpeech } from "./voice";
-import { voiceGenderForName } from "./ai";
+// phone says which line, and the server looks up the words. Stories, and lines
+// by someone without a recorded voice, are read by the phone's own voice and
+// never reach ElevenLabs (Mark, Dec 15).
+import { cloneVoice, parseVoiceSample, synthesizeSpeech } from "./voice";
+import { eraseVoice } from "./circle-cleanup";
 import { translateSaid } from "./circle-lang";
 import { rateLimit } from "./rate-limit";
 import { currentDay, type Member } from "./circle";
@@ -29,7 +31,7 @@ async function say(text: string, voice: string): Promise<Uint8Array> {
 export async function dropVoice(v: Voice | undefined): Promise<void> {
   if (!v) return;
   for (const k of [...read.keys()]) if (k.startsWith(v.id + "::")) read.delete(k);
-  await deleteVoice(v.id);
+  await eraseVoice(v.id);
 }
 
 /** What this member wrote, if the person asking may see it. */
@@ -59,7 +61,7 @@ export async function voiceAction(c: Ctx): Promise<Result> {
     try {
       const old = await c.change((_g, me) => { const was = me.voice; me.voice = { id: made.voiceId, at: now, agreedAt: now }; return was; });
       await dropVoice(old);
-    } catch (e) { await deleteVoice(made.voiceId); throw e; } // left in the meantime
+    } catch (e) { await eraseVoice(made.voiceId); throw e; } // left in the meantime
     console.log("[circle] voice recorded id=" + c.id);
     return "view";
   }
@@ -70,21 +72,11 @@ export async function voiceAction(c: Ctx): Promise<Result> {
   if (post(c, "speak")) {
     if (!rateLimit("circle-speak:" + c.id, 120, HOUR)) throw new HttpErr(429, "That's a lot of listening. Try again in a little while.");
     const b = await readBody(c.req), who = String(b.who || "");
-    let text = "", voice = "", own = false;
-    if (b.what === "text") { // stories and questions, always in a stock voice
-      text = typeof b.text === "string" ? b.text.trim().slice(0, 1000) : "";
-      voice = text ? await defaultVoiceId("neutral") : "";
-    } else {
-      const m = Object.hasOwn(c.g.members, who) ? c.g.members[who] : null;
-      if (m && !isBlocked(c.me, m.id)) text = wordsOf(c, m, b);
-      if (m && text) {
-        if (b.translated === true) text = (await translateSaid(text, c.me.lang || "en", m.lang || "en")) || text;
-        own = !!m.voice;
-        voice = m.voice?.id || (await defaultVoiceId(await voiceGenderForName(m.name)));
-      }
-    }
-    if (!text) throw new HttpErr(404, "There's nothing to read aloud.");
-    return new Response((await say(text, voice)) as any, { headers: { "content-type": "audio/mpeg", "cache-control": "no-store", "x-vicini-voice": own ? "own" : "stock" } });
+    const m = Object.hasOwn(c.g.members, who) ? c.g.members[who] : null;
+    let text = m && m.voice && !isBlocked(c.me, m.id) ? wordsOf(c, m, b) : "";
+    if (!m?.voice || !text) throw new HttpErr(404, "There's nothing to read aloud.");
+    if (b.translated === true) text = (await translateSaid(text, c.me.lang || "en", m.lang || "en")) || text;
+    return new Response((await say(text, m.voice.id)) as any, { headers: { "content-type": "audio/mpeg", "cache-control": "no-store" } });
   }
   return null;
 }

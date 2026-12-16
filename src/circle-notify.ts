@@ -4,6 +4,7 @@ import { uiTranslateBatch } from "./ui-translate";
 import { listGroupIds } from "./storage";
 import { changeGroup, dayOf, groupPaused, readGroup, type Group, type Member } from "./circle";
 import { turnOf } from "./circle-days";
+import { retryErasures } from "./circle-cleanup";
 import { HttpErr, post, readBody, type Ctx, type Result } from "./circle-http";
 
 export type PushSub = { kind: "apns" | "fcm"; token: string; at: string };
@@ -48,7 +49,7 @@ export async function inLang(lang: string | undefined, line: string, slot = ""):
 const ofN = (lang: string | undefined, a: number, b: number) => (!lang || lang === "en" ? a + " of " + b : a + "/" + b);
 
 const MAX_PHONES = 3;
-export type Note = { title: string; titleSlot?: string; body: string; bodySlot?: string; tag: string };
+export type Note = { title: string; titleSlot?: string; body: string; bodySlot?: string; tag: string; page?: string };
 export async function notify(gid: string, mid: string, n: Note): Promise<boolean> {
   const g = await readGroup(gid), m = g?.members[mid];
   if (!g || !m?.push?.length) return false;
@@ -56,7 +57,7 @@ export async function notify(gid: string, mid: string, n: Note): Promise<boolean
   let ok = false;
   for (const p of m.push) {
     const badge = await badgeOf(p.token, g);
-    const r = await sendPush({ kind: p.kind, token: p.token, app: "vicini" }, { title, body, badge, tag: n.tag + "-" + gid, url: "/c/" + gid, lang: "en" });
+    const r = await sendPush({ kind: p.kind, token: p.token, app: "vicini" }, { title, body, badge, tag: n.tag + "-" + gid, url: "/c/" + gid + (n.page || ""), lang: "en" });
     if (r.ok) { ok = true; lastBadge.set(p.token, badge); }
     if (r.gone) await forgetToken(gid, p.token);
   }
@@ -158,7 +159,7 @@ async function photoTurn(g: Group, m: Member, now: number): Promise<void> {
   if (h < TURN_FROM || h >= TURN_TO || (m.share && dayOf(g, Date.parse(m.share.at)) === day)) return;
   const go = await changeGroup(g.id, (x) => { const y = x.members[m.id]; if (!y || y.turnDay === day) return false; y.turnDay = day; return true; });
   if (!go) return;
-  const sent = await notify(g.id, m.id, { title: "It's your turn to show the group your day", body: "Share a photo or video with {0}.", bodySlot: g.name, tag: "photo" });
+  const sent = await notify(g.id, m.id, { title: "It's your turn to show the group your day", body: "Share a photo or video with {0}.", bodySlot: g.name, tag: "photo", page: "/local" });
   console.log("[circle-push] photo turn id=" + g.id + " " + (sent ? "sent" : "failed"));
 }
 
@@ -169,6 +170,7 @@ export async function viciniSweep(now = Date.now()): Promise<void> {
   if (sweeping || (mode !== "on" && mode !== "test")) return;
   sweeping = true;
   try {
+    await retryErasures().catch((e) => console.error("[circle-cleanup] failed", e && e.message));
     for (const id of await listGroupIds()) {
       try {
         const g = await readGroup(id);

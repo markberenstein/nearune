@@ -49,7 +49,6 @@ ${head}
   .names { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; }
   .names button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface2); color: var(--ink); font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
   .names button[aria-pressed=true] { background: var(--ink); color: var(--on-accent); border-color: var(--ink); }
-  .carousel:focus-visible { outline: 2px solid var(--friend); outline-offset: 4px; border-radius: 18px; }
   h1 { font-size: 26px; line-height: 1.2; margin: 6px 0 4px; text-wrap: balance; }
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-soft); margin: 26px 0 10px; font-weight: 800; }
   p.sub { color: var(--ink-soft); margin: 0 0 12px; }
@@ -82,24 +81,8 @@ ${head}
   .ans .who { font-weight: 800; font-size: 14px; color: var(--friend); margin-bottom: 2px; }
   .ans .txt { white-space: pre-wrap; overflow-wrap: anywhere; }
   .muted { color: var(--ink-soft); font-size: 14px; }
-  .carousel { display: grid; grid-auto-flow: column; grid-auto-columns: 82%; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; -webkit-overflow-scrolling: touch; }
-  .carousel::-webkit-scrollbar { height: 6px; }
-  .carousel::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
-  .mcard { scroll-snap-align: start; min-width: 0; position: relative; overflow: hidden; background-color: var(--surface); }
-  .mcard .btn.danger { background: rgba(10,16,42,0.55); }
-  .mcard .pill { background: rgba(10,16,42,0.35); }
-  .mcard .pill.ok { background: var(--friend); }
   /* Your own live sky behind the whole group page, like Nearune and Alba. */
   #skyBg { position: fixed; inset: 0; z-index: -1; background: var(--bg); transition: background 0.6s; }
-  .mcard .nm { font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
-  .mcard .city { color: var(--ink-soft); font-size: 14px; margin-bottom: 12px; overflow-wrap: anywhere; }
-  .mcard .big { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-  .mcard .time { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .mcard .wx { font-size: 22px; font-weight: 700; white-space: nowrap; }
-  .mcard .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-  .dots { display: flex; justify-content: center; gap: 6px; margin-top: 6px; }
-  .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
-  .dots i.on { background: var(--ink); }
   .linkbox { font-size: 14px; color: var(--ink-soft); background: var(--surface2); border-radius: 10px; padding: 10px; overflow-wrap: anywhere; margin: 10px 0; user-select: all; }
   .invite { margin-top: 14px; }
   .callout { background: var(--friend); color: var(--on-friend); border-radius: 14px; padding: 12px 14px; font-weight: 700; }
@@ -459,6 +442,8 @@ ${head}
   function safeUrl(u) { return /^https:[/][/]/.test(u || "") ? esc(u) : ""; }
   function linkTo(u, words) { return safeUrl(u) ? '<a href="' + safeUrl(u) + '" target="_blank" rel="noopener noreferrer">' + words + '</a>' : words; }
 
+  function placeLine(m) { return esc(m.location) + ' · ' + esc(localTime(m.tz)) + (m.weather ? ' · ' + wxIcon(m.weather) + ' ' + Math.round(m.weather.temp) + '°' + esc(m.weather.unit) : ''); }
+
   function worldView(id, see, who) {
     if (!store.groups[id]) return groupView(id);
     var here = location.search, tries = 0, s = null, d = null;
@@ -481,7 +466,7 @@ ${head}
         load().then(function (rs) {
           var a = document.activeElement, typing = a && a.tagName === "INPUT" && a.value, v = app.querySelector("video");
           if (!still()) return;
-          if (rs[0].ok && rs[1].ok && !typing && !document.getElementById("pzShot") && !(v && !v.paused)) { s = rs[0].data; d = rs[1].data; draw(); } else again();
+          if (rs[0].ok && rs[1].ok && !typing && !document.getElementById("pzShot") && !app.querySelector(".confirm") && !(v && !v.paused)) { s = rs[0].data; d = rs[1].data; draw(); } else again();
         });
       }, d.pending && tries++ < 6 ? 4000 : 30000);
     }
@@ -504,8 +489,8 @@ ${head}
       if (mine && see === "today") { go("/c/" + id); return; }
       var body = see === "today" ? today() : see === "local" ? local() : see === "puzzle" ? puzzle() : never();
       app.innerHTML = '<header class="top"><a class="back" href="/c/' + id + '" data-nav>‹ Back to mine</a></header>' + people(s, m.id, see) +
-        '<h1>' + (mine ? "Your world" : esc(m.name) + "’s world") + '</h1><p class="sub">' + esc(m.location) + ' · ' + esc(localTime(m.tz)) + (m.weather ? ' · ' + wxIcon(m.weather) + ' ' + Math.round(m.weather.temp) + '°' + esc(m.weather.unit) : '') + '</p>' +
-        placeButtons(m.id, see) + '<div id="wBody">' + body + '</div><div class="err" id="wErr" role="alert"></div>' + legalLinks(id);
+        '<h1>' + (mine ? "Your world" : esc(m.name) + "’s world") + '</h1><p class="sub">' + placeLine(m) + '</p>' +
+        placeButtons(m.id, see) + '<div id="wBody">' + body + '</div><div class="err" id="wErr" role="alert"></div>' + (see === "today" && s.isCreator && !mine ? '<button class="btn danger" id="rmBtn">Remove from the group</button><div id="removeConfirm"></div>' : '') + legalLinks(id);
       navLinks(); wirePlaces(id); wire(); again();
 
       function card(x) { return '<div class="card" style="margin-top:14px">' + x + '</div>'; }
@@ -550,6 +535,16 @@ ${head}
             : paused ? '<p class="muted">The game starts again when the group is back on.</p>' : '<div class="split"><button class="btn" id="nvHave">I have</button><button class="btn ghost" id="nvNever">Never</button></div><p class="muted">' + d.answered + ' of ' + d.count + ' answered. Answer to see theirs.</p>'));
       }
       function wire() {
+        on("rmBtn", function () {
+          var box = document.getElementById("removeConfirm");
+          box.innerHTML = '<div class="confirm"><div>Remove ' + esc(m.name) + ' from the group?</div><div class="row" style="margin-top:10px"><button class="btn danger" id="rmYes">Remove</button><button class="btn ghost" id="rmNo">Cancel</button></div></div>';
+          box.scrollIntoView({ block: "nearest" });
+          on("rmNo", function () { box.innerHTML = ""; });
+          on("rmYes", function (b) {
+            b.disabled = true;
+            api("POST", "/circle/api/g/" + id + "/remove", { mid: m.id }, id).then(function (r) { if (r.ok) go("/c/" + id); else box.innerHTML = '<div class="err">' + esc(r.data.error || "Couldn’t remove.") + '</div>'; });
+          });
+        });
         on("nvHave", function (b) { act(b, "nhie-vote", { round: d.round, choice: "have" }); });
         on("nvNever", function (b) { act(b, "nhie-vote", { round: d.round, choice: "never" }); });
         on("nvNext", function (b) { act(b, "nhie-next", { round: d.round }); });
@@ -603,7 +598,6 @@ ${head}
       '<a style="color:inherit" href="/vicini/support">Support</a> · <a style="color:inherit" href="/vicini/privacy">Privacy</a> · <a style="color:inherit" href="/vicini/terms">Terms</a></p>';
   }
 
-  var lastCard = {};
   // ---- group pass (rules in src/circle-billing.ts) ----
   var seenSpin = {};
   function passDay(iso) { return new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric" }).format(new Date(iso)); }
@@ -749,20 +743,6 @@ ${head}
       }).join("") + '</div>' +
         '<p class="muted" style="margin:10px 0 0">' + (paused ? "New questions start again when the group is back on." : waiting.length ? "Waiting for " + esc(waiting.join(", ")) + "." : "Everyone answered today. ✨") + '</p>';
     }
-    // The others first, your own card last (Mark, Dec 14).
-    var circle = s.members.filter(function (m) { return m.id !== s.me; }).concat(s.members.filter(function (m) { return m.id === s.me; }));
-    var cards = circle.map(function (m) {
-      var w = m.weather;
-      var isMe = m.id === s.me;
-      var bg = w && w.sky ? ' style="background:' + esc(skyCss(w.sky)) + '"' : '';
-      return '<div class="card mcard"' + bg + '>' +
-        '<div class="nm">' + esc(m.name) + (isMe ? ' <span class="pill">You</span>' : '') + (m.isCreator ? ' <span class="pill">Started it</span>' : '') + '</div>' +
-        '<div class="city">' + esc(m.location) + '</div>' +
-        '<div class="big"><span class="time">' + esc(localTime(m.tz)) + '</span><span class="wx">' + (w ? wxIcon(w) + " " + Math.round(w.temp) + "°" + esc(w.unit) : "") + '</span></div>' +
-        '<div class="foot"><span class="pill' + (m.answered && !paused ? " ok" : "") + '">' + (paused ? "Paused" : m.answered ? "Answered today" : "Not answered yet today") + '</span>' +
-        (s.isCreator && !isMe ? '<button class="btn danger" data-remove="' + esc(m.id) + '" data-name="' + esc(m.name) + '" style="padding:6px 12px;font-size:13px">Remove</button>' : '') +
-        '</div>' + placeButtons(m.id) + '</div>';
-    }).join("");
     var mine = s.members.filter(function (m) { return m.id === s.me; })[0];
     setPageSky(mine && mine.weather ? mine.weather.sky : null);
     var spots = s.max - s.count;
@@ -776,14 +756,10 @@ ${head}
 
     app.innerHTML =
       '<header class="top"><a class="back" href="/vicini" data-nav>‹ Vicini</a></header>' + people(s, s.me, "today") +
-      '<h1>' + esc(s.name) + '</h1><p class="sub">' + esc(TYPE_LABEL[s.groupType] || "Group") + ' · ' + s.count + ' of ' + s.max + '</p>' +
+      '<h1>' + esc(s.name) + '</h1><p class="sub">' + esc(TYPE_LABEL[s.groupType] || "Group") + ' · ' + s.count + ' of ' + s.max + (mine ? '<br>' + placeLine(mine) : '') + '</p>' + placeButtons(s.me, "today") +
       passBlock(s) +
       inviteBlock +
       '<h2>' + (paused ? 'Last question' : 'Today’s question') + '</h2><div class="card"><div class="q">' + esc(s.question) + '</div>' + qBlock + '</div>' +
-      '<h2>Your circle</h2>' + (circle.length > 1 ? '<p class="muted" style="margin:0 0 10px">Tap a name at the top to open that person’s world.</p>' : '') +
-      '<div class="carousel" id="car" tabindex="0" role="group" aria-label="Group members. Use the left and right arrow keys.">' + cards + '</div>' +
-      (s.members.length > 1 ? '<div class="dots" id="dots">' + circle.map(function (m, i) { return '<i' + (i === 0 ? ' class="on"' : '') + '></i>'; }).join("") + '</div>' : '') +
-      '<div id="removeConfirm"></div>' +
       gameBlock(s) +
       langPicker(s) + '<h2>Group</h2><button class="btn danger" id="leaveBtn">Leave group</button><div id="leaveConfirm"></div>' + legalLinks(id);
 
@@ -834,17 +810,6 @@ ${head}
         });
       };
     };
-    Array.prototype.forEach.call(app.querySelectorAll("[data-remove]"), function (b) {
-      b.onclick = function () {
-        var box = document.getElementById("removeConfirm");
-        box.innerHTML = '<div class="confirm"><div>Remove ' + esc(b.getAttribute("data-name")) + ' from the group?</div><div class="row" style="margin-top:10px"><button class="btn danger" id="rmYes">Remove</button><button class="btn ghost" id="rmNo">Cancel</button></div></div>';
-        box.scrollIntoView({ block: "nearest" });
-        document.getElementById("rmNo").onclick = function () { box.innerHTML = ""; };
-        document.getElementById("rmYes").onclick = function () {
-          api("POST", "/circle/api/g/" + id + "/remove", { mid: b.getAttribute("data-remove") }, id).then(function (r) { if (r.ok) renderGroup(id, r.data); else box.innerHTML = '<div class="err">' + esc(r.data.error || "Couldn’t remove.") + '</div>'; });
-        };
-      };
-    });
     document.getElementById("leaveBtn").onclick = function () {
       var box = document.getElementById("leaveConfirm");
       box.innerHTML = '<div class="confirm"><div>Leave ' + esc(s.name) + '? Your name, city and answers are deleted from the group. You’ll need a new invite to come back.</div><div class="row" style="margin-top:10px"><button class="btn danger" id="lvYes">Leave</button><button class="btn ghost" id="lvNo">Cancel</button></div></div>';
@@ -853,24 +818,6 @@ ${head}
         api("POST", "/circle/api/g/" + id + "/leave", {}, id).then(function (r) { if (r.ok) { forget(id); go("/vicini"); } });
       };
     };
-    var car = document.getElementById("car"), dots = document.getElementById("dots");
-    if (car && dots) {
-      var at = 0, step = function () { return car.firstElementChild.getBoundingClientRect().width + 12; };
-      // The last card can't reach the left edge, so the end of the row counts as the last one.
-      var mark = function () {
-        at = car.scrollLeft >= car.scrollWidth - car.clientWidth - 2 ? circle.length - 1 : Math.round(car.scrollLeft / step());
-        Array.prototype.forEach.call(dots.children, function (d, j) { d.className = j === at ? "on" : ""; });
-        lastCard[id] = circle[at].id;
-      };
-      var show = function (i, quick) { i = Math.max(0, Math.min(circle.length - 1, i)); car.scrollTo({ left: i * step(), behavior: quick ? "instant" : "smooth" }); };
-      car.addEventListener("scroll", mark, { passive: true });
-      car.onkeydown = function (e) {
-        if (e.target !== car || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
-        e.preventDefault(); show(at + (e.key === "ArrowRight" ? 1 : -1));
-      };
-      // The page redraws every 30 seconds: stay on the same person.
-      circle.forEach(function (m, i) { if (i && m.id === lastCard[id]) show(i, true); });
-    }
     navLinks();
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(function () {

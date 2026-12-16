@@ -705,7 +705,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       if (!text) throw new HttpErr(400, "Write your answer first.");
       const completed = await mutate(id, async (g) => {
         const me = await auth(req, g);
-        if (isPaused(g)) throw new HttpErr(402, "The group is paused until this month's pass is paid.", { paused: true });
+        if (isPaused(g)) throw new HttpErr(402, "The group is paused until someone pays for this month's group pass.", { paused: true });
         const key = dayKeyIn(g.tz);
         g.answers[key] = g.answers[key] || {};
         g.answers[key][me.id] = { text, at: new Date().toISOString() };
@@ -738,7 +738,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
       const b = await body(req);
       const out = await mutate(id, async (g) => {
         const me = await auth(req, g);
-        if (isPaused(g)) throw new HttpErr(402, "The group is paused until this month's pass is paid.", { paused: true });
+        if (isPaused(g)) throw new HttpErr(402, "The group is paused until someone pays for this month's group pass.", { paused: true });
         if (!curtainOpen(g)) throw new HttpErr(409, "The curtain isn't open yet.");
         const n = Number(b.round);
         if (b.next === true) nextRound(g, n);

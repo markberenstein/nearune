@@ -314,7 +314,7 @@ ${head}
       '<button class="type" data-t="thruple" aria-pressed="false"><b>Thruple</b><span>3 partners</span></button></div><p class="muted" id="adultNote" style="margin:8px 0 0" hidden>For three partners, 18 and older.</p>' +
       '<label for="gName">Group name</label><input type="text" id="gName" maxlength="40" placeholder="e.g. The Sunday crew">' +
       placeAndNameFields("c") +
-      '<div style="margin-top:16px"><button class="btn wide" id="createBtn">Start 30 days free</button></div><div class="err" id="createErr"></div><p class="sub" style="margin-top:14px"><strong>30 days free.</strong> No payment details needed. You won’t be asked to pay until after the 30th day.</p><p class="muted">After that, it’s $4.99 a month for the whole group, paid by one of you. Nothing renews by itself.</p></div>';
+      '<div style="margin-top:16px"><button class="btn wide" id="createBtn">Start 30 days free</button></div><div class="err" id="createErr"></div><p class="sub" style="margin-top:14px"><strong>30 days free.</strong> No payment details needed. Nobody is asked to pay until after the 30th day.</p><p class="muted">' + PASS_LINE + '</p></div>';
     Array.prototype.forEach.call(app.querySelectorAll(".type"), function (b) {
       b.onclick = function () {
         type = b.getAttribute("data-t");
@@ -601,11 +601,13 @@ ${head}
   // ---- group pass (rules in src/circle-billing.ts) ----
   var seenSpin = {};
   function passDay(iso) { return new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric" }).format(new Date(iso)); }
+  // What it costs, in the same words as the app's PASS_LINE (src/components/Pass.tsx).
+  var PASS_LINE = "After that, a group pass is $4.99 a month in the US for the whole group, paid by one member. Prices vary by country. Nothing renews by itself. If nobody pays, the group pauses.";
   function passBlock(s) {
     var p = s.pass;
     if (!p) return "";
     if (!p.paused) {
-      return '<p class="muted">' + (p.trial ? "Free until " + passDay(p.until) + ". Nobody is asked to pay before then. After that, it’s $4.99 a month for the whole group, paid by one of you."
+      return '<p class="muted">' + (p.trial ? "Free for the whole group until " + passDay(p.until) + ", with no payment details needed. Nobody is asked to pay before then. " + PASS_LINE
         : "Paid until " + passDay(p.until) + (p.lastPaid ? ", thanks to " + esc(p.lastPaid.name) : "") + ".") + '</p>';
     }
     var people = p.among.map(function (mid) { return s.members.filter(function (m) { return m.id === mid; })[0]; }).filter(Boolean);
@@ -614,8 +616,8 @@ ${head}
       var sky = m.weather && m.weather.sky ? "background:" + skyCss(m.weather.sky) + ";" : "";
       return '<div class="disc" data-mid="' + esc(m.id) + '" style="' + esc(sky) + 'left:' + (94 + 94 * Math.cos(a)).toFixed(1) + 'px;top:' + (94 + 94 * Math.sin(a)).toFixed(1) + 'px"><span>' + esc(m.name) + '</span></div>';
     }).join("");
-    return '<div class="card paused"><div class="q">' + esc(s.name) + ' is paused</div><p class="sub">' + (p.trial ? "Your 30 free days are over. " : "This month’s pass has ended. ") +
-      'One of you pays $4.99 for the whole group for a month. Nothing renews by itself.</p>' +
+    return '<div class="card paused"><div class="q">' + esc(s.name) + ' is paused</div><p class="sub">' + (p.trial ? "Your 30 free days are over. " : "This month’s group pass has ended. ") +
+      'One member pays for a one-month group pass for the whole group. It’s $4.99 in the US. Prices vary by country. Nothing renews by itself.</p>' +
       '<div class="wheelbox"><div class="ptr"></div><div class="wheel" id="wheel">' + discs + '</div></div>' +
       '<div class="center" id="passMsg" aria-live="polite"></div><div class="err center" id="passErr"></div></div>';
   }
@@ -625,7 +627,7 @@ ${head}
     if (!p.spin) {
       seenSpin[id] = seenSpin[id] || "none";
       var many = p.among.length > 1;
-      msg.innerHTML = '<p class="muted">' + (many ? "Where the sky stops pays this month. Whoever pays sits out until everyone has had a turn." : "There’s only one person whose turn it can be this month.") + '</p>' +
+      msg.innerHTML = '<p class="muted">' + (many ? "Where the sky stops pays this month. It picks from whoever has paid the fewest months." : "There’s only one person whose turn it can be this month.") + '</p>' +
         '<button class="btn wide" id="spinBtn">' + (many ? "Spin the sky" : "See whose turn it is") + '</button>';
       document.getElementById("spinBtn").onclick = function () {
         var btn = this; btn.disabled = true;

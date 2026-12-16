@@ -21,5 +21,5 @@ export const get = (c: Ctx, action: string) => c.action === action && c.req.meth
 /** A feature's own answer (not the whole group). */
 export const ok = (body: unknown) => Response.json(body, { headers: { "cache-control": "no-store" } });
 export function notPaused(c: Ctx) {
-  if (c.paused) throw new HttpErr(402, "The group is paused until this month's pass is paid.", { paused: true });
+  if (c.paused) throw new HttpErr(402, "The group is paused until someone pays for this month's group pass.", { paused: true });
 }

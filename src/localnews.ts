@@ -270,8 +270,11 @@ function loadNewsState(): Promise<void> {
 
 async function saveNewsState(): Promise<void> {
   try {
-    // Keep only the last few days of pinned picks.
-    const keep = [...dailyPick.keys()].sort().slice(-60);
+    // Keep the last 10 days of picks for every place (a count cap of 60 kept
+    // well under a day once there were many places, so the 3-day fallback and
+    // the daily check's "has this place had news lately" lost their history).
+    const cutoff = new Date(Date.parse(todayKeyPT() + "T12:00:00Z") - 10 * 864e5).toISOString().slice(0, 10);
+    const keep = [...dailyPick.keys()].filter((k) => k.slice(0, 10) >= cutoff);
     const daily: Record<string, unknown> = {};
     for (const k of keep) daily[k] = dailyPick.get(k);
     await writeSideFile(NEWS_STATE_KEY, JSON.stringify({ seen: Object.fromEntries(seenStories), daily, nearby: Object.fromEntries(nearbyCache) }));
@@ -458,6 +461,21 @@ const SHORT_EXCLUDE = "-killed -dead -death -shooting -crash -fire -arrest -poli
 // here on purpose: if nothing genuinely on-theme turns up, this returns
 // null (no story shown that day) rather than falling back to an
 // unfiltered "top local headline", which would defeat the point.
+// How many of the last `days` days (before today) this place had a story.
+// 0 means a place with little local news (Ain Kercha, Algeria), where an
+// empty day is normal; the daily check treats that as a note, not a failure.
+export async function storyDaysRecently(location: string, days = 7): Promise<number> {
+  const q = (location || "").trim();
+  if (!q) return 0;
+  await loadNewsState();
+  let n = 0;
+  for (let d = 1; d <= days; d++) {
+    const day = new Date(Date.parse(todayKeyPT() + "T12:00:00Z") - d * 864e5).toISOString().slice(0, 10);
+    if (dailyPick.has(day + "|" + q)) n++;
+  }
+  return n;
+}
+
 export async function topLocalStory(location: string): Promise<LocalStory> {
   const q = (location || "").trim();
   if (!q) return null;

@@ -1,4 +1,4 @@
-import { topLocalStory, storyFits } from "./localnews";
+import { topLocalStory, storyFits, storyDaysRecently } from "./localnews";
 // Admin snapshot: room counts, city-level user locations (no names), and
 // ElevenLabs usage. Logged as one "[stats] {json}" line every hour on the hour
 // Pacific (and shortly after boot); scheduled tasks read the latest line from
@@ -291,7 +291,7 @@ export async function computeStats(full = true) {
     } catch { music.push({ country, chart: false, previewsOk: 0, total: 0, songs: [] }); }
   }
   let qa: any = null;
-  try { const r = await runQa(); qa = { at: r.at, ok: r.ok, failures: r.failures, fixed: r.fixed, checks: r.checks }; } catch {}
+  try { const r = await runQa(); qa = { at: r.at, day: r.day, ok: r.ok, failures: r.failures, fixed: r.fixed, checks: r.checks }; } catch {}
   // WeatherKit connection test for every city (the same call the app makes
   // for a person's background). It used to stop at 20 cities, so places past
   // the 20th showed no result. Runs 6 at a time to stay gentle on WeatherKit.
@@ -421,10 +421,15 @@ export async function computeStats(full = true) {
       let st: any = null;
       try { st = await topLocalStory(loc); } catch {}
       const onPlace = !!st && storyFits(st, loc);
-      nitems.push({ label: loc, ok: onPlace, note: !st ? "no story found today" : !onPlace ? "story does not name " + loc.split(",")[0].trim() + ": " + String(st.headline).slice(0, 80) : (st.near ? "nearby " + st.near + ": " : "") + String(st.headline).slice(0, 80) + (st.source ? " (" + st.source + ")" : "") + (st.access === "free" ? " - opens free" : " - link not verified") });
+      // A place with no story all week (and none today) has little local news:
+      // the room just leaves the story line out, so it's a note, not a failure.
+      const thin = !st && (await storyDaysRecently(loc).catch(() => 1)) === 0;
+      nitems.push({ label: loc, ok: onPlace || thin, note: thin ? "little local news here: no story in the last 7 days, so the room leaves the story line out" : !st ? "no story found today" : !onPlace ? "story does not name " + loc.split(",")[0].trim() + ": " + String(st.headline).slice(0, 80) : (st.near ? "nearby " + st.near + ": " : "") + String(st.headline).slice(0, 80) + (st.source ? " (" + st.source + ")" : "") + (st.access === "free" ? " - opens free" : " - link not verified") });
     }
     const nbad = nitems.filter((i) => !i.ok);
-    qa.checks.push({ name: "Quirky local stories (every active place)", ok: nbad.length === 0, items: nitems, detail: nitems.length === 0 ? "no active places" : nbad.length ? nbad.map((i) => i.label).join("; ") + ": no story today (not even from a nearby town), or the story does not name the city" : nitems.length + " places, all have a story" });
+    const nthin = nitems.filter((i) => i.ok && i.note.startsWith("little local news"));
+    const thinNote = nthin.length ? " (" + nthin.map((i) => i.label).join("; ") + ": little local news, no story this week)" : "";
+    qa.checks.push({ name: "Quirky local stories (every active place)", ok: nbad.length === 0, items: nitems, detail: nitems.length === 0 ? "no active places" : nbad.length ? nbad.map((i) => i.label).join("; ") + ": no story today (not even from a nearby town) though it had stories earlier this week, or the story does not name the place" + thinNote : (nitems.length - nthin.length) + " places have a story" + thinNote });
     if (nbad.length) { qa.ok = false; qa.failures.push("Local stories: no story for " + nbad.map((i) => i.label).join("; ")); }
   }
   // The "[qa] PASS/FAIL" line from runQa only counts its own checks (colors,

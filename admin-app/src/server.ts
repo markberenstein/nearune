@@ -245,7 +245,8 @@ Bun.serve({
       let histRaw: string | null = null;
       try { raw = await readSideFile("admin-stats.json"); } catch (err) { console.error("[admin] stats read failed", err); }
       try { histRaw = await readSideFile("admin-stats-history.json"); } catch (err) { console.error("[admin] stats history read failed", err); }
-      return new Response(buildAdminHome(raw, url.searchParams.get("secret") || "", url.searchParams.get("msg") || "", histRaw), {
+      const groups = await loadGroups().catch((err) => { console.error("[admin] groups failed", err); return [] as AdminGroup[]; });
+      return new Response(buildAdminHome(raw, url.searchParams.get("secret") || "", url.searchParams.get("msg") || "", histRaw, groups), {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
       });
     }
@@ -274,8 +275,7 @@ Bun.serve({
         const fdays = [7, 30, 90].includes(Number(url.searchParams.get("fdays"))) ? Number(url.searchParams.get("fdays")) : 7;
         let funnel = null;
         try { funnel = await funnelReport(fdays, true); } catch (err) { console.error("[admin] funnel report failed", err); }
-        const groups = await loadGroups().catch((err) => { console.error("[admin] groups failed", err); return [] as AdminGroup[]; });
-        return new Response(buildAnalyticsPage(summaries, funnel, url.searchParams.get("secret") || "", groups), {
+        return new Response(buildAnalyticsPage(summaries, funnel, url.searchParams.get("secret") || ""), {
           headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
         });
       }

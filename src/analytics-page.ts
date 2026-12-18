@@ -5,7 +5,7 @@
 
 import { ADMIN_HEAD, ADMIN_THEME_CSS, ADMIN_PTR, adminTabs } from "./admin-theme";
 import type { FunnelReport } from "./funnel";
-import { adminEsc as esc, funnelHtml, type AdminGroup, type AdminRoomSummary } from "./admin-page";
+import { adminEsc as esc, funnelHtml, type AdminRoomSummary } from "./admin-page";
 
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) + "%" : "—");
 
@@ -194,48 +194,7 @@ const LOGGED_STORE_TAPS: { at: string; store: "apple" | "google" }[] = [
   { at: "2026-12-12T20:30:40Z", store: "apple" }, // fuzzyharbor50
 ];
 
-// Vicini rooms created (groups, src/circle.ts) in the last `days` days, by type,
-// plus people who joined one by invite link. Invites sent or opened are not
-// tracked for groups yet, so only creations and joins are shown.
-function viciniHtml(groups: AdminGroup[], days: number): string {
-  const since = Date.now() - days * 86400000;
-  const made = groups.filter((g) => Date.parse(g.createdAt) >= since);
-  const big = groups.filter((g) => g.count > 3);
-  const heads = (gs: AdminGroup[]) => gs.reduce((a, g) => a + g.count, 0);
-  const joins = groups.reduce((a, g) => a + g.joined.filter((t) => Date.parse(t) >= since).length, 0);
-  const tiles = [
-    tile("Vicini rooms created", String(made.length), `last ${days} days &middot; ${groups.length} in all`),
-    tile("People in those rooms", String(heads(made)), `in the ${made.length} room${made.length === 1 ? "" : "s"} created in the last ${days} days`),
-    tile("5. More than 3 people", String(big.length), `Vicini rooms with 4 to 6 people now &middot; ${big.filter((g) => Date.parse(g.createdAt) >= since).length} of them started in the last ${days} days`),
-    tile("Joined by invite", String(joins), `people who joined a group from its link, last ${days} days`),
-  ].join("");
-  // One click on a type opens its rooms (plain <details>, no script).
-  const kinds: [string, string, string][] = [["4a", "Thruple", "thruple"], ["4b", "Family", "family"], ["4c", "Friends", "friends"]];
-  const blocks = kinds
-    .map(([no, label, key]) => {
-      const mine = made.filter((g) => g.key === key);
-      const rows = mine
-        .map((g) => `<tr><td>${esc(g.name) || "Unnamed"}<br><span class="muted small">${esc(g.id)}</span></td><td>${g.count} of ${g.max}</td><td>${esc(g.createdAt.slice(0, 10))}</td><td class="muted small">${g.people.map(esc).join("<br>")}</td></tr>`)
-        .join("");
-      const body = mine.length
-        ? `<div class="tblwrap"><table><thead><tr><th>Room</th><th>People</th><th>Started</th><th>Who</th></tr></thead><tbody>${rows}</tbody></table></div>`
-        : `<p class="muted small" style="margin:10px 0 0">None created in the last ${days} days.</p>`;
-      return `<details class="vk"><summary><span class="tl">${no}. ${esc(label)}</span><b class="tv">${mine.length}</b><span class="ts">${heads(mine)} people &middot; tap to see the rooms</span></summary>${body}</details>`;
-    })
-    .join("");
-  return `<style>
-    .vks { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; align-items:start; margin-bottom:16px; }
-    details.vk { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
-    details.vk[open] { grid-column:1 / -1; }
-    details.vk summary { cursor:pointer; list-style:none; display:flex; flex-direction:column; }
-    details.vk summary::-webkit-details-marker { display:none; }
-  </style>
-  <div class="tiles">${tiles}</div>
-  <div class="vks">${blocks}</div>
-  <p class="note">Invites sent and opened are not tracked for Vicini groups yet; "Joined by invite" counts people added after the person who started the group.</p>`;
-}
-
-export function buildAnalyticsPage(rooms: AdminRoomSummary[], rep: FunnelReport | null, secret: string, groups: AdminGroup[] = []): string {
+export function buildAnalyticsPage(rooms: AdminRoomSummary[], rep: FunnelReport | null, secret: string): string {
   const qs = "secret=" + encodeURIComponent(secret);
   const d = rep ? rep.days : 7;
   const toggle = [7, 30, 90]
@@ -392,12 +351,6 @@ ${ADMIN_THEME_CSS}
     <h2>Sign-up activity per hour</h2>
     <p class="hint">People who finished sign-up (started a room or joined from an invite), each hour of the last 24 hours in Pacific time. Test rooms (anyone named Test or Reviewer) are left out.</p>
     ${signupHoursHtml(rooms)}
-  </div>
-
-  <div class="card">
-    <h2>Vicini rooms created</h2>
-    <p class="hint">Group rooms from the Vicini app, by type. Not counted in the Nearune numbers above.</p>
-    ${viciniHtml(groups, d)}
   </div>
 
   ${rep ? `<div class="grid2">

@@ -676,7 +676,7 @@ ${head}
     function seen(k) { try { return localStorage.getItem("vicini" + k + ":" + id); } catch (e) { return null; } }
     function mark(k, v) { try { localStorage.setItem("vicini" + k + ":" + id, v); } catch (e) {} }
     if (!g.open) {
-      box.innerHTML = '<button class="curtain" aria-label="A closed curtain">?</button><p class="muted center" id="gHint">A simple game of trivia to keep you thinking the same.</p>';
+      box.innerHTML = '<button class="curtain" aria-label="A closed curtain">?</button><p class="muted center" id="gHint">A simple game of Friend Group Trivia.</p>';
       var left = s.members.filter(function (m) { return !m.answered; }).map(function (m) { return m.id === s.me ? "You" : esc(m.name); }), full = s.members.length === 3;
       if (full && left.length) box.insertAdjacentHTML("beforeend", '<p class="center" style="margin:10px 0 0"><b>It opens when all three of you have answered today’s question.</b></p><p class="muted center" style="margin:4px 0 0">Still to answer: ' + left.join(", ") + '</p>' + (s.myAnswer == null ? '<div style="margin-top:14px"><button class="btn wide" id="gAnswer">Answer today’s question</button></div>' : ''));
       var toAns = document.getElementById("gAnswer");

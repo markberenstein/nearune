@@ -158,6 +158,30 @@ export function buildHomePage(): string {
   } catch (e) {}
   jset(LS_ROOMS, rooms);
 
+  // A nearune.ai link that opens the app (an invite, or Nearune Connect from
+  // Vicini) while it's on this home screen: go to that page, as the room page
+  // does (page.ts handleAppUrl). Same once-only key for the launch link.
+  (function () {
+    try {
+      var CapApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+      if (!CapApp || !CapApp.addListener) return;
+      var go = function (raw, fromLaunch) {
+        try {
+          var u = new URL(raw);
+          if (u.hostname !== "nearune.ai") return;
+          if (fromLaunch) {
+            var seen = ""; try { seen = localStorage.getItem("nearuneLastLaunchUrl") || ""; } catch (e) {}
+            if (seen === raw) return;
+            try { localStorage.setItem("nearuneLastLaunchUrl", raw); } catch (e) {}
+          }
+          if ((location.pathname + location.search) !== (u.pathname + u.search)) location.href = u.pathname + u.search;
+        } catch (e) {}
+      };
+      CapApp.addListener("appUrlOpen", function (ev) { if (ev && ev.url) go(ev.url, false); });
+      if (CapApp.getLaunchUrl) CapApp.getLaunchUrl().then(function (r) { if (r && r.url) go(r.url, true); }, function () {});
+    } catch (e) {}
+  })();
+
   // Tapping a notification that carries a page (e.g. an invite reminder)
   // opens that page in the app.
   (function () {

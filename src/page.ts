@@ -9526,6 +9526,10 @@ const RAW = String.raw`<!doctype html>
         wrap.appendChild(dg);
       }
     }
+    // Your Nearune apps (Nearune Connect, src/nearune-connect.ts): Nearune's
+    // sibling apps in one place, connected or not (Mark, Dec 17).
+    var appsG = setGroup(t("Your Nearune apps"), nearuneAppRows());
+    if (appsG) wrap.appendChild(appsG);
     // Rooms
     wrap.appendChild(setGroup(t("Rooms"), [
       setRow(t("My rooms"), null, { href: "/home" }),
@@ -9551,6 +9555,32 @@ const RAW = String.raw`<!doctype html>
     return wrap;
   }
 
+  function scrollToPart(sel) {
+    setTimeout(function () { var c = document.querySelector(sel); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: "smooth", block: "center" }); }, 80);
+  }
+  function viciniStoreLink() {
+    var ua = navigator.userAgent || "";
+    if (/iphone|ipad|ipod/i.test(ua)) return "https://apps.apple.com/app/id6847483819";
+    if (/android/i.test(ua)) return "https://play.google.com/store/apps/details?id=ai.nearune.vicini";
+    return "/vicini";
+  }
+  function nearuneAppRows() {
+    if (!viewerKey) return [];
+    var rows = [];
+    var albaLinked = !!(state && state.albaLinked && state.albaLinked[viewerKey]);
+    if (albaLinked || !albaHiddenHere()) {
+      rows.push(albaLinked || albaLinkOn
+        ? setRow("Alba", function () { settingsOpen = false; setActiveTab("today"); renderApp(); scrollToPart(".theme-song"); }, { end: albaLinked ? t("Connected") + " \u203A" : t("Connect") + " \u203A" })
+        : setRow("Alba", null, { href: albaStoreLink(), end: t("Get") + " \u203A" }));
+    }
+    if (vicini && vicini.on) {
+      var vEnd = vicini.connected ? t("Connected") : vicini.group && vicini.group.mine ? vicini.group.name : t("Open");
+      rows.push(setRow("Vicini", function () { settingsOpen = false; setActiveTab("local"); renderApp(); scrollToPart("#viciniCard"); }, { end: vEnd + " \u203A" }));
+    } else {
+      rows.push(setRow("Vicini", null, { href: viciniStoreLink(), end: t("Get") + " \u203A" }));
+    }
+    return rows;
+  }
   function deleteConfirmScreen() {
     var card = h("div", { class: "card" }, [
       h("div", { class: "eyebrow" }, [h("span", { text: t("Delete this room") })]),

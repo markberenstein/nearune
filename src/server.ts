@@ -66,6 +66,7 @@ import { startQaSchedule, lastQaReport, runQa, roomQaOnce } from "./qa";
 const tzBackfillAt = new Map<string, number>();
 import { sendPush, pushConfigured, vapidPublicKey, anyPushConfigured, setBadgeResolver, rememberPushLang } from "./push";
 import { handleCircle } from "./circle";
+import { buildConnectPage } from "./nearune-connect";
 import { viciniSweep } from "./circle-notify";
 import { handleViciniRoom } from "./vicini-link";
 import { buildStartPage } from "./vicini-start";
@@ -521,6 +522,15 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
     }
     // Nearune Circle (group rooms) — off unless GROUP_ROOMS is set; see src/circle.ts.
+    // Nearune Connect (src/nearune-connect.ts): a sibling app (Vicini) opens
+    // nearune.ai/j/connect, which opens the Nearune app; one tap sends the
+    // person back with their code. /j/* already opens Nearune on both phones.
+    if (req.method === "GET" && url.pathname === "/j/connect") {
+      const page = buildConnectPage(url.searchParams.get("app") || "", url.searchParams.get("state") || "");
+      if (!page) return new Response("Not found", { status: 404 });
+      console.log("[connect] opened app=" + (url.searchParams.get("app") || ""));
+      return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    }
     const circleRes = await handleCircle(req, url);
     if (circleRes) return circleRes;
     // Behind Railway's proxy req.url is plain http; links we hand out (invite,

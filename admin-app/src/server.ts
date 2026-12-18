@@ -125,7 +125,7 @@ async function loadGroups(): Promise<AdminGroup[]> {
       if (!g || g.deleted) return null;
       const people = (g.order as string[]).map((m) => g.members[m]).filter(Boolean);
       return {
-        id, name: String(g.name || ""), type: TYPES[g.groupType] || "", count: people.length, max: g.maxPeople, createdAt: String(g.createdAt || ""),
+        id, name: String(g.name || ""), type: TYPES[g.groupType] || "", key: String(g.groupType || ""), joined: people.filter((p: any) => p.id !== g.createdBy).map((p: any) => String(p.joinedAt || "")).filter(Boolean), count: people.length, max: g.maxPeople, createdAt: String(g.createdAt || ""),
         people: people.map((p: any) => String(p.name || "") + (p.location ? ", " + p.location : "")),
         lastActive: Object.keys(g.answers || {}).filter((d) => Object.keys(g.answers[d]).length).sort().pop() || null,
         days: (g.days || []).length, phones: people.filter((p: any) => p.push?.length).length, reports: (g.reports || []).length,
@@ -274,7 +274,8 @@ Bun.serve({
         const fdays = [7, 30, 90].includes(Number(url.searchParams.get("fdays"))) ? Number(url.searchParams.get("fdays")) : 7;
         let funnel = null;
         try { funnel = await funnelReport(fdays, true); } catch (err) { console.error("[admin] funnel report failed", err); }
-        return new Response(buildAnalyticsPage(summaries, funnel, url.searchParams.get("secret") || ""), {
+        const groups = await loadGroups().catch((err) => { console.error("[admin] groups failed", err); return [] as AdminGroup[]; });
+        return new Response(buildAnalyticsPage(summaries, funnel, url.searchParams.get("secret") || "", groups), {
           headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
         });
       }

@@ -140,7 +140,7 @@ function bulkNotice(notice: string): string {
 
 // Vicini groups (src/circle.ts), in their own table: never mixed into the
 // two-person rooms or their counts. No answers or photos.
-export type AdminGroup = { id: string; name: string; type: string; count: number; max: number; people: string[]; createdAt: string; lastActive: string | null; days: number; phones: number; reports: number };
+export type AdminGroup = { id: string; name: string; type: string; key: string; joined: string[]; count: number; max: number; people: string[]; createdAt: string; lastActive: string | null; days: number; phones: number; reports: number };
 export function groupsHtml(groups: AdminGroup[]): string {
   if (!groups.length) return "";
   const rows = groups.map((g) => `<tr><td><b>Group (${g.count}/${g.max})</b><br>${adminEsc(g.name)}<br><span class="muted">${adminEsc(g.id)}, ${adminEsc(g.type)}</span></td><td>${g.people.map(adminEsc).join("<br>")}</td><td>${adminEsc(g.createdAt.slice(0, 10))}</td><td>${g.lastActive ? adminEsc(g.lastActive) : '<span class="muted">not yet</span>'}</td><td>${g.days}</td><td>${g.phones}</td><td>${g.reports ? '<span class="flag">' + g.reports + "</span>" : "0"}</td></tr>`).join("");

@@ -22,6 +22,10 @@ a.b{display:block;text-decoration:none;border-radius:999px;padding:15px 20px;fon
   if(who){document.getElementById("t").textContent="Just you and "+who;document.title="Nearune: just you and "+who;}
   // Never overwrite what they already use on Nearune.
   try{if(name&&city&&!localStorage.getItem("nearuneProfile"))localStorage.setItem("nearuneProfile",JSON.stringify({name:name,location:city,language:lang}));}catch(e){}
+  // Opened inside the Nearune app (nearune.ai/j/start is its app link): no
+  // download buttons, straight to starting a room for two.
+  var inApp=false;try{inApp=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());}catch(e){}
+  if(inApp){location.replace("/home?invite=1");return;}
   if(!(name&&city))document.getElementById("n").textContent="Nearune is free, and Vicini works the same without it.";
   var apple=document.getElementById("app"),play=document.getElementById("app2");
   if(/android/i.test(ua)){apple.hidden=true;apple.style.display="none";play.hidden=false;}

@@ -525,6 +525,11 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
     // Nearune Connect (src/nearune-connect.ts): a sibling app (Vicini) opens
     // nearune.ai/j/connect, which opens the Nearune app; one tap sends the
     // person back with their code. /j/* already opens Nearune on both phones.
+    // "Open Nearune" from a sibling app: opens the Nearune app at its home
+    // screen; in a browser (Nearune not installed), the download page.
+    if (req.method === "GET" && url.pathname === "/j/home") {
+      return new Response(null, { status: 302, headers: { location: "/get", "cache-control": "no-store" } });
+    }
     if (req.method === "GET" && url.pathname === "/j/connect") {
       const page = buildConnectPage(url.searchParams.get("app") || "", url.searchParams.get("state") || "");
       if (!page) return new Response("Not found", { status: 404 });
@@ -1225,7 +1230,11 @@ async function handleRequest(req: Request, server: any): Promise<Response> {
       });
     }
     // Vicini's "Want something just for two?" (src/vicini-start.ts).
-    if (req.method === "GET" && url.pathname === "/start") {
+    // /j/start is the same page at an address that opens the Nearune app
+    // (nearune.ai/j/* is Nearune's app link on iPhone and Android): with
+    // Nearune installed, "just for two" goes straight into the app. /start
+    // stays for Vicini versions that still use it.
+    if (req.method === "GET" && (url.pathname === "/start" || url.pathname === "/j/start")) {
       return new Response(buildStartPage(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
     }
 

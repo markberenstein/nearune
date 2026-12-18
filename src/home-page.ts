@@ -174,7 +174,9 @@ export function buildHomePage(): string {
             if (seen === raw) return;
             try { localStorage.setItem("nearuneLastLaunchUrl", raw); } catch (e) {}
           }
-          if ((location.pathname + location.search) !== (u.pathname + u.search)) location.href = u.pathname + u.search;
+          // In the app, "Open Nearune" (/j/home) is the home screen itself.
+          if (u.pathname === "/j/home") { if (location.pathname !== "/home") location.href = "/home"; return; }
+          if ((location.pathname + location.search + location.hash) !== (u.pathname + u.search + u.hash)) location.href = u.pathname + u.search + u.hash;
         } catch (e) {}
       };
       CapApp.addListener("appUrlOpen", function (ev) { if (ev && ev.url) go(ev.url, false); });

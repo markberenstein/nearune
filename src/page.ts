@@ -3944,7 +3944,8 @@ const RAW = String.raw`<!doctype html>
             );
             return;
           }
-          location.href = u.pathname + u.search;
+          if (u.pathname === "/j/home") { location.href = "/home"; return; }
+          location.href = u.pathname + u.search + u.hash;
         } catch (e) {}
       };
       CapApp.addListener("appUrlOpen", function (ev) { if (ev && ev.url) handleAppUrl(ev.url, false); });

@@ -583,6 +583,31 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
   }
 
   try {
+    // Admin tool: wipe test groups the same way the last person leaving does (names, answers,
+    // photos, voices and Nearune links gone; past payments and reports kept, and old links say
+    // the group is gone). Needs the x-cron-secret header. Body: { ids: [...], confirm: true };
+    // without confirm it only lists what it would do. Never the store reviewers' demo groups.
+    if (p === "/circle/api/admin/erase" && req.method === "POST") {
+      const secret = process.env.CRON_SECRET;
+      if (!secret || (req.headers.get("x-cron-secret") || "") !== secret) return json({ error: "forbidden" }, 403);
+      const b = await body(req);
+      const ids: string[] = Array.isArray(b.ids) ? b.ids.filter((x: any) => typeof x === "string" && ID_RE.test(x)).slice(0, 50) : [];
+      const keep = new Set([...(process.env.VICINI_DEMO_GROUPS || "").split(",").map((x) => x.trim().split(":")[0]),
+        ...(process.env.VICINI_DUE_GROUPS || "").split(",").map((x) => x.trim())].filter(Boolean));
+      const groups: any[] = [];
+      for (const id of ids) {
+        const g = await loadGroup(id);
+        if (!g || g.deleted) { groups.push({ id, status: "not found" }); continue; }
+        const info = { id, name: g.name, type: g.groupType, people: g.order.length, started: g.createdAt, payments: g.billing?.payments?.length || 0 };
+        if (keep.has(id)) { groups.push({ ...info, status: "kept: store reviewers' demo group" }); continue; }
+        if (b.confirm !== true) { groups.push({ ...info, status: "would erase" }); continue; }
+        await mutate(id, async (gg) => { for (const mid of [...gg.order]) await removeMember(gg, mid); eraseGroup(gg); });
+        console.log("[circle] admin erased id=" + id);
+        groups.push({ ...info, status: "erased" });
+      }
+      return json({ ok: true, confirm: b.confirm === true, groups });
+    }
+
     // Cities matching what's typed so far, for Start a group and the join screen.
     if (p === "/circle/api/places" && req.method === "GET") return json(await circlePlaces(url.searchParams.get("q") || ""), 200, cookieHeaders);
 

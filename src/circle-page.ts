@@ -123,6 +123,7 @@ ${head}
   function loadStore() { try { var s = JSON.parse(localStorage.getItem(LS) || "{}"); if (!s.groups) s.groups = {}; return s; } catch (e) { return { groups: {} }; } }
   function saveStore(s) { try { localStorage.setItem(LS, JSON.stringify(s)); } catch (e) {} }
   var store = loadStore();
+  var justJoined = null; // "You’ve joined <group>" until its ✕, this visit only (Mark, Dec 18)
   var app = document.getElementById("app");
   var refreshTimer = null;
 
@@ -354,7 +355,7 @@ ${head}
         return navLinks();
       }
       store.groups[id] = { mid: r.data.mid, secret: r.data.secret, name: r.data.name, groupType: r.data.groupType };
-      saveStore(store);
+      saveStore(store); justJoined = id;
       history.replaceState({}, "", "/c/" + id);
       groupView(id);
     });
@@ -390,7 +391,7 @@ ${head}
           btn.disabled = false; btn.textContent = "Join group";
           if (!r2.ok) { err.textContent = r2.data.error || "Couldn’t join."; return; }
           store.groups[id] = { mid: r2.data.mid, secret: r2.data.secret, name: r2.data.name, groupType: p.groupType };
-          saveStore(store); rememberMe("j");
+          saveStore(store); rememberMe("j"); justJoined = id;
           go("/c/" + id);
         });
       };
@@ -766,6 +767,7 @@ ${head}
 
     app.innerHTML =
       '<header class="top"><a class="back" href="/vicini" data-nav>‹ Vicini</a></header>' + people(s, s.me, "today") +
+      (justJoined === id ? '<div class="callout" id="joinedNote" role="status" style="margin-top:12px;display:flex;align-items:center;gap:8px"><span style="flex:1">You’ve joined ' + esc(s.name) + '</span><button type="button" id="joinedX" aria-label="Close" style="background:none;border:0;color:inherit;font-size:16px;cursor:pointer;padding:4px 6px">✕</button></div>' : '') +
       '<h1>' + esc(s.name) + '</h1><p class="sub">' + esc(TYPE_LABEL[s.groupType] || "Group") + ' · ' + s.count + ' of ' + s.max + (mine ? '<br>' + placeLine(mine) : '') + '</p>' + placeButtons(s.me, "today") +
       passBlock(s) +
       inviteBlock +
@@ -773,6 +775,8 @@ ${head}
       gameBlock(s) +
       langPicker(s) + '<h2>Group</h2><button class="btn danger" id="leaveBtn">Leave group</button><div id="leaveConfirm"></div>' + legalLinks(id);
 
+    var joinedX = document.getElementById("joinedX");
+    if (joinedX) joinedX.onclick = function () { justJoined = null; var n = document.getElementById("joinedNote"); if (n) n.remove(); };
     wirePass(id, s);
     wireGame(id, s);
     wirePlaces(id);

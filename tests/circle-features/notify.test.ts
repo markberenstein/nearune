@@ -117,3 +117,15 @@ test("Slack names the group; the admin table escapes names", async () => {
   const h = groupsHtml([{ id: "x", name: "<b>hi", type: "Family", count: 3, max: 6, people: ["<i>Al, Rome"], createdAt: "2026-12-15T00:00:00Z", lastActive: null, days: 2, phones: 1, reports: 1 }]);
   expect(h).toContain("Group (3/6)"); expect(h).toContain("&lt;b&gt;hi"); expect(h).not.toContain("<i>Al"); expect(groupsHtml([])).toBe("");
 });
+
+test("someone joins: everyone already in hears '<name> has joined <group>'; names never translated, the newcomer hears nothing", async () => {
+  const [a, b] = await makeGroup(["Ana", "Ben"], "friends", ["en", "es"]);
+  await changeGroup(a.id, (g) => { g.name = "The $& Book Club"; });
+  const ta = await phoneOn(a), tb = await phoneOn(b); await settle(); pushes.length = 0; net.asked = "";
+  const d = await joinGroup(a.id, (await state(a)).invite.split("/j/")[1], "Dee $1"); await settle();
+  expect(shown().map((x) => x.token).sort()).toEqual([ta, tb].sort());
+  expect(shown().find((x) => x.token === ta)).toMatchObject({ title: "Dee $1 has joined The $& Book Club", body: "Tap to see their card.", url: "/c/" + a.id });
+  expect(shown().find((x) => x.token === tb)).toMatchObject({ title: "T Dee $1 has joined The $& Book Club" });
+  expect(net.asked).not.toContain("Dee"); expect(net.asked).not.toContain("Book Club");
+  expect(d.mid).toBeTruthy();
+});

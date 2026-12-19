@@ -37,7 +37,7 @@ import { circleCard, circleIcon, linkPreview } from "./circle-card";
 import { CONNECT_ACTIONS, connectAction, connectView, connectedCard, dropConnection, type Connected } from "./circle-connect";
 import { circlePlaces } from "./circle-places";
 import { demoTick } from "./circle-demo";
-import { afterAnswer, groupNews, notifyAction, type Nudge, type PushSub } from "./circle-notify";
+import { afterAnswer, announceJoin, groupNews, notifyAction, type Nudge, type PushSub } from "./circle-notify";
 
 export type GroupType = "friends" | "family" | "thruple";
 
@@ -514,7 +514,7 @@ export async function addMember(gid: string, b: { name: string; location: string
     g.order.push(mid);
     groupNews(g, "joined", b.name);
     return mid;
-  });
+  }).then((mid) => { if (mid) announceJoin(gid, mid); return mid; });
 }
 
 export async function groupSummary(gid: string) {
@@ -698,6 +698,7 @@ export async function handleCircle(req: Request, url: URL): Promise<Response | n
         return { mid, count: g.order.length, max: g.maxPeople, name: g.name };
       });
       console.log("[circle] joined id=" + id + " now " + out.count + "/" + out.max);
+      announceJoin(id, out.mid);
       return json({ id, mid: out.mid, secret, name: out.name }, 200, cookieHeaders);
     }
 

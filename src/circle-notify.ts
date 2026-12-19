@@ -37,23 +37,23 @@ export function groupNews(g: Group, what: "created" | "joined" | "first day", wh
  * A line in one language. {0} is a name or a count: it's filled in here and
  * never sent to the translator.
  */
-export async function inLang(lang: string | undefined, line: string, slot = ""): Promise<string> {
+export async function inLang(lang: string | undefined, line: string, slot = "", slot1 = ""): Promise<string> {
   let out = line;
   if (lang && lang !== "en") {
     const t = await Promise.race([uiTranslateBatch([line], lang).catch(() => [] as string[]), new Promise<string[]>((r) => setTimeout(() => r([]), 6000))]);
     out = t[0] || line;
   }
-  return out.replace("{0}", () => slot);
+  return out.replace("{0}", () => slot).replace("{1}", () => slot1);
 }
 /** "3 of 5" in English, "3/5" elsewhere (same as ofN in the app). */
 const ofN = (lang: string | undefined, a: number, b: number) => (!lang || lang === "en" ? a + " of " + b : a + "/" + b);
 
 const MAX_PHONES = 3;
-export type Note = { title: string; titleSlot?: string; body: string; bodySlot?: string; tag: string; page?: string };
+export type Note = { title: string; titleSlot?: string; titleSlot1?: string; body: string; bodySlot?: string; tag: string; page?: string };
 export async function notify(gid: string, mid: string, n: Note): Promise<boolean> {
   const g = await readGroup(gid), m = g?.members[mid];
   if (!g || !m?.push?.length) return false;
-  const [title, body] = await Promise.all([inLang(m.lang, n.title, n.titleSlot), inLang(m.lang, n.body, n.bodySlot)]);
+  const [title, body] = await Promise.all([inLang(m.lang, n.title, n.titleSlot, n.titleSlot1), inLang(m.lang, n.body, n.bodySlot)]);
   let ok = false;
   for (const p of m.push) {
     const badge = await badgeOf(p.token, g);
@@ -118,6 +118,17 @@ export function afterAnswer(g: Group, mid: string, completed: boolean): void {
       await Promise.all(g.order.filter((m) => m !== mid).map((m) => notify(g.id, m, { title: "Everyone's in", body: "See what everyone in {0} said today.", bodySlot: g.name, tag: "in" })));
     }
     await syncBadges(g);
+  })());
+}
+
+/** "Maria has joined The Book Club" to everyone already in the group (Mark, Dec 18). Sent after the join is saved. */
+export function announceJoin(gid: string, newMid: string): void {
+  quietly((async () => {
+    const g = await readGroup(gid), who = g?.members[newMid];
+    if (!g || g.deleted || !who) return;
+    console.log("[circle-push] joined id=" + gid);
+    await Promise.all(g.order.filter((m) => m !== newMid).map((m) =>
+      notify(gid, m, { title: "{0} has joined {1}", titleSlot: who.name, titleSlot1: g.name, body: "Tap to see their card.", tag: "joined-" + newMid })));
   })());
 }
 
